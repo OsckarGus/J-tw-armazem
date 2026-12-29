@@ -1,6 +1,7 @@
 import type { GameState, LogTone, Pillar } from '../types';
 import { PILLAR_INFO } from '../data/pillars';
 import { uid } from './rng';
+import { APP_VERSION } from '../version';
 
 export const MAX_LOG = 200;
 
@@ -12,7 +13,7 @@ export function addLog(state: GameState, text: string, tone: LogTone = 'info', t
 const anyOf = (list: string[]) => list[Math.floor(Math.random() * list.length)];
 
 export const jarvis = {
-  boot: () => 'JARVIS v2.1 online. Sistemas do Mestre inicializados.',
+  boot: () => `JARVIS v${APP_VERSION} online. Sistemas do Mestre inicializados.`,
   diagnosis: (weak: Pillar[]) =>
     `Diagnóstico concluído. Fraquezas críticas detectadas: ${weak.map((p) => PILLAR_INFO[p].name).join(' e ')}. Vou priorizá-las nas missões.`,
   newDay: (weak: Pillar[]) =>
