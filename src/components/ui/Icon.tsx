@@ -1,0 +1,56 @@
+/** Ícones pixel art 8x8 em SVG (não dependem de fontes do sistema). */
+const ICONS = {
+  gold: ['..XXXX..', '.XYYYYX.', 'XYYXXYYX', 'XYXYYYYX', 'XYXYYYYX', 'XYYXXYYX', '.XYYYYX.', '..XXXX..'],
+  gem: ['..XXXX..', '.XYYXXX.', 'XYYXXXXX', 'XXXXXXXX', '.XXXXXX.', '..XXXX..', '...XX...', '........'],
+  tome: ['XXXXXXX.', 'XYYYYYXX', 'XYXXXYXX', 'XYYYYYXX', 'XYXXYYXX', 'XYYYYYXX', 'XXXXXXXX', '.XXXXXXX'],
+  herb: ['....XX..', '...XYX..', '.XXXX...', 'XYX.X...', '.X..X.XX', '....XXYX', '....X.X.', '...XXX..'],
+  star: ['...XX...', '...XX...', 'XXXXXXXX', '.XXXXXX.', '..XXXX..', '.XXXXXX.', '.XX..XX.', 'XX....XX'],
+  check: ['........', '.......X', '......XX', 'X....XX.', 'XX..XX..', '.XXXX...', '..XX....', '........'],
+  play: ['.X......', '.XX.....', '.XXX....', '.XXXX...', '.XXXX...', '.XXX....', '.XX.....', '.X......'],
+  pause: ['........', '.XX..XX.', '.XX..XX.', '.XX..XX.', '.XX..XX.', '.XX..XX.', '.XX..XX.', '........'],
+  clock: ['..XXXX..', '.X....X.', 'X...X..X', 'X...X..X', 'X...XX.X', 'X......X', '.X....X.', '..XXXX..'],
+  terminal: ['XXXXXXXX', 'X......X', 'X.X....X', 'X..X...X', 'X.X.XX.X', 'X......X', 'XXXXXXXX', '........'],
+  target: ['..XXXX..', '.X....X.', 'X..XX..X', 'X.X..X.X', 'X.X..X.X', 'X..XX..X', '.X....X.', '..XXXX..'],
+  crystal: ['...XX...', '..XYYX..', '.XYXXXX.', 'XYXXXXXX', '.XXXXXX.', '..XXXX..', '.XXXXXX.', 'XXXXXXXX'],
+  person: ['..XXXX..', '..XXXX..', '..XXXX..', '...XX...', '.XXXXXX.', 'X.XXXX.X', '..X..X..', '.XX..XX.'],
+  tree: ['..XXXX..', '.XXXXXX.', 'XXXYXXXX', 'XXXXXXXX', '.XXXXXX.', '...YY...', '...YY...', '..YYYY..'],
+  tower: ['X.X..X.X', 'XXXXXXXX', '.XXXXXX.', '.XX..XX.', '.XXXXXX.', '.XXYYXX.', '.XXYYXX.', 'XXXXXXXX'],
+  grave: ['..XXXX..', '.XXXXXX.', '.XXYXXX.', '.XYYYXX.', '.XXYXXX.', '.XXXXXX.', '.XXXXXX.', 'XXXXXXXX'],
+  disk: ['XXXXXXX.', 'XYYYYXXX', 'XYYYYXXX', 'XXXXXXXX', 'XX....XX', 'XX....XX', 'XX....XX', 'XXXXXXXX'],
+  sword: ['......XX', '.....XYX', '....XYX.', '...XYX..', 'X.XYX...', '.XXX....', '.XX.....', 'X..X....'],
+  bow: ['..XX....', '.X..Y...', 'X....Y..', 'X....Y..', 'X....Y..', 'X....Y..', '.X..Y...', '..XX....'],
+  staff: ['..YYY...', '.YXXXY..', '..YYY...', '...X....', '...X....', '...X....', '...X....', '...X....'],
+  shield: ['XXXXXXXX', 'XYYYYYYX', 'XYYXXYYX', 'XYXXXXYX', 'XYYXXYYX', '.XYYYYX.', '..XYYX..', '...XX...'],
+  dagger: ['.......X', '......XX', '.....XX.', '....XX..', '.X.XX...', '..XX....', '.X.X....', 'X.......'],
+} as const;
+
+export type IconName = keyof typeof ICONS;
+
+interface Props {
+  name: IconName;
+  size?: number;
+  color?: string;
+  /** Cor do detalhe (Y). Padrão: cor principal clareada. */
+  detail?: string;
+  className?: string;
+}
+
+export function Icon({ name, size = 14, color = 'currentColor', detail, className = '' }: Props) {
+  const rows = ICONS[name];
+  const rects: React.ReactNode[] = [];
+  rows.forEach((row, y) =>
+    row.split('').forEach((ch, x) => {
+      if (ch === '.') return;
+      rects.push(<rect key={`${x}-${y}`} x={x} y={y} width={1.02} height={1.02} fill={ch === 'Y' ? (detail ?? 'rgba(255,255,255,0.55)') : color} />);
+    }),
+  );
+  return (
+    <svg viewBox="0 0 8 8" width={size} height={size} shapeRendering="crispEdges" className={`inline-block shrink-0 ${className}`} aria-hidden>
+      {rects}
+    </svg>
+  );
+}
+
+export const CLASS_ICON: Record<string, IconName> = {
+  guerreiro: 'sword', arqueiro: 'bow', mago: 'staff', escudeiro: 'shield', assassino: 'dagger',
+};

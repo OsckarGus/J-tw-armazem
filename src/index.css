@@ -1,0 +1,101 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-pixel: ui-monospace, 'JetBrains Mono', 'Fira Code', Menlo, Consolas, monospace;
+  --color-ink-950: #07090f;
+  --color-ink-900: #0b0f17;
+  --color-ink-850: #0f1420;
+  --color-ink-800: #141a28;
+  --color-ink-700: #1d2536;
+  --color-ink-600: #2a3550;
+  --color-r1: #9ca3af;
+  --color-r2: #22c55e;
+  --color-r3: #3b82f6;
+  --color-r4: #a855f7;
+  --color-r5: #f59e0b;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--color-ink-900);
+  color: #e2e8f0;
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+canvas.pixel {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+@layer components {
+  .panel {
+    @apply rounded-xl border border-ink-700 bg-ink-850/90 shadow-lg shadow-black/30;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-ink-600 bg-ink-800 px-3 py-1.5 text-sm font-medium text-slate-200 transition hover:border-cyan-500/60 hover:bg-ink-700 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-ink-600 disabled:hover:bg-ink-800;
+  }
+  .btn-primary {
+    @apply border-cyan-500/70 bg-cyan-600/20 text-cyan-200 hover:bg-cyan-500/30;
+  }
+  .btn-danger {
+    @apply border-red-500/60 bg-red-600/15 text-red-200 hover:border-red-400 hover:bg-red-500/25;
+  }
+  .btn-gold {
+    @apply border-amber-500/70 bg-amber-500/15 text-amber-200 hover:border-amber-400 hover:bg-amber-500/25;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-md border border-ink-600 bg-ink-800 px-1.5 py-0.5 text-[11px] leading-none;
+  }
+  .label {
+    @apply text-[11px] font-semibold tracking-wider text-slate-400 uppercase;
+  }
+}
+
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+.caret::after {
+  content: '█';
+  margin-left: 2px;
+  animation: caret 1s steps(1) infinite;
+}
+
+@keyframes pop-in {
+  from {
+    transform: scale(0.92);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.pop-in {
+  animation: pop-in 0.18s ease-out;
+}
+
+@keyframes glow-pulse {
+  50% {
+    box-shadow: 0 0 22px 2px var(--glow);
+  }
+}
+.glow-pulse {
+  animation: glow-pulse 1.6s ease-in-out infinite;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-ink-600);
+  border-radius: 4px;
+}
