@@ -138,6 +138,19 @@ export interface MasterState {
   lastMissionDay: string | null;
 }
 
+export interface CodexEntry {
+  floor: number;
+  at: number;
+  /** Herói que comentou a pista. */
+  by?: string;
+  heroId?: string;
+  quote?: string;
+  tone?: string;
+  veteran?: boolean;
+  /** Andar vencido antes da V2.1: registro reconstruído pelo Jarvis. */
+  recovered?: boolean;
+}
+
 export interface GameState {
   version: number;
   createdAt: number;
@@ -151,6 +164,7 @@ export interface GameState {
   island: { buildings: Record<BuildingId, number>; mealProgress: number; mealsServed: number };
   tower: { unlocked: number; bestCleared: number; clears: number };
   gacha: { pulls: number; pityGem: number };
+  codex: { entries: Record<number, CodexEntry> };
   expedition: Expedition | null;
   lastResult: ExpeditionResult | null;
 }

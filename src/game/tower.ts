@@ -1,47 +1,52 @@
 import type { BuildingId, ExpeditionResult, GameState, Hero, MemorialEntry } from '../types';
-import { BOSSES, BOSS_ORDER, MONSTERS, TIER_MONSTERS, type BossKind, type MonsterKind } from '../data/monsters';
+import { BOSSES, CHAPTER_ELITE, CHAPTER_MONSTERS, MONSTERS, type BossKind, type MonsterKind } from '../data/monsters';
+import { CHAPTERS, chapterIndexOf, isBossFloor } from './towerLore';
 import { clamp, mulberry32, pick, randInt } from './rng';
 import { addLog } from './jarvis';
 import { gainHeroXp } from './heroes';
+import { recordFloor } from './codex';
 
 export const MAX_PARTY = 5;
 export const MIN_ENERGY = 25;
 export const MAX_BUILDING_LEVEL = 5;
 
-export const floorScale = (floor: number) => Math.pow(1.17, floor - 1);
-export const floorTier = (floor: number) => Math.min(TIER_MONSTERS.length - 1, Math.floor((floor - 1) / 5));
-
+export const floorScale = (floor: number) => Math.pow(1.12, floor - 1);
 export interface FloorConfig {
   floor: number;
   waves: MonsterKind[][];
-  boss: BossKind;
+  /** Fecha o andar: chefe do capítulo (andar múltiplo de 5) ou elite. */
+  final: { kind: MonsterKind | BossKind; boss: boolean };
   scale: number;
-  tier: number;
+  chapter: number;
 }
 
 export function floorConfig(floor: number): FloorConfig {
   const rng = mulberry32(floor * 7919 + 13);
-  const tier = floorTier(floor);
-  const pool = TIER_MONSTERS[tier];
+  const chapter = chapterIndexOf(floor);
+  const pool = CHAPTER_MONSTERS[chapter];
+  const boss = isBossFloor(floor);
   const waveCount = Math.min(4, 2 + Math.floor(floor / 3));
   const waves: MonsterKind[][] = [];
   for (let w = 0; w < waveCount; w++) {
     const size = Math.min(5, randInt(rng, 2, 3) + Math.floor(floor / 4));
     waves.push(Array.from({ length: size }, () => pick(rng, pool)));
   }
-  return { floor, waves, boss: BOSS_ORDER[(floor - 1) % BOSS_ORDER.length], scale: floorScale(floor), tier };
+  const final = boss ? { kind: CHAPTERS[chapter].boss, boss: true } : { kind: CHAPTER_ELITE[chapter], boss: false };
+  return { floor, waves, final, scale: floorScale(floor), chapter };
 }
 
 export function floorThreat(floor: number): string {
   const c = floorConfig(floor);
   const names = [...new Set(c.waves.flat())].map((k) => MONSTERS[k].name);
-  return `${c.waves.length} ondas (${names.join(', ')}) + ${BOSSES[c.boss].name}`;
+  const last = c.final.boss ? `Chefe: ${BOSSES[c.final.kind as BossKind].name}` : `Elite: ${MONSTERS[c.final.kind as MonsterKind].name}`;
+  return `${c.waves.length} ondas (${names.join(', ')}) + ${last}`;
 }
 
 export function floorRewards(floor: number, first: boolean) {
+  const boss = isBossFloor(floor) ? 1.5 : 1;
   return {
-    gold: Math.round((120 + 60 * floor) * (first ? 1 : 0.6)),
-    gems: first ? 15 + 5 * floor : 0,
+    gold: Math.round((120 + 60 * floor) * (first ? 1 : 0.6) * boss),
+    gems: first ? Math.round((15 + 5 * floor) * boss) : 0,
     tomes: (first ? 1 : 0) + Math.floor(floor / 3) + 1,
     ingredients: 2 + floor,
     xp: 30 + 20 * floor,
@@ -95,6 +100,7 @@ export function resolveExpedition(
   const survivorIds: string[] = [];
 
   let s = state;
+  if (first) s = recordFloor(s, floor, exp.heroIds.filter((id) => !dead.has(id)), now);
   const heroes = s.heroes.map((h) => {
     if (!exp.heroIds.includes(h.id)) return h;
     if (dead.has(h.id)) {

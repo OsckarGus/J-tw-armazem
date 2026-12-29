@@ -1,5 +1,8 @@
 export type MonsterKind = 'slime' | 'bat' | 'goblin' | 'skeleton' | 'spider' | 'ghost';
-export type BossKind = 'rei_slime' | 'ogro' | 'lich' | 'cavaleiro' | 'dragao';
+import type { ChapterBossKind } from '../game/towerLore';
+
+/** Chefes antigos (V1) continuam aqui para compatibilidade; a V2.1 usa os chefes de capítulo. */
+export type BossKind = 'rei_slime' | 'ogro' | 'lich' | 'cavaleiro' | 'dragao' | ChapterBossKind;
 
 export interface MonsterDef {
   name: string;
@@ -27,14 +30,24 @@ export const BOSSES: Record<BossKind, MonsterDef> = {
   lich: { name: 'Lich', hp: 300, atk: 15, def: 5, agi: 6, range: 100, speed: 14, size: 24 },
   cavaleiro: { name: 'Cavaleiro Sombrio', hp: 420, atk: 16, def: 10, agi: 7, range: 22, speed: 22, size: 24 },
   dragao: { name: 'Dragão Jovem', hp: 520, atk: 18, def: 8, agi: 6, range: 90, speed: 16, size: 24 },
+  sentinela: { name: 'Sentinela de Ferro Oxidado', hp: 330, atk: 11, def: 9, agi: 3, range: 22, speed: 14, size: 24 },
+  capataz: { name: 'Capataz Cristalizado', hp: 400, atk: 13, def: 7, agi: 5, range: 22, speed: 18, size: 24 },
+  vane: { name: 'General Vane, o Sitiante', hp: 440, atk: 14, def: 8, agi: 7, range: 22, speed: 20, size: 24 },
+  arcebispo: { name: 'Arcebispo das Cinzas', hp: 420, atk: 14, def: 6, agi: 6, range: 95, speed: 14, size: 24 },
+  soberano: { name: 'Soberano Selado', hp: 560, atk: 16, def: 9, agi: 7, range: 24, speed: 18, size: 24 },
 };
 
-/** Monstros disponíveis por tier de andares (1–5, 6–10, ...). */
-export const TIER_MONSTERS: MonsterKind[][] = [
+/** Monstros de cada capítulo (Porto, Minas, Muralha, Catedral, Trono). */
+export const CHAPTER_MONSTERS: MonsterKind[][] = [
   ['slime', 'bat', 'goblin'],
-  ['goblin', 'skeleton', 'bat', 'spider'],
-  ['skeleton', 'spider', 'ghost'],
-  ['ghost', 'spider', 'skeleton', 'goblin'],
+  ['spider', 'bat', 'slime'],
+  ['skeleton', 'goblin', 'ghost'],
+  ['ghost', 'skeleton', 'spider'],
+  ['ghost', 'skeleton', 'spider', 'goblin'],
 ];
 
-export const BOSS_ORDER: BossKind[] = ['rei_slime', 'ogro', 'lich', 'cavaleiro', 'dragao'];
+/** Elite que fecha os andares sem chefe (1–4 de cada capítulo). */
+export const CHAPTER_ELITE: MonsterKind[] = ['goblin', 'spider', 'skeleton', 'ghost', 'ghost'];
+export const ELITE_MULT = { hp: 4, atk: 1.6 };
+/** Chefes de capítulo são o desafio de cada bloco de 5 andares. */
+export const CHAPTER_BOSS_MULT = { hp: 1.7, atk: 1.2 };

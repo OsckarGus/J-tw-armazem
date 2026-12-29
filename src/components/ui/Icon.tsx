@@ -15,6 +15,7 @@ const ICONS = {
   person: ['..XXXX..', '..XXXX..', '..XXXX..', '...XX...', '.XXXXXX.', 'X.XXXX.X', '..X..X..', '.XX..XX.'],
   tree: ['..XXXX..', '.XXXXXX.', 'XXXYXXXX', 'XXXXXXXX', '.XXXXXX.', '...YY...', '...YY...', '..YYYY..'],
   tower: ['X.X..X.X', 'XXXXXXXX', '.XXXXXX.', '.XX..XX.', '.XXXXXX.', '.XXYYXX.', '.XXYYXX.', 'XXXXXXXX'],
+  scroll: ['.XXXXXX.', 'XYYYYYYX', '.XYXXYX.', '.XYYYYX.', '.XYXXYX.', '.XYYYYX.', 'XYYYYYYX', '.XXXXXX.'],
   grave: ['..XXXX..', '.XXXXXX.', '.XXYXXX.', '.XYYYXX.', '.XXYXXX.', '.XXXXXX.', '.XXXXXX.', 'XXXXXXXX'],
   disk: ['XXXXXXX.', 'XYYYYXXX', 'XYYYYXXX', 'XXXXXXXX', 'XX....XX', 'XX....XX', 'XX....XX', 'XXXXXXXX'],
   sword: ['......XX', '.....XYX', '....XYX.', '...XYX..', 'X.XYX...', '.XXX....', '.XX.....', 'X..X....'],

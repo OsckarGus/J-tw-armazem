@@ -6,6 +6,8 @@ import { effectiveStats } from '../../game/heroes';
 import { MAX_PARTY, MIN_ENERGY, canJoin, floorRewards, floorScale, floorThreat, upgradeTarget } from '../../game/tower';
 import { BUILDING_INFO } from '../../game/simulation';
 import { simulateBattle } from '../../game/battle/engine';
+import { LORE_MAX_FLOOR, chapterOf, isBossFloor, loreFor } from '../../game/towerLore';
+import { BIOMES } from '../../render/biomes';
 import type { Hero } from '../../types';
 import { HeroAvatar } from '../heroes/HeroAvatar';
 import { Stars } from '../ui/Stars';
@@ -70,7 +72,10 @@ export function TowerView() {
                   floor === f ? 'border-fuchsia-500 bg-fuchsia-500/10' : 'border-ink-700 bg-ink-900 hover:border-ink-600'
                 } disabled:opacity-40`}
               >
-                <span className="font-mono">♜ Andar {f}</span>
+                <span className="min-w-0">
+                  <span className="font-mono">{isBossFloor(f) ? '☠' : '♜'} Andar {f}</span>
+                  {f % 5 === 1 && f <= LORE_MAX_FLOOR && <span className="block truncate text-[10px] text-slate-500">{chapterOf(f).title}</span>}
+                </span>
                 <span className="text-xs">{locked ? '🔒' : cleared ? <span className="text-emerald-400">✓</span> : <span className="text-amber-300">novo</span>}</span>
               </button>
             );
@@ -82,8 +87,17 @@ export function TowerView() {
         <div className="panel p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h1 className="text-xl font-bold text-fuchsia-200">Andar {floor}</h1>
+              {floor <= LORE_MAX_FLOOR && (
+                <div className="font-mono text-[11px] tracking-widest" style={{ color: BIOMES[chapterOf(floor).biome].accent }}>
+                  CAPÍTULO {chapterOf(floor).index + 1} · {chapterOf(floor).title.toUpperCase()}
+                </div>
+              )}
+              <h1 className="text-xl font-bold text-fuchsia-200">
+                Andar {floor}
+                {state.codex.entries[floor] && loreFor(floor) && <span className="text-slate-400">: {loreFor(floor)!.title}</span>}
+              </h1>
               <p className="text-sm text-slate-400">{floorThreat(floor)}</p>
+              {isBossFloor(floor) && floor <= LORE_MAX_FLOOR && <p className="mt-1 text-xs text-red-300">☠ {chapterOf(floor).bossDesc}</p>}
             </div>
             <div className="text-right font-mono text-xs">
               <div className="text-slate-400">Força do andar <span className="text-red-300">×{floorScale(floor).toFixed(2)}</span></div>

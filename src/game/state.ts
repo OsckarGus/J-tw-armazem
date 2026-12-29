@@ -1,7 +1,9 @@
 import type { GameState, Pillar } from '../types';
 import { PILLARS } from '../data/pillars';
+import { migrateCodex } from './codex';
 
-export const SAVE_VERSION = 1;
+/** v1 = Etapas 1.1–1.4; v2 = V2.1 (Códice da Torre). */
+export const SAVE_VERSION = 2;
 
 const zeroAttrs = (): Record<Pillar, number> =>
   Object.fromEntries(PILLARS.map((p) => [p, 0])) as Record<Pillar, number>;
@@ -30,6 +32,7 @@ export function createInitialState(now = Date.now()): GameState {
     island: { buildings: { training: 1, library: 1, kitchen: 1 }, mealProgress: 0, mealsServed: 0 },
     tower: { unlocked: 1, bestCleared: 0, clears: 0 },
     gacha: { pulls: 0, pityGem: 0 },
+    codex: { entries: {} },
     expedition: null,
     lastResult: null,
   };
@@ -69,6 +72,7 @@ export function normalizeState(raw: Partial<GameState>): GameState {
     },
     tower: { ...base.tower, ...raw.tower },
     gacha: { ...base.gacha, ...raw.gacha },
+    codex: { entries: { ...raw.codex?.entries } },
     log: raw.log ?? [],
     heroes: (raw.heroes ?? []).map((h) => ({ ...h, floorsSurvived: h.floorsSurvived ?? [], skills: h.skills ?? [] })),
     memorial: raw.memorial ?? [],
@@ -77,5 +81,5 @@ export function normalizeState(raw: Partial<GameState>): GameState {
     version: SAVE_VERSION,
   };
   if (!s.lastTick) s.lastTick = Date.now();
-  return s;
+  return migrateCodex(s);
 }
