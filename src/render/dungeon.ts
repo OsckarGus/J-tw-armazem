@@ -1,20 +1,13 @@
 import type { BattleEngine, BattleEvent, Unit } from '../game/battle/engine';
-import { GROUND_TOP } from '../game/battle/engine';
 import { heroSprite, type Pose } from './heroSprite';
 import { monsterSprite } from './monsterSprite';
 import { Particles } from './particles';
-import { mulberry32 } from '../game/rng';
+import { ARENA_H, ARENA_W, BiomeScenery } from './biomes';
+import { CHAPTERS } from '../game/towerLore';
 import { shade } from './palette';
 
-export const ARENA_W = 320;
-export const ARENA_H = 180;
+export { ARENA_W, ARENA_H };
 
-const TIER_COLORS = [
-  { wall: '#3a3f4b', floor: '#4a4f5c', accent: '#22d3ee' },
-  { wall: '#4a3a2e', floor: '#5c4a3a', accent: '#f97316' },
-  { wall: '#2e2a45', floor: '#3c3758', accent: '#a855f7' },
-  { wall: '#452a2e', floor: '#583a3e', accent: '#ef4444' },
-];
 
 interface Floater {
   x: number;
@@ -33,67 +26,10 @@ interface Ring {
   t: number;
 }
 
-function makeWall(tier: number): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = GROUND_TOP;
-  const ctx = c.getContext('2d')!;
-  const col = TIER_COLORS[tier % TIER_COLORS.length];
-  const rng = mulberry32(tier + 1);
-  ctx.fillStyle = shade(col.wall, -0.35);
-  ctx.fillRect(0, 0, 64, GROUND_TOP);
-  for (let y = 0; y < GROUND_TOP; y += 8) {
-    const off = (y / 8) % 2 ? 8 : 0;
-    for (let x = -16; x < 64; x += 16) {
-      ctx.fillStyle = shade(col.wall, (rng() - 0.5) * 0.25);
-      ctx.fillRect(x + off + 1, y + 1, 14, 6);
-      ctx.fillStyle = shade(col.wall, 0.15);
-      ctx.fillRect(x + off + 1, y + 1, 14, 1);
-    }
-  }
-  // musgo / rachaduras
-  for (let i = 0; i < 10; i++) {
-    ctx.fillStyle = rng() < 0.5 ? 'rgba(0,0,0,0.35)' : 'rgba(60,120,60,0.35)';
-    ctx.fillRect(Math.floor(rng() * 64), Math.floor(rng() * GROUND_TOP), 1, 2 + Math.floor(rng() * 3));
-  }
-  const g = ctx.createLinearGradient(0, 0, 0, GROUND_TOP);
-  g.addColorStop(0, 'rgba(0,0,0,0.65)');
-  g.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, GROUND_TOP);
-  return c;
-}
-
-function makeFloor(tier: number): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = 32;
-  c.height = ARENA_H - GROUND_TOP;
-  const ctx = c.getContext('2d')!;
-  const col = TIER_COLORS[tier % TIER_COLORS.length];
-  const rng = mulberry32(tier + 50);
-  for (let y = 0; y < c.height; y += 10) {
-    for (let x = 0; x < 32; x += 16) {
-      const ox = (y / 10) % 2 ? 8 : 0;
-      ctx.fillStyle = shade(col.floor, (rng() - 0.5) * 0.18 - y * 0.004);
-      ctx.fillRect(x + ox, y, 15, 9);
-      ctx.fillStyle = shade(col.floor, 0.12);
-      ctx.fillRect(x + ox, y, 15, 1);
-      if (x + ox + 15 > 32) {
-        ctx.fillStyle = shade(col.floor, (rng() - 0.5) * 0.18);
-        ctx.fillRect(x + ox - 32, y, 15, 9);
-      }
-    }
-  }
-  ctx.fillStyle = 'rgba(0,0,0,0.4)';
-  ctx.fillRect(0, 0, 32, 2);
-  return c;
-}
-
 /** Desenha a arena e transforma eventos do motor em efeitos visuais. */
 export class DungeonRenderer {
-  private wall: HTMLCanvasElement;
-  private floor: HTMLCanvasElement;
-  private col: (typeof TIER_COLORS)[number];
+  private scenery: BiomeScenery;
+  private accent: string;
   private particles = new Particles();
   private floaters: Floater[] = [];
   private rings: Ring[] = [];
@@ -106,11 +42,10 @@ export class DungeonRenderer {
   t = 0;
 
   constructor(private eng: BattleEngine) {
-    const tier = eng.cfg.tier;
-    this.wall = makeWall(tier);
-    this.floor = makeFloor(tier);
-    this.col = TIER_COLORS[tier % TIER_COLORS.length];
-    this.banner = { text: `ANDAR ${eng.cfg.floor}`, sub: 'A expedição começa', color: this.col.accent, t: 0 };
+    const ch = CHAPTERS[eng.cfg.chapter];
+    this.scenery = new BiomeScenery(ch.biome);
+    this.accent = this.scenery.def.accent;
+    this.banner = { text: `ANDAR ${eng.cfg.floor}`, sub: ch.title, color: this.accent, t: 0 };
   }
 
   private consume(events: BattleEvent[]) {
@@ -144,14 +79,28 @@ export class DungeonRenderer {
             this.banner = { text: `✝ ${e.unit.name.toUpperCase()}`, sub: 'caiu em combate', color: '#ef4444', t: 0 };
             this.particles.emit(e.unit.x, e.unit.y - 10, 40, ['#ffffff', '#e5e7eb', '#ef4444'], { speed: 70, life: 1 });
           } else {
-            this.particles.emit(e.unit.x, e.unit.y - 8, e.unit.boss ? 70 : 16, [shade(this.col.accent, 0.3), '#ffffff', '#6b7280'], { speed: e.unit.boss ? 110 : 50, life: 0.7 });
+            this.particles.emit(e.unit.x, e.unit.y - 8, e.unit.boss ? 70 : 16, [shade(this.accent, 0.3), '#ffffff', '#6b7280'], { speed: e.unit.boss ? 110 : 50, life: 0.7 });
             if (e.unit.boss) this.shake = 0.8;
           }
           break;
+        case 'bossSkill':
+          this.casts.push({ unit: e.unit, name: e.name, color: e.color, t: 0 });
+          this.particles.emit(e.unit.x, e.unit.y - 20, 18, [e.color, '#ffffff'], { speed: 50, life: 0.6 });
+          break;
+        case 'phase':
+          this.banner = { text: 'O SELO SE ROMPE', sub: 'Segunda fase', color: '#ef4444', t: 0 };
+          this.shake = 1;
+          this.redFlash = 0.8;
+          this.particles.emit(e.unit.x, e.unit.y - 20, 80, ['#ef4444', '#fbbf24', '#ffffff'], { speed: 120, life: 1 });
+          break;
         case 'wave':
+          if (e.elite) {
+            this.banner = { text: 'ELITE À FRENTE', sub: 'Último guardião do andar', color: '#f59e0b', t: 0 };
+            break;
+          }
           this.banner = e.boss
             ? { text: `CHEFE: ${this.eng.boss?.name.toUpperCase() ?? ''}`, sub: 'Prepare-se', color: '#ef4444', t: 0 }
-            : { text: `ONDA ${e.index + 1}/${e.total}`, sub: 'Inimigos à frente', color: this.col.accent, t: 0 };
+            : { text: `ONDA ${e.index + 1}/${e.total}`, sub: 'Inimigos à frente', color: this.accent, t: 0 };
           if (e.boss) this.shake = 0.6;
           break;
         case 'end':
@@ -180,38 +129,8 @@ export class DungeonRenderer {
     ctx.fillStyle = '#05060a';
     ctx.fillRect(-6, -6, ARENA_W + 12, ARENA_H + 12);
 
-    // parede (parallax 0.5) e chão (1.0)
-    const wo = -Math.floor((cam * 0.5) % 64);
-    for (let x = wo - 64; x < ARENA_W + 64; x += 64) ctx.drawImage(this.wall, x, 0);
-    // pilares (0.8)
-    for (let i = Math.floor((cam * 0.8) / 110) - 1; i < Math.floor((cam * 0.8) / 110) + 5; i++) {
-      const x = Math.round(i * 110 - cam * 0.8);
-      ctx.fillStyle = shade(this.col.wall, 0.05);
-      ctx.fillRect(x, 0, 14, GROUND_TOP);
-      ctx.fillStyle = shade(this.col.wall, 0.22);
-      ctx.fillRect(x, 0, 2, GROUND_TOP);
-      ctx.fillStyle = shade(this.col.wall, -0.4);
-      ctx.fillRect(x + 12, 0, 2, GROUND_TOP);
-      ctx.fillRect(x - 2, GROUND_TOP - 6, 18, 6);
-    }
-    // tochas (1.0)
-    for (let i = Math.floor(cam / 90) - 1; i < Math.floor(cam / 90) + 5; i++) {
-      const x = Math.round(i * 90 + 45 - cam);
-      const g = ctx.createRadialGradient(x, 48, 1, x, 48, 30);
-      g.addColorStop(0, 'rgba(255,160,60,0.35)');
-      g.addColorStop(1, 'rgba(255,160,60,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(x - 30, 18, 60, 60);
-      ctx.fillStyle = '#4b5563';
-      ctx.fillRect(x - 1, 50, 3, 8);
-      const f = Math.sin(this.t * 12 + i) > 0 ? 1 : 0;
-      ctx.fillStyle = '#f97316';
-      ctx.fillRect(x - 1, 45 - f, 3, 5 + f);
-      ctx.fillStyle = '#fde047';
-      ctx.fillRect(x, 47 - f, 1, 3);
-    }
-    const fo = -Math.floor(cam % 32);
-    for (let x = fo - 32; x < ARENA_W + 32; x += 32) ctx.drawImage(this.floor, x, GROUND_TOP);
+    this.scenery.updateAmbient(dt);
+    this.scenery.drawBack(ctx, cam, this.t);
 
     // lápides de quem caiu
     for (const g of this.graves) this.drawGrave(ctx, g.x - cam, g.y);
@@ -253,6 +172,7 @@ export class DungeonRenderer {
     }
 
     this.particles.draw(ctx, cam, 0);
+    this.scenery.drawAmbient(ctx);
 
     // números flutuantes
     ctx.textAlign = 'center';
@@ -309,7 +229,7 @@ export class DungeonRenderer {
       }
     }
 
-    const scale = u.boss ? 3 : 2;
+    const scale = u.boss || u.elite ? 3 : 2;
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.fillRect(sx - 5 * scale, sy - 1, 10 * scale, 3);
 
@@ -325,7 +245,7 @@ export class DungeonRenderer {
       w = 12;
       h = 12;
     } else {
-      spr = monsterSprite(u.monster!, this.eng.cfg.tier, u.hurtT > 0.1 || (u.dead && u.deathT < 0.15));
+      spr = monsterSprite(u.monster!, this.eng.cfg.chapter, u.hurtT > 0.1 || (u.dead && u.deathT < 0.15));
       w = spr.width;
       h = spr.height;
     }

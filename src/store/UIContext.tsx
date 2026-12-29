@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 
-export type Tab = 'jarvis' | 'mestre' | 'altar' | 'herois' | 'ilha' | 'torre' | 'memorial' | 'save';
+export type Tab = 'jarvis' | 'mestre' | 'altar' | 'herois' | 'ilha' | 'torre' | 'codice' | 'memorial' | 'save';
 
 interface UI {
   tab: Tab;

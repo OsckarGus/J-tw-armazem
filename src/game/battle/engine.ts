@@ -1,10 +1,13 @@
 import type { Hero } from '../../types';
 import { CLASS_INFO } from '../../data/heroData';
-import { BOSSES, MONSTERS, type BossKind, type MonsterKind } from '../../data/monsters';
+import { BOSSES, CHAPTER_BOSS_MULT, ELITE_MULT, MONSTERS, type BossKind, type MonsterKind } from '../../data/monsters';
 import { SKILLS, type SkillDef } from '../../data/skills';
 import { effectiveStats, hasTrait, traitAdd } from '../heroes';
 import { floorConfig, type FloorConfig } from '../tower';
 import { mulberry32, randRange, type Rng } from '../rng';
+import { bossAct } from './bossAi';
+
+const CHAPTER_BOSS_KINDS = new Set<string>(['sentinela', 'capataz', 'vane', 'arcebispo', 'soberano']);
 
 export type Side = 'hero' | 'enemy';
 export type Phase = 'advance' | 'fight' | 'victory' | 'defeat' | 'fled';
@@ -45,6 +48,13 @@ export interface Unit {
   coward: boolean;
   berserk: boolean;
   slamCd: number;
+  elite: boolean;
+  summoned: boolean;
+  phase: 1 | 2;
+  baseDef: number;
+  buffT: number;
+  /** Recargas das habilidades de chefe. */
+  timers: Record<string, number>;
 }
 
 export type BattleEvent =
@@ -54,7 +64,9 @@ export type BattleEvent =
   | { type: 'death'; unit: Unit }
   | { type: 'cast'; unit: Unit; skill: SkillDef }
   | { type: 'aoe'; x: number; y: number; color: string; radius: number }
-  | { type: 'wave'; index: number; total: number; boss: boolean }
+  | { type: 'wave'; index: number; total: number; boss: boolean; elite?: boolean }
+  | { type: 'bossSkill'; unit: Unit; name: string; color: string }
+  | { type: 'phase'; unit: Unit }
   | { type: 'end'; phase: Phase };
 
 export interface Projectile {
@@ -86,7 +98,7 @@ export class BattleEngine {
   time = 0;
   waveIndex = -1;
   advanced = 0;
-  bossSpawned = false;
+  finalSpawned = false;
   private nextId = 0;
 
   constructor(heroes: Hero[], floor: number, seed: number) {
@@ -105,7 +117,7 @@ export class BattleEngine {
     return this.units.filter((u) => u.side === 'enemy');
   }
   get boss() {
-    return this.units.find((u) => u.boss);
+    return this.units.find((u) => u.boss && !u.summoned);
   }
   get done() {
     return this.phase === 'victory' || this.phase === 'defeat' || this.phase === 'fled';
@@ -129,10 +141,11 @@ export class BattleEngine {
       crit: 0.05 + st.agi * 0.004 + traitAdd(h, 'crit'),
       shield: 0, taunt: 0, poison: null, dead: false, deathT: 0, attackT: 0, hurtT: 0, castT: 0, walkT: 0,
       fleeing: false, coward: hasTrait(h, 'medroso'), berserk: hasTrait(h, 'berserker'), slamCd: 0,
+      elite: false, summoned: false, phase: 1, baseDef: st.def, buffT: 0, timers: {},
     };
   }
 
-  private makeMonster(kind: MonsterKind | BossKind, boss: boolean, x: number, y: number): Unit {
+  makeMonster(kind: MonsterKind | BossKind, boss: boolean, x: number, y: number): Unit {
     const d = boss ? BOSSES[kind as BossKind] : MONSTERS[kind as MonsterKind];
     const sc = this.cfg.scale;
     return {
@@ -142,6 +155,7 @@ export class BattleEngine {
       range: d.range, speed: d.speed, size: d.size, cd: randRange(this.rng, 0.5, 1.5), skills: [],
       crit: 0.05, shield: 0, taunt: 0, poison: null, dead: false, deathT: 0, attackT: 0, hurtT: 0, castT: 0, walkT: 0,
       fleeing: false, coward: false, berserk: false, slamCd: 6,
+      elite: false, summoned: false, phase: 1, baseDef: d.def * Math.sqrt(sc), buffT: 0, timers: {},
     };
   }
 
@@ -164,9 +178,22 @@ export class BattleEngine {
       });
       this.events.push({ type: 'wave', index: this.waveIndex, total, boss: false });
     } else {
-      this.bossSpawned = true;
-      this.units.push(this.makeMonster(this.cfg.boss, true, right, 128));
-      this.events.push({ type: 'wave', index: this.waveIndex, total, boss: true });
+      this.finalSpawned = true;
+      const { kind, boss } = this.cfg.final;
+      const u = this.makeMonster(kind, boss, right, 130);
+      if (!boss) {
+        u.elite = true;
+        u.name = `Elite: ${u.name}`;
+        u.hp = u.maxHp = u.maxHp * ELITE_MULT.hp;
+        u.atk *= ELITE_MULT.atk;
+        u.laneOff = 0;
+      }
+      if (boss && CHAPTER_BOSS_KINDS.has(kind)) {
+        u.hp = u.maxHp = u.maxHp * CHAPTER_BOSS_MULT.hp;
+        u.atk *= CHAPTER_BOSS_MULT.atk;
+      }
+      this.units.push(u);
+      this.events.push({ type: 'wave', index: this.waveIndex, total, boss, elite: !boss });
     }
     this.phase = 'fight';
   }
@@ -202,7 +229,7 @@ export class BattleEngine {
       for (const u of this.units) if (!u.dead) this.updateUnit(u, dt);
       this.updateProjectiles(dt);
       if (!this.enemies.some((e) => !e.dead)) {
-        if (this.bossSpawned) this.end('victory');
+        if (this.finalSpawned) this.end('victory');
         else this.phase = 'advance';
       }
     }
@@ -252,6 +279,7 @@ export class BattleEngine {
     this.separate(u, dt);
     const dx = target.x - u.x;
     const dist = Math.abs(dx);
+    if (u.boss && !u.summoned && bossAct(this, u, dt, dist <= u.range + 20)) return;
     if (dist > u.range) {
       u.x += Math.sign(dx) * u.speed * dt;
       // Corpo a corpo aproxima-se do alvo, mas mantém um desvio de faixa para não empilhar.
@@ -260,16 +288,6 @@ export class BattleEngine {
       return;
     }
 
-    if (u.boss) {
-      u.slamCd -= dt;
-      if (u.slamCd <= 0) {
-        u.slamCd = 8;
-        u.castT = 0.6;
-        this.events.push({ type: 'aoe', x: u.x, y: u.y, color: '#ef4444', radius: 70 });
-        for (const h of this.units) if (h.side === 'hero' && !h.dead) this.hit(u, h, u.atk * 0.9, false);
-        return;
-      }
-    }
 
     if (u.cd > 0) return;
     u.cd = 1.4 * (12 / (12 + u.agi));
@@ -296,6 +314,18 @@ export class BattleEngine {
     u.y = Math.max(GROUND_TOP + 10, Math.min(GROUND_BOTTOM - 4, u.y));
   }
 
+  bossSkill(unit: Unit, name: string, color: string) {
+    this.events.push({ type: 'bossSkill', unit, name, color });
+  }
+
+  /** Invocação de chefe: monstro mais fraco que não conta para a onda. */
+  spawnSummon(kind: MonsterKind, x: number, y: number) {
+    const u = this.makeMonster(kind, false, x, y);
+    u.summoned = true;
+    u.hp = u.maxHp = u.maxHp * 0.6;
+    this.units.push(u);
+  }
+
   private atkValue(u: Unit) {
     return u.berserk && u.hp < u.maxHp * 0.35 ? u.atk * 1.4 : u.atk;
   }
@@ -308,7 +338,7 @@ export class BattleEngine {
     return { dmg: Math.max(1, dmg), crit };
   }
 
-  private hit(src: Unit, target: Unit, base: number, forceCrit: boolean, power = 1) {
+  hit(src: Unit, target: Unit, base: number, forceCrit: boolean, power = 1) {
     const { dmg, crit } = this.roll(src, base, power, target, forceCrit);
     this.applyDamage(target, dmg, crit, false);
   }

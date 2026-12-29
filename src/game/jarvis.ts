@@ -12,7 +12,7 @@ export function addLog(state: GameState, text: string, tone: LogTone = 'info', t
 const anyOf = (list: string[]) => list[Math.floor(Math.random() * list.length)];
 
 export const jarvis = {
-  boot: () => 'JARVIS v1.4 online. Sistemas do Mestre inicializados.',
+  boot: () => 'JARVIS v2.1 online. Sistemas do Mestre inicializados.',
   diagnosis: (weak: Pillar[]) =>
     `Diagnóstico concluído. Fraquezas críticas detectadas: ${weak.map((p) => PILLAR_INFO[p].name).join(' e ')}. Vou priorizá-las nas missões.`,
   newDay: (weak: Pillar[]) =>

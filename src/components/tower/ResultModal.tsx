@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { useGame } from '../../store/GameProvider';
+import { StoryPanel } from '../lore/StoryPanel';
 import { useUI } from '../../store/UIContext';
 import { BUILDING_INFO } from '../../game/simulation';
 import { Modal } from '../ui/Modal';
@@ -18,6 +20,17 @@ export function ResultModal() {
   const t = TITLE[r.outcome];
   const byId = new Map(state.heroes.map((h) => [h.id, h]));
   const close = () => dispatch({ type: 'CLEAR_RESULT' });
+  // Primeira vitória num andar com história: mostra a pista antes das recompensas.
+  const entry = r.firstClear ? state.codex.entries[r.floor] : undefined;
+  const [story, setStory] = useState(!!entry && entry.at === r.at);
+
+  if (story && entry) {
+    return (
+      <Modal className="max-w-2xl" locked>
+        <StoryPanel entry={entry} onContinue={() => setStory(false)} />
+      </Modal>
+    );
+  }
 
   return (
     <Modal onClose={close} className="max-w-lg">
@@ -74,6 +87,9 @@ export function ResultModal() {
         <div className="mt-5 flex justify-center gap-2">
           {r.deadIds.length > 0 && (
             <button className="btn" onClick={() => { close(); setTab('memorial'); }}>✝ Memorial</button>
+          )}
+          {entry && (
+            <button className="btn" onClick={() => { close(); setTab('codice'); }}>Abrir Códice</button>
           )}
           <button className="btn btn-primary" onClick={() => { close(); setTab('ilha'); }}>Voltar à ilha</button>
         </div>

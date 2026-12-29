@@ -14,6 +14,7 @@ import { TowerView } from './components/tower/TowerView';
 import { BattleView } from './components/tower/BattleView';
 import { ResultModal } from './components/tower/ResultModal';
 import { Memorial } from './components/tower/Memorial';
+import { CodexView } from './components/codex/CodexView';
 import { SaveControls } from './components/save/SaveControls';
 
 export default function App() {
@@ -39,6 +40,7 @@ export default function App() {
         {tab === 'herois' && <HeroList />}
         {tab === 'ilha' && <IslandView />}
         {tab === 'torre' && <TowerView />}
+        {tab === 'codice' && <CodexView />}
         {tab === 'memorial' && <Memorial />}
         {tab === 'save' && <SaveControls />}
       </main>
