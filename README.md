@@ -21,3 +21,7 @@ npm test           # testes das regras (Vitest)
 - `src/components/` — UI React por área
 
 Todo o estado fica no IndexedDB do navegador. Use a aba **Save** para exportar/importar JSON.
+
+## Versão
+
+A versão exibida no terminal do Jarvis vem do campo `version` do `package.json`, junto com a data do build. Suba esse número a cada atualização (ex.: `2.1.1` → `2.2.0`).

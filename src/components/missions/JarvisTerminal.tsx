@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LogTone } from '../../types';
 import { useGame } from '../../store/GameProvider';
+import { APP_VERSION, BUILD_LABEL } from '../../version';
 
 const TONE: Record<LogTone, string> = {
   info: 'text-slate-300',
@@ -45,6 +46,9 @@ export function JarvisTerminal({ lines = 60, className = '' }: { lines?: number;
     <div className={`panel flex flex-col overflow-hidden border-cyan-900/60 bg-ink-950 ${className}`}>
       <div className="flex items-center gap-2 border-b border-cyan-900/50 px-3 py-1.5 font-mono text-[11px] text-cyan-500">
         <span className="h-2 w-2 animate-pulse rounded-full bg-cyan-400" /> JARVIS://log
+        <span className="ml-auto text-cyan-700" title={`Versão publicada em ${BUILD_LABEL}`}>
+          v{APP_VERSION} · {BUILD_LABEL}
+        </span>
       </div>
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto p-3 font-mono text-[12px] leading-relaxed">
         {entries.length === 0 && <div className="text-slate-600">Aguardando eventos...</div>}
