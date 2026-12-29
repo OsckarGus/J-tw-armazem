@@ -1,0 +1,131 @@
+import { useEffect, useRef, useState } from 'react';
+import { useGame } from '../../store/GameProvider';
+import { BattleEngine } from '../../game/battle/engine';
+import { ARENA_H, ARENA_W, DungeonRenderer } from '../../render/dungeon';
+import { RARITY_INFO } from '../../data/heroData';
+import { HeroAvatar } from '../heroes/HeroAvatar';
+
+const END_DELAY = 2.6;
+
+interface HudUnit {
+  id: string;
+  name: string;
+  hp: number;
+  max: number;
+  dead: boolean;
+}
+
+/** Arena em tempo real. Ao terminar, despacha o resultado (mortes, recompensas). */
+export function BattleView() {
+  const { state, dispatch } = useGame();
+  const exp = state.expedition!;
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const engineRef = useRef<BattleEngine | null>(null);
+  const resolved = useRef(false);
+  const speedRef = useRef(1);
+  const [speed, setSpeed] = useState(1);
+  const [hud, setHud] = useState<HudUnit[]>([]);
+  const [phase, setPhase] = useState('advance');
+  const [confirmFlee, setConfirmFlee] = useState(false);
+
+  if (!engineRef.current) {
+    const party = exp.heroIds.map((id) => state.heroes.find((h) => h.id === id)!).filter(Boolean);
+    engineRef.current = new BattleEngine(party, exp.floor, exp.seed);
+  }
+
+  useEffect(() => {
+    const eng = engineRef.current!;
+    const ctx = canvasRef.current!.getContext('2d')!;
+    const renderer = new DungeonRenderer(eng);
+    let raf = 0;
+    let last = performance.now();
+    let endT = 0;
+    let hudT = 0;
+    const loop = (now: number) => {
+      const real = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const dt = real * speedRef.current;
+      // subpassos para estabilidade em 2x
+      let rem = dt;
+      while (rem > 0) {
+        const s = Math.min(rem, 1 / 30);
+        eng.update(s);
+        rem -= s;
+      }
+      renderer.draw(ctx, dt);
+      hudT += real;
+      if (hudT > 0.2) {
+        hudT = 0;
+        setHud(eng.heroes.map((u) => ({ id: u.hero!.id, name: u.name, hp: u.hp, max: u.maxHp, dead: u.dead })));
+        setPhase(eng.phase);
+      }
+      if (eng.done) {
+        endT += real;
+        if (endT > (eng.phase === 'fled' ? 1.2 : END_DELAY) && !resolved.current) {
+          resolved.current = true;
+          const outcome = eng.phase === 'victory' ? 'victory' : eng.phase === 'defeat' ? 'defeat' : 'fled';
+          dispatch({ type: 'RESOLVE_EXPEDITION', outcome, deadIds: eng.deadHeroIds });
+          return;
+        }
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [dispatch]);
+
+  const toggleSpeed = () => {
+    const s = speed === 1 ? 2 : 1;
+    speedRef.current = s;
+    setSpeed(s);
+  };
+
+  const heroes = new Map(state.heroes.map((h) => [h.id, h]));
+  const done = phase === 'victory' || phase === 'defeat' || phase === 'fled';
+
+  return (
+    <div className="fixed inset-0 z-40 flex flex-col bg-black">
+      <div className="flex items-center gap-2 border-b border-ink-700 bg-ink-950 px-3 py-2">
+        <span className="font-mono text-sm text-fuchsia-300">♜ Torre · Andar {exp.floor}</span>
+        <span className="hidden text-xs text-slate-500 sm:inline">Morte permanente ativa</span>
+        <div className="ml-auto flex gap-2">
+          <button className="btn px-2 py-1 font-mono text-xs" onClick={toggleSpeed} disabled={done}>{speed}x</button>
+          {confirmFlee ? (
+            <>
+              <button className="btn btn-danger px-2 py-1 text-xs" onClick={() => engineRef.current?.flee()}>Confirmar recuo</button>
+              <button className="btn px-2 py-1 text-xs" onClick={() => setConfirmFlee(false)}>Continuar</button>
+            </>
+          ) : (
+            <button className="btn btn-danger px-2 py-1 text-xs" disabled={done} onClick={() => setConfirmFlee(true)}>↩ Recuar</button>
+          )}
+        </div>
+      </div>
+
+      <div className="flex min-h-0 flex-1 items-center justify-center p-2">
+        <canvas ref={canvasRef} width={ARENA_W} height={ARENA_H} className="pixel max-h-full w-full max-w-[1100px] rounded-lg border border-ink-700 object-contain" style={{ aspectRatio: `${ARENA_W}/${ARENA_H}` }} />
+      </div>
+
+      <div className="flex gap-2 overflow-x-auto border-t border-ink-700 bg-ink-950 px-3 py-2">
+        {hud.map((u) => {
+          const h = heroes.get(u.id);
+          if (!h) return null;
+          const pct = (u.hp / u.max) * 100;
+          return (
+            <div key={u.id} className={`flex min-w-[140px] flex-1 items-center gap-2 rounded-lg border bg-ink-900 px-2 py-1 ${u.dead ? 'border-red-900 opacity-60' : 'border-ink-700'}`}>
+              <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} scale={2} gray={u.dead} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-xs" style={{ color: u.dead ? '#f87171' : RARITY_INFO[h.rarity].color }}>
+                  {u.dead ? '✝ ' : ''}{u.name}
+                </div>
+                <div className="h-1.5 overflow-hidden rounded bg-ink-950">
+                  <div className="h-full transition-[width]" style={{ width: `${pct}%`, background: pct > 50 ? '#22c55e' : pct > 25 ? '#facc15' : '#ef4444' }} />
+                </div>
+                <div className="font-mono text-[10px] text-slate-500">{Math.ceil(u.hp)}/{Math.round(u.max)}</div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

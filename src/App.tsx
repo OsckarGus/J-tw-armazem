@@ -1,0 +1,50 @@
+import { useEffect } from 'react';
+import { useGame } from './store/GameProvider';
+import { useUI } from './store/UIContext';
+import { Header } from './components/layout/Header';
+import { NavTabs } from './components/layout/NavTabs';
+import { Diagnosis } from './components/master/Diagnosis';
+import { MasterPanel } from './components/master/MasterPanel';
+import { MissionBoard } from './components/missions/MissionBoard';
+import { SummonAltar } from './components/summon/SummonAltar';
+import { HeroList } from './components/heroes/HeroList';
+import { HeroCard } from './components/heroes/HeroCard';
+import { IslandView } from './components/island/IslandView';
+import { TowerView } from './components/tower/TowerView';
+import { BattleView } from './components/tower/BattleView';
+import { ResultModal } from './components/tower/ResultModal';
+import { Memorial } from './components/tower/Memorial';
+import { SaveControls } from './components/save/SaveControls';
+
+export default function App() {
+  const { state } = useGame();
+  const { tab, setTab, heroId, openHero } = useUI();
+  const marching = state.expedition?.phase === 'marching';
+
+  // Durante a marcha a câmera vai para a ilha.
+  useEffect(() => {
+    if (marching) setTab('ilha');
+  }, [marching, setTab]);
+
+  if (!state.master.diagnosedAt) return <Diagnosis />;
+
+  return (
+    <div className="min-h-full pb-20 sm:pb-6">
+      <Header />
+      <NavTabs />
+      <main className="mx-auto max-w-6xl px-3 py-4">
+        {tab === 'jarvis' && <MissionBoard />}
+        {tab === 'mestre' && <MasterPanel />}
+        {tab === 'altar' && <SummonAltar />}
+        {tab === 'herois' && <HeroList />}
+        {tab === 'ilha' && <IslandView />}
+        {tab === 'torre' && <TowerView />}
+        {tab === 'memorial' && <Memorial />}
+        {tab === 'save' && <SaveControls />}
+      </main>
+      {heroId && <HeroCard heroId={heroId} onClose={() => openHero(null)} />}
+      {state.expedition?.phase === 'battle' && <BattleView />}
+      {state.lastResult && !state.expedition && <ResultModal />}
+    </div>
+  );
+}

@@ -1,0 +1,83 @@
+import { useGame } from '../../store/GameProvider';
+import { useUI } from '../../store/UIContext';
+import { BUILDING_INFO } from '../../game/simulation';
+import { Modal } from '../ui/Modal';
+import { HeroAvatar } from '../heroes/HeroAvatar';
+import { Icon } from '../ui/Icon';
+
+const TITLE = {
+  victory: { text: 'Vitória', color: 'text-amber-300', icon: '♛' },
+  defeat: { text: 'Derrota', color: 'text-red-400', icon: '✝' },
+  fled: { text: 'Recuo', color: 'text-slate-300', icon: '↩' },
+};
+
+export function ResultModal() {
+  const { state, dispatch } = useGame();
+  const { setTab, openHero } = useUI();
+  const r = state.lastResult!;
+  const t = TITLE[r.outcome];
+  const byId = new Map(state.heroes.map((h) => [h.id, h]));
+  const close = () => dispatch({ type: 'CLEAR_RESULT' });
+
+  return (
+    <Modal onClose={close} className="max-w-lg">
+      <div className="p-5 text-center">
+        <div className="font-mono text-xs tracking-widest text-slate-500">ANDAR {r.floor}</div>
+        <h2 className={`text-3xl font-bold ${t.color}`}>{t.icon} {t.text}</h2>
+        {r.auto && <p className="mt-1 text-xs text-amber-300">A batalha foi decidida enquanto o app estava fechado.</p>}
+
+        {(r.rewards.gold > 0 || r.rewards.xp > 0) && (
+          <div className="mt-4 flex flex-wrap justify-center gap-2 font-mono text-sm">
+            {r.rewards.gold > 0 && <span className="chip py-1 text-amber-300"><Icon name="gold" /> +{r.rewards.gold}</span>}
+            {r.rewards.gems > 0 && <span className="chip py-1 text-fuchsia-300"><Icon name="gem" /> +{r.rewards.gems}</span>}
+            {r.rewards.tomes > 0 && <span className="chip py-1 text-sky-300"><Icon name="tome" /> +{r.rewards.tomes} Tomos</span>}
+            {r.rewards.ingredients > 0 && <span className="chip py-1 text-lime-300"><Icon name="herb" /> +{r.rewards.ingredients}</span>}
+            {r.rewards.xp > 0 && <span className="chip py-1 text-cyan-300">XP +{r.rewards.xp} cada</span>}
+          </div>
+        )}
+        {r.firstClear && <p className="mt-2 text-sm text-emerald-300">Primeira conquista! Andar {r.floor + 1} desbloqueado.</p>}
+        {r.upgraded && <p className="text-sm text-amber-200">{BUILDING_INFO[r.upgraded].name} subiu para o nível {state.island.buildings[r.upgraded]}.</p>}
+
+        {r.deadIds.length > 0 && (
+          <div className="mt-4">
+            <div className="label mb-2 text-red-400">Caídos</div>
+            <div className="flex flex-wrap justify-center gap-3">
+              {r.deadIds.map((id) => {
+                const h = byId.get(id);
+                return h ? (
+                  <button key={id} onClick={() => openHero(id)} className="flex flex-col items-center">
+                    <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} scale={3} gray />
+                    <span className="text-xs text-red-300">✝ {h.name}</span>
+                  </button>
+                ) : null;
+              })}
+            </div>
+          </div>
+        )}
+        {r.survivorIds.length > 0 && (
+          <div className="mt-4">
+            <div className="label mb-2">Sobreviventes</div>
+            <div className="flex flex-wrap justify-center gap-3">
+              {r.survivorIds.map((id) => {
+                const h = byId.get(id);
+                return h ? (
+                  <button key={id} onClick={() => openHero(id)} className="flex flex-col items-center">
+                    <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} scale={3} />
+                    <span className="text-xs">{h.name} <span className="text-slate-500">Nv.{h.level}</span></span>
+                  </button>
+                ) : null;
+              })}
+            </div>
+          </div>
+        )}
+
+        <div className="mt-5 flex justify-center gap-2">
+          {r.deadIds.length > 0 && (
+            <button className="btn" onClick={() => { close(); setTab('memorial'); }}>✝ Memorial</button>
+          )}
+          <button className="btn btn-primary" onClick={() => { close(); setTab('ilha'); }}>Voltar à ilha</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

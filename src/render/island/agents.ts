@@ -1,0 +1,359 @@
+import type { BuildingId, Expedition, Hero } from '../../types';
+import { BONFIRE, BUILDINGS, PORTAL, isWalkable, randomWalkPoint } from './layout';
+import type { EmoteKind } from './props';
+import { traitAdd } from '../../game/heroes';
+
+export type AgentMode = 'idle' | 'walk' | 'chat' | 'rest' | 'work' | 'march' | 'queue' | 'enter' | 'gone' | 'held';
+type Intent = 'wander' | 'rest' | 'chat' | 'work' | 'march' | 'enter';
+
+export interface Agent {
+  id: string;
+  x: number;
+  y: number;
+  tx: number;
+  ty: number;
+  mode: AgentMode;
+  intent: Intent;
+  timer: number;
+  facing: 1 | -1;
+  walkT: number;
+  actT: number;
+  emote: { kind: EmoteKind; t: number; dur: number } | null;
+  partner: string | null;
+  work: BuildingId | null;
+  slot: number;
+  seat: number;
+  marchIndex: number;
+  alpha: number;
+}
+
+const SEATS = [
+  [-17, -3], [19, -3], [-9, 11], [11, 11], [-24, 5], [26, 5], [0, 16], [-1, -14],
+].map(([dx, dy]) => ({ x: BONFIRE.x + dx, y: BONFIRE.y + dy }));
+
+const CHAT_EMOTES: EmoteKind[] = ['heart', 'note', 'excl', 'quest', 'dots', 'laugh', 'star', 'anger', 'sweat'];
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+const pickOne = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+
+export interface AgentEvents {
+  hit?: (slot: number) => void;
+  entered?: (a: Agent) => void;
+  marchDone?: () => void;
+}
+
+/** IA visual dos bonecos. Não altera o estado do jogo: apenas reflete tarefas e expedição. */
+export class AgentSystem {
+  agents = new Map<string, Agent>();
+  private marchDoneFired = false;
+  private marchKey = '';
+  private marchStart = 0;
+
+  constructor(private ev: AgentEvents = {}) {}
+
+  private spawn(h: Hero): Agent {
+    const p = randomWalkPoint();
+    return {
+      id: h.id, x: p.x, y: p.y, tx: p.x, ty: p.y, mode: 'idle', intent: 'wander', timer: rnd(0.2, 2),
+      facing: Math.random() < 0.5 ? 1 : -1, walkT: 0, actT: Math.random() * 3, emote: null, partner: null,
+      work: null, slot: -1, seat: -1, marchIndex: -1, alpha: 1,
+    };
+  }
+
+  sync(heroes: Hero[], exp: Expedition | null) {
+    const inBattle = exp?.phase === 'battle';
+    const party = new Set(exp?.heroIds ?? []);
+    const visible = heroes.filter((h) => h.alive && !(inBattle && party.has(h.id)));
+    const ids = new Set(visible.map((h) => h.id));
+    for (const id of [...this.agents.keys()]) if (!ids.has(id)) this.release(id, true);
+
+    const key = exp && exp.phase === 'marching' ? `${exp.startedAt}` : '';
+    if (key !== this.marchKey) {
+      this.marchKey = key;
+      this.marchDoneFired = false;
+      this.marchStart = performance.now();
+    }
+
+    for (const h of visible) {
+      let a = this.agents.get(h.id);
+      if (!a) {
+        a = this.spawn(h);
+        this.agents.set(h.id, a);
+      }
+      if (a.mode === 'held') continue;
+      if (key && party.has(h.id)) {
+        if (a.marchIndex < 0) this.startMarch(a, exp!.heroIds.indexOf(h.id));
+        continue;
+      }
+      if (a.marchIndex >= 0) {
+        a.marchIndex = -1;
+        a.alpha = 1;
+        this.setIdle(a, 0.5);
+      }
+      const want = h.task?.building ?? null;
+      if (want !== a.work) {
+        this.freeSocial(a);
+        a.work = want;
+        if (want) {
+          a.slot = this.freeSlot(want, a.id);
+          const s = BUILDINGS[want].slots[a.slot];
+          this.walkTo(a, s.x, s.y, 'work');
+        } else {
+          a.slot = -1;
+          this.setIdle(a, 0.3);
+        }
+      }
+    }
+  }
+
+  private release(id: string, remove: boolean) {
+    const a = this.agents.get(id);
+    if (!a) return;
+    this.freeSocial(a);
+    if (remove) this.agents.delete(id);
+  }
+
+  private freeSocial(a: Agent) {
+    if (a.partner) {
+      const p = this.agents.get(a.partner);
+      if (p && p.partner === a.id) {
+        p.partner = null;
+        if (p.mode === 'chat' || p.intent === 'chat') this.setIdle(p, 0.5);
+      }
+      a.partner = null;
+    }
+    a.seat = -1;
+  }
+
+  private freeSlot(b: BuildingId, self: string) {
+    const used = new Set([...this.agents.values()].filter((x) => x.work === b && x.id !== self).map((x) => x.slot));
+    const n = BUILDINGS[b].slots.length;
+    for (let i = 0; i < n; i++) if (!used.has(i)) return i;
+    return Math.floor(Math.random() * n);
+  }
+
+  private startMarch(a: Agent, index: number) {
+    this.freeSocial(a);
+    a.work = null;
+    a.marchIndex = index;
+    a.emote = { kind: 'excl', t: 0, dur: 1.2 };
+    this.walkTo(a, PORTAL.x + (index % 2 ? 3 : -3), PORTAL.y + 34 + index * 9, 'march');
+  }
+
+  private walkTo(a: Agent, x: number, y: number, intent: Intent) {
+    a.tx = x;
+    a.ty = y;
+    a.intent = intent;
+    a.mode = 'walk';
+  }
+
+  private setIdle(a: Agent, t: number) {
+    a.mode = 'idle';
+    a.intent = 'wander';
+    a.timer = t;
+  }
+
+  /** Decide o que um herói livre faz a seguir. */
+  private decide(a: Agent, h: Hero | undefined) {
+    const r = Math.random();
+    const tired = (h?.energy ?? 100) < 35;
+    const social = h ? traitAdd(h, 'chat') : 0;
+    if (h && h.satiety < 25 && Math.random() < 0.3) a.emote = { kind: 'food', t: 0, dur: 1.5 };
+    if ((tired && r < 0.6) || (!tired && r > 0.82)) return this.goRest(a);
+    if (r < 0.28 + social * 0.08 && this.tryChat(a)) return;
+    const p = randomWalkPoint();
+    const nx = a.x + (p.x - a.x) * 0.6;
+    const ny = a.y + (p.y - a.y) * 0.6;
+    if (isWalkable(nx, ny)) this.walkTo(a, nx, ny, 'wander');
+    else this.walkTo(a, p.x, p.y, 'wander');
+  }
+
+  private goRest(a: Agent) {
+    const taken = new Set([...this.agents.values()].map((x) => x.seat));
+    const free = SEATS.map((_, i) => i).filter((i) => !taken.has(i));
+    if (!free.length) return this.setIdle(a, 2);
+    a.seat = pickOne(free);
+    this.walkTo(a, SEATS[a.seat].x, SEATS[a.seat].y, 'rest');
+  }
+
+  private tryChat(a: Agent): boolean {
+    const others = [...this.agents.values()].filter(
+      (o) => o.id !== a.id && !o.work && o.marchIndex < 0 && !o.partner && (o.mode === 'idle' || (o.mode === 'walk' && o.intent === 'wander')) && Math.hypot(o.x - a.x, o.y - a.y) < 140,
+    );
+    if (!others.length) return false;
+    const o = pickOne(others);
+    let mx = (a.x + o.x) / 2;
+    let my = (a.y + o.y) / 2;
+    if (!isWalkable(mx, my)) ({ x: mx, y: my } = randomWalkPoint());
+    a.partner = o.id;
+    o.partner = a.id;
+    a.seat = -1;
+    o.seat = -1;
+    this.walkTo(a, mx - 6, my, 'chat');
+    this.walkTo(o, mx + 6, my, 'chat');
+    return true;
+  }
+
+  update(dt: number, heroes: Map<string, Hero>) {
+    let marching = 0;
+    let gone = 0;
+    let queued = 0;
+    for (const a of this.agents.values()) {
+      if (a.emote) {
+        a.emote.t += dt;
+        if (a.emote.t > a.emote.dur) a.emote = null;
+      }
+      a.actT += dt;
+      const h = heroes.get(a.id);
+      switch (a.mode) {
+        case 'idle':
+          a.timer -= dt;
+          if (a.timer <= 0 && !a.work && a.marchIndex < 0) this.decide(a, h);
+          break;
+        case 'walk':
+          this.step(a, dt, a.intent === 'march' || a.intent === 'enter' ? 30 : a.intent === 'work' ? 26 : 18);
+          break;
+        case 'chat': {
+          a.timer -= dt;
+          const p = a.partner ? this.agents.get(a.partner) : null;
+          if (p) a.facing = p.x > a.x ? 1 : -1;
+          if (!a.emote && Math.random() < dt * 0.9) a.emote = { kind: pickOne(CHAT_EMOTES), t: 0, dur: 1.3 };
+          if (a.timer <= 0 || !p) {
+            this.freeSocial(a);
+            this.setIdle(a, rnd(0.5, 2));
+          }
+          break;
+        }
+        case 'rest':
+          a.timer -= dt;
+          a.facing = BONFIRE.x > a.x ? 1 : -1;
+          if (!a.emote && Math.random() < dt * 0.25) a.emote = { kind: (h?.energy ?? 100) < 60 ? 'zzz' : 'note', t: 0, dur: 1.6 };
+          if (a.timer <= 0) {
+            a.seat = -1;
+            this.setIdle(a, 0.5);
+          }
+          break;
+        case 'work':
+          if (a.work === 'training') {
+            a.facing = 1;
+            if (Math.floor(a.actT / 0.32) !== Math.floor((a.actT - dt) / 0.32) && Math.floor(a.actT / 0.32) % 2 === 0) this.ev.hit?.(a.slot);
+          } else if (a.work === 'kitchen') {
+            a.facing = BUILDINGS.kitchen.door.x > a.x ? 1 : -1;
+            if (!a.emote && Math.random() < dt * 0.08) a.emote = { kind: 'food', t: 0, dur: 1.4 };
+          } else {
+            a.facing = a.slot % 2 ? -1 : 1;
+          }
+          break;
+        case 'queue':
+          queued++;
+          break;
+        case 'enter':
+          this.step(a, dt, 30);
+          break;
+        case 'gone':
+          gone++;
+          break;
+      }
+      if (a.marchIndex >= 0) marching++;
+    }
+
+    // Marcha: forma a fila e entra um por vez no portal.
+    if (marching > 0) {
+      const party = [...this.agents.values()].filter((a) => a.marchIndex >= 0).sort((x, y) => x.marchIndex - y.marchIndex);
+      const timeout = performance.now() - this.marchStart > 20000;
+      if (queued + gone === party.length || timeout) {
+        const next = party.find((a) => a.mode === 'queue' || (timeout && a.mode !== 'gone' && a.mode !== 'enter'));
+        const entering = party.some((a) => a.mode === 'enter');
+        if (next && !entering) this.walkTo(next, PORTAL.x, PORTAL.y + 4, 'enter');
+      }
+      if (gone === party.length && !this.marchDoneFired) {
+        this.marchDoneFired = true;
+        this.ev.marchDone?.();
+      }
+    }
+  }
+
+  private step(a: Agent, dt: number, speed: number) {
+    const dx = a.tx - a.x;
+    const dy = a.ty - a.y;
+    const d = Math.hypot(dx, dy);
+    a.walkT += dt;
+    if (Math.abs(dx) > 0.5) a.facing = dx > 0 ? 1 : -1;
+    if (d <= speed * dt || d < 0.5) {
+      a.x = a.tx;
+      a.y = a.ty;
+      this.arrive(a);
+      return;
+    }
+    a.x += (dx / d) * speed * dt;
+    a.y += (dy / d) * speed * dt;
+  }
+
+  private arrive(a: Agent) {
+    switch (a.intent) {
+      case 'wander':
+        this.setIdle(a, rnd(1, 4));
+        if (Math.random() < 0.12) a.emote = { kind: pickOne(['note', 'star', 'quest'] as EmoteKind[]), t: 0, dur: 1.2 };
+        break;
+      case 'rest':
+        a.mode = 'rest';
+        a.timer = rnd(6, 14);
+        break;
+      case 'chat': {
+        const p = a.partner ? this.agents.get(a.partner) : null;
+        if (!p) return this.setIdle(a, 1);
+        a.mode = 'chat';
+        a.timer = rnd(4, 7);
+        if (p.mode === 'chat') p.timer = a.timer;
+        else if (p.intent !== 'chat') {
+          a.partner = null;
+          this.setIdle(a, 1);
+        }
+        break;
+      }
+      case 'work':
+        a.mode = 'work';
+        break;
+      case 'march':
+        a.mode = 'queue';
+        a.facing = 1;
+        break;
+      case 'enter':
+        a.mode = 'gone';
+        a.alpha = 0;
+        this.ev.entered?.(a);
+        break;
+    }
+  }
+
+  /** Arraste manual. */
+  hold(id: string) {
+    const a = this.agents.get(id);
+    if (!a || a.marchIndex >= 0) return false;
+    this.freeSocial(a);
+    a.mode = 'held';
+    return true;
+  }
+
+  drop(id: string, x: number, y: number) {
+    const a = this.agents.get(id);
+    if (!a) return;
+    if (isWalkable(x, y)) {
+      a.x = x;
+      a.y = y;
+    }
+    a.emote = { kind: 'sweat', t: 0, dur: 1 };
+    if (a.work) {
+      const s = BUILDINGS[a.work].slots[a.slot];
+      this.walkTo(a, s.x, s.y, 'work');
+    } else this.setIdle(a, 1);
+  }
+
+  hitTest(x: number, y: number): Agent | null {
+    let best: Agent | null = null;
+    for (const a of this.agents.values()) {
+      if (a.mode === 'gone') continue;
+      if (x >= a.x - 8 && x <= a.x + 8 && y >= a.y - 15 && y <= a.y + 3 && (!best || a.y > best.y)) best = a;
+    }
+    return best;
+  }
+}

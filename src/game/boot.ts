@@ -1,0 +1,39 @@
+import type { GameState } from '../types';
+import { advanceTime } from './simulation';
+import { ensureDailyMissions } from './missions';
+import { addLog } from './jarvis';
+import { resolveExpedition } from './tower';
+import { simulateBattle } from './battle/engine';
+import { createInitialState, normalizeState } from './state';
+
+function formatAway(min: number) {
+  const h = Math.floor(min / 60);
+  const m = Math.round(min % 60);
+  return h ? `${h}h ${m}min` : `${m}min`;
+}
+
+/** Prepara um save carregado: progresso offline, missões do dia e batalhas interrompidas. */
+export function bootState(raw: Partial<GameState> | null, now = Date.now()): GameState {
+  let s = raw ? normalizeState(raw) : createInitialState(now);
+
+  const { state, summary } = advanceTime(s, now);
+  s = state;
+  if (raw && summary.minutes >= 5) {
+    const parts = [
+      summary.meals && `${summary.meals} refeição(ões) servida(s)`,
+      summary.levelUps && `${summary.levelUps} nível(is) ganho(s)`,
+      summary.spells && `${summary.spells} magia(s) aprendida(s)`,
+      summary.finished && `${summary.finished} tarefa(s) concluída(s)`,
+    ].filter(Boolean);
+    s = addLog(s, `Bem-vindo de volta. Você ficou fora por ${formatAway(summary.minutes)}.${parts.length ? ` Na ilha: ${parts.join(', ')}.` : ' A ilha esteve tranquila.'}`, 'system', now);
+  }
+
+  if (s.expedition?.phase === 'battle') {
+    const party = s.heroes.filter((h) => s.expedition!.heroIds.includes(h.id));
+    const r = simulateBattle(party, s.expedition.floor, s.expedition.seed);
+    const outcome = r.phase === 'victory' ? 'victory' : r.phase === 'defeat' ? 'defeat' : 'fled';
+    s = resolveExpedition(s, outcome, r.deadIds, true, now);
+  }
+
+  return ensureDailyMissions(s, now);
+}
