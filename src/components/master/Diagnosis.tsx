@@ -3,6 +3,7 @@ import { QUESTIONS, LIKERT } from '../../data/questions';
 import { PILLARS, PILLAR_INFO } from '../../data/pillars';
 import { useGame } from '../../store/GameProvider';
 import type { Answers } from '../../game/master';
+import { StartImport } from '../save/StartImport';
 
 interface Props {
   /** Presente quando é refazer o diagnóstico (permite cancelar). */
@@ -54,6 +55,7 @@ export function Diagnosis({ onCancel, onDone }: Props) {
             {onCancel && <button className="btn" onClick={onCancel}>Cancelar</button>}
             <button className="btn btn-primary flex-1 py-2" onClick={() => setPage(0)}>Iniciar diagnóstico ▸</button>
           </div>
+          {!onCancel && <StartImport />}
         </div>
       </div>
     );
