@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
 import { downloadJson } from '../../store/db';
-import { validateSave } from '../../game/state';
+import { describeSave, readSaveFile } from '../../store/saveFile';
 import type { GameState } from '../../types';
 
 type Msg = { tone: 'ok' | 'err'; text: string } | null;
@@ -17,15 +17,10 @@ export function SaveControls() {
     const f = e.target.files?.[0];
     e.target.value = '';
     if (!f) return;
-    try {
-      const data = JSON.parse(await f.text());
-      const err = validateSave(data);
-      if (err) return setMsg({ tone: 'err', text: err });
-      setPending({ data, name: f.name });
-      setMsg(null);
-    } catch {
-      setMsg({ tone: 'err', text: 'Arquivo não é um JSON válido.' });
-    }
+    const r = await readSaveFile(f);
+    if (!r.ok) return setMsg({ tone: 'err', text: r.error });
+    setPending({ data: r.data, name: r.name });
+    setMsg(null);
   };
 
   const alive = state.heroes.filter((h) => h.alive).length;
@@ -55,6 +50,7 @@ export function SaveControls() {
             <p className="mb-2 text-amber-200">
               Substituir o save atual por <span className="font-mono">{pending.name}</span>? O progresso atual será perdido se não foi exportado.
             </p>
+            <p className="mb-2 font-mono text-xs text-slate-300">{describeSave(pending.data)}</p>
             <div className="flex gap-2">
               <button className="btn btn-gold" onClick={() => { importState(pending.data); setPending(null); setMsg({ tone: 'ok', text: 'Save importado com sucesso.' }); }}>
                 Confirmar importação
