@@ -285,7 +285,7 @@ function resolveOne(state: GameState, op: Operation): GameState {
   };
   s = killHeroes(s, deadIds, { floor: Math.min(50, state.tower.unlocked), name: operationPlace(t), witnessIds: survivorIds }, at);
   return survivorIds.length
-    ? addLog(s, `${t.name} concluída: ${survivorIds.length} de ${op.heroIds.length} voltaram. +${r.gold} Ouro, +${r.ferro} Ferro${r.cristal ? `, +${r.cristal} Cristal` : ''}${r.essence ? `, +${r.essence} Essência` : ''}, +${r.xp} XP.`, 'success', at)
+    ? addLog(s, `${t.name} concluída: ${survivorIds.length} de ${op.heroIds.length} ${survivorIds.length > 1 ? 'voltaram' : 'voltou'}. +${r.gold} Ouro, +${r.ferro} Ferro${r.cristal ? `, +${r.cristal} Cristal` : ''}${r.essence ? `, +${r.essence} Essência` : ''}, +${r.xp} XP.`, 'success', at)
     : addLog(s, `${t.name} terminou em silêncio. Ninguém voltou.`, 'danger', at);
 }
 

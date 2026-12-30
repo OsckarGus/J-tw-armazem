@@ -16,7 +16,7 @@ import {
 } from './operations/operations';
 import { hashString, mulberry32 } from './rng';
 import { advanceTime, assignTask } from './simulation';
-import { createInitialState } from './state';
+import { SAVE_VERSION, createInitialState, normalizeState, validateSave } from './state';
 import { simulateBattle, BattleEngine } from './battle/engine';
 import { battleOptionsFor } from './battleOptions';
 import { siegeSnapshot, simulateSiege, type SiegeRole } from './tactics/siege';
@@ -429,5 +429,45 @@ describe('Feitos e cicatrizes', () => {
     const met = accrueBonds(base, new Map([['h0', { building: 'training', min: PARTNER_MIN }], ['h1', { building: 'training', min: PARTNER_MIN }]]), 5);
     expect(met.heroes[0].feats[0]).toMatchObject({ kind: 'parceiro', at: 5 });
     expect(kinds(met.heroes[1])).toEqual(['parceiro']);
+  });
+});
+
+describe('save v5 → v6', () => {
+  const old = () => {
+    const s = { ...withHeroes(squad(3, 20, 3, 9)), version: 5, bonds: { [bondKey('h0', 'h1')]: 200 } } as GameState;
+    s.currency = { ...s.currency, gold: 1234, essence: 7 };
+    s.codex = { entries: { 3: { floor: 3 } } } as unknown as GameState['codex'];
+    s.discipline = { ...s.discipline };
+    s.heroes[0].createdAt = 50;
+    s.heroes[0].floorsSurvived = [{ floor: 1, at: 100, victory: true }, { floor: 2, at: 200, victory: false }, { floor: 2, at: 300, victory: true }];
+    const raw = JSON.parse(JSON.stringify(s));
+    delete raw.operations;
+    delete raw.tactic;
+    for (const h of raw.heroes) { delete h.scars; delete h.feats; }
+    return raw;
+  };
+  it('preenche os campos novos e preserva todo o resto', () => {
+    const raw = old();
+    expect(validateSave(raw)).toBeNull();
+    const s = normalizeState(raw);
+    expect(SAVE_VERSION).toBe(6);
+    expect(s.version).toBe(6);
+    expect(s.operations).toEqual({ active: [], reports: [] });
+    expect(s.tactic).toBeNull();
+    expect(s.heroes.every((h) => h.scars.length === 0)).toBe(true);
+    expect(s.heroes[0].feats.map((f) => [f.at, f.kind])).toEqual([[50, 'invocado'], [100, 'andar'], [300, 'andar']]);
+    expect(s.heroes[1].feats.map((f) => f.kind)).toEqual(['invocado']);
+    for (const k of ['currency', 'bonds', 'discipline', 'tower', 'invasion', 'settings', 'memorial', 'relics', 'gacha'] as const) expect(s[k]).toEqual(raw[k]);
+    expect(s.codex.entries).toEqual(raw.codex.entries);
+    const { scars: _s, feats: _f, ...h0 } = s.heroes[0];
+    expect(h0).toEqual(raw.heroes[0]);
+  });
+  it('avisa uma vez só e continua igual ao salvar e abrir de novo', () => {
+    const s = bootState(old(), 5000);
+    const notice = (x: GameState) => x.log.filter((l) => l.text.startsWith('Atualização 5.0')).length;
+    expect(notice(s)).toBe(1);
+    const again = bootState(JSON.parse(JSON.stringify(s)), 6000);
+    expect(notice(again)).toBe(1);
+    expect(again.heroes[0].feats).toEqual(s.heroes[0].feats);
   });
 });

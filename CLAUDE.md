@@ -38,6 +38,11 @@ src/
     worldTick.ts      Rotinas do relógio: missões do dia, Disciplina, reparos, invasões
     simulation.ts     Tempo da ilha (tarefas, energia, fome, refeições, Forja, Laços), online e offline
     battle/engine.ts  Motor de combate determinístico (seed). bossAi.ts = chefes
+    availability.ts   Quem está fora da ilha: na Torre ou em Operação (`awayReason`, `isAway`, `onIsland`)
+    death.ts          Morte permanente (Memorial, Relíquia, luto), para a Torre e as Operações
+    feats.ts          Feitos e cicatrizes dos heróis
+    operations/       Operações longas: linha do tempo pura por blocos de 15 min, suprimentos e desfecho
+    tactics/          Preparação antes do chefe: stealth (Reconhecimento), siege (Cerco), tactics (regra de uso)
     islandMap.ts      Posições da ilha (fonte única para o desenho e para a Defesa), rio e pontes
     powers.ts         Poderes da Mão do Mestre (Bênção, Chuva)
     forgeQuality.ts   Qualidade dos itens a partir das marteladas do minigame
@@ -46,9 +51,11 @@ src/
     personal.ts, discipline.ts, mastery.ts, missions.ts, master.ts, jarvis.ts (log), rng.ts
   store/              reducer.ts (ações → funções de game/), GameProvider (IndexedDB, autosave, tick 2 s), db.ts
   render/             Desenho em Canvas 2D: heroSprite, monsterSprite, dungeon (arena), biomes, particles,
+                      projection (profundidade), elements, weather (clima do dia), operationScene, tacticScene,
                       aura, summonScene, ritualScene, lighting (LightLayer), forgeMinigame,
-                      sprites/ (heroGrid, monsterGrid: grades puras), island/ (layout, terrain, nature, props, agents, IslandScene)
-  components/         UI React por área (missions, master, heroes, summon, island, tower, codex, forge, synthesis, save, ui)
+                      sprites/ (heroGrid, portraitGrid, monsterGrid: grades puras), island/ (layout, terrain, nature, props, agents, IslandScene)
+  components/         UI React por área (missions, master, heroes, summon, island, tower, operations, tactics, codex, forge,
+                      synthesis, save, ui)
 ```
 
 ## Princípios da arquitetura (não quebre)
@@ -80,7 +87,11 @@ src/
 - Balanceamento: os testes de `v30.test.ts` e `v40.test.ts` garantem a curva da Torre (recém-invocados perdem o Andar 1 no
   Inferno; grupo 7★ Nv80 vence o 50). Mudanças em stats/itens podem quebrá-los: isso é informação, não ruído.
 - Saves vivem no IndexedDB do navegador. Quem joga deve exportar o JSON (aba Save) antes de testar versão nova.
+- Herói fora da ilha = `isAway` (Torre ou Operação). Nunca compare direto com `expedition.heroIds` em regras ou telas novas.
+- `operationTimeline(op, até)` precisa continuar estável: pedir até mais tarde só acrescenta eventos. Mudar pesos ou dano
+  muda operações já em andamento nos saves.
+- Sem `tactic`, a Torre deve dar o mesmo resultado da V4.0 (impressões digitais em `v50.test.ts`).
 
 ## Documentação
-Especificações de cada versão em `docs/spec/`. A V4 está em `docs/spec/v4.0.md`
-(o pedido original é `docs/spec/v4.0-prompt-claude-code.md`).
+Especificações de cada versão em `docs/spec/`. A V5 está em `docs/spec/v5.0.md` e a V4 em `docs/spec/v4.0.md`
+(os pedidos originais são `v5.0-prompt-claude-code.md` e `v4.0-prompt-claude-code.md`, na mesma pasta).

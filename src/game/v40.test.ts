@@ -267,8 +267,8 @@ describe('migração v4 → v5', () => {
   it('preenche os campos novos e mantém heróis e moedas', () => {
     const raw = v4();
     const s = normalizeState(raw);
-    expect(SAVE_VERSION).toBe(5);
-    expect(s.version).toBe(5);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(5);
+    expect(s.version).toBe(SAVE_VERSION);
     expect(s.settings).toEqual({ difficulty: 'normal', graphics: 'alto' });
     expect(s.powers).toEqual({ lastUsed: {} });
     expect(s.items[0]).toMatchObject({ id: 'i1', quality: 'comum', upgrades: 0, bonus: { atk: 12, agi: 2 } });

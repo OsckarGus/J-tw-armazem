@@ -37,6 +37,15 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
     );
   }
 
+  if (raw && (raw.version ?? 1) < 6) {
+    s = addLog(
+      s,
+      'Atualização 5.0 instalada: Operações longas e Provações Solitárias com Transmissão ao Vivo (aba Torre), Preparação Tática antes dos chefes, retrato detalhado, cicatrizes e linha do tempo no cartão de cada herói, e clima novo na ilha. Nas Operações a morte também é permanente.',
+      'system',
+      now,
+    );
+  }
+
   // Quem voltou de uma Operação no meio da ausência descansa na ilha pelo resto do tempo.
   const summary = { minutes: 0, meals: 0, levelUps: 0, spells: 0, finished: 0 };
   const stops = s.operations.active.map((o) => o.endsAt).filter((t) => t <= now).sort((a, b) => a - b);
