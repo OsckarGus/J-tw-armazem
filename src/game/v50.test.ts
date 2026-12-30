@@ -10,7 +10,6 @@ import { applySummon } from './gacha';
 import { synthesize } from './synthesis';
 import { RECIPES } from '../data/forge';
 import { gainHeroXp, generateHero, heroXpToNext } from './heroes';
-import { defenders, resolveDefense } from './invasion/invasion';
 import {
   MAX_ACTIVE_OPERATIONS, OPERATION_ENERGY_COST, draftOperation, operationError, operationHp, operationTimeline, resolveOperations, sendSupply, startOperation, successChance, supplyError,
 } from './operations/operations';
@@ -138,7 +137,6 @@ describe('Operações: herói ausente', () => {
     expect(isAway(s, 'h0')).toBe(true);
     expect(canJoin(s.heroes[0], s)).toBe('Em operação');
     expect(assignTask(s, 'h0', 'training', HOUR, 2000)).toBe(s);
-    expect(defenders(s).map((h) => h.id)).toEqual(['h2', 'h3']);
     expect(onIsland(s).map((h) => h.id)).toEqual(['h2', 'h3']);
     const later = advanceTime(s, 1000 + HOUR).state;
     expect(later.heroes[0]).toEqual(s.heroes[0]);
@@ -416,13 +414,11 @@ describe('Feitos e cicatrizes', () => {
     expect(addScar(squad(1, 1, 1, 1)[0], 'x', 9).scars).toEqual(addScar(squad(1, 1, 1, 1)[0], 'x', 9).scars);
   });
 
-  it('Operação concluída, Fenda, invocação, promoção, item Lendário e Parceiro registram feitos', () => {
+  it('Operação concluída, invocação, promoção, item Lendário e Parceiro registram feitos', () => {
     const op = startOperation(withHeroes(squad(2, 40, 4, 9)), 'patrulha_costa', ['h0', 'h1'], 1000);
     expect(kinds(resolveOperations(op, op.operations.active[0].endsAt).heroes[0])).toEqual(['operacao']);
 
     const base = withHeroes(squad(2, 40, 4, 9));
-    const inv: GameState = { ...base, invasion: { ...base.invasion, pending: { level: 1, since: 0, seed: 1 } } };
-    expect(kinds(resolveDefense(inv, { victory: true, destroyed: [], ko: [] }, 5).heroes[0])).toEqual(['fenda']);
 
     const rich: GameState = { ...base, currency: { ...base.currency, gold: 1e6 }, inventory: { ...base.inventory, pedra_promocao: 99 } };
     const extra = { ...squad(1, 1, 2, 77)[0], id: 'novo' };
@@ -472,7 +468,7 @@ describe('save v5 → v6', () => {
     expect(s.heroes.every((h) => h.scars.length === 0)).toBe(true);
     expect(s.heroes[0].feats.map((f) => [f.at, f.kind])).toEqual([[50, 'invocado'], [100, 'andar'], [300, 'andar']]);
     expect(s.heroes[1].feats.map((f) => f.kind)).toEqual(['invocado']);
-    for (const k of ['bonds', 'discipline', 'tower', 'invasion', 'settings', 'memorial', 'relics', 'gacha'] as const) expect(s[k]).toEqual(raw[k]);
+    for (const k of ['bonds', 'discipline', 'tower', 'settings', 'memorial', 'relics', 'gacha'] as const) expect(s[k]).toEqual(raw[k]);
     expect(s.codex.entries).toEqual(raw.codex.entries);
     const { scars: _s, feats: _f, ...h0 } = s.heroes[0];
     expect(h0).toEqual(raw.heroes[0]);

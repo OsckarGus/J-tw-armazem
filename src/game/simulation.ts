@@ -7,7 +7,6 @@ import { gainHeroXp, traitMult, unlockSpells } from './heroes';
 import { advanceForge, forgeUnlocked } from './forge';
 import { LUTO_TRAIN_MULT, accrueBonds, inMourning } from './bonds';
 import { masteryBonus } from './mastery';
-import { isDamaged } from './invasion/invasion';
 
 export const STEP_MS = 5 * 60_000;
 export const MAX_OFFLINE_MS = 7 * 24 * 3600_000;
@@ -86,7 +85,7 @@ function stepHero(hero: Hero, t0: number, t1: number, ctx: StepCtx): Hero {
     }
 
     h.energy = clamp(h.energy - cost * workMin, 0, 100);
-    const done = end >= task.endsAt || h.energy <= 0.01 || isDamaged(ctx.state, task.building);
+    const done = end >= task.endsAt || h.energy <= 0.01;
     h.task = { ...task, processedUntil: end };
     if (done) {
       ctx.summary.finished++;
@@ -159,7 +158,6 @@ export function assignTask(state: GameState, heroId: string, building: BuildingI
   if (!hero || !hero.alive || isAway(state, heroId)) return state;
   if (hero.energy < 5) return addLog(state, `${hero.name} está exausto demais para trabalhar.`, 'warn', now);
   if (building === 'forge' && !forgeUnlocked(state)) return state;
-  if (isDamaged(state, building)) return addLog(state, `${BUILDING_INFO[building].name} está danificado. Repare antes de usar.`, 'warn', now);
   const task = { building, startedAt: now, endsAt: now + durationMs, processedUntil: now };
   const s = { ...state, heroes: state.heroes.map((h) => (h.id === heroId ? { ...h, task } : h)) };
   return addLog(s, `${hero.name} foi designado para ${BUILDING_INFO[building].name}.`, 'info', now);

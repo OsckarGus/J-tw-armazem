@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import type { GameState } from '../types';
+import type { GameState, Hero, TraitId } from '../types';
+import { DUNGEONS, type DungeonId } from '../data/dungeons';
 import { ITEMS, ITEM_ORDER } from '../data/items';
 import { addItems, bagText, canSpend, spend } from './inventory';
 import { createInitialState, normalizeState, validateSave } from './state';
-import { floorRewards } from './tower';
+import { floorRewards, floorScale } from './tower';
+import { battleOptionsFor } from './battleOptions';
+import { simulateBattle } from './battle/engine';
+import { bootState } from './boot';
+import { dungeonConfig, dungeonError, dungeonRewards, dungeonRuns, resolveDungeon, startDungeon } from './dungeons';
+import { gainHeroXp, generateHero, heroXpToNext } from './heroes';
+import { startOperation } from './operations/operations';
+import { mulberry32 } from './rng';
+import { worldTick } from './worldTick';
 
 describe('inventário', () => {
   const s0 = () => addItems(createInitialState(0), { racao: 3, minerio_ferro: 5 });
@@ -78,5 +87,129 @@ describe('save v6 → v7: inventário', () => {
     const { gold, gems, xp, items } = s.operations.reports[0].rewards;
     expect({ gold, gems, xp }).toEqual({ gold: 700, gems: 0, xp: 320 });
     expect(items).toMatchObject({ minerio_ferro: 12, minerio_cristal: 3, pedra_promocao: 1 });
+  });
+});
+
+const toLevel = (lv: number) => { let x = 0; for (let l = 1; l < lv; l++) x += heroXpToNext(l); return x; };
+const squad = (n: number, lvl: number, rarity: number, seed = 1): Hero[] => {
+  const rng = mulberry32(seed);
+  const cls = ['escudeiro', 'guerreiro', 'arqueiro', 'mago', 'assassino'] as const;
+  return Array.from({ length: n }, (_, i) => ({
+    ...gainHeroXp({ ...generateHero(rng, rarity as Hero['rarity'], new Set(), 0, cls[i]), traits: ['sortudo', 'teimoso'] as [TraitId, TraitId], levelCap: 80 }, toLevel(lvl)).hero,
+    id: `h${i}`,
+  }));
+};
+const NOW = new Date(2026, 5, 10, 12).getTime();
+const HOUR = 3600_000;
+const withHeroes = (heroes: Hero[], extra: Partial<GameState> = {}): GameState => ({ ...createInitialState(NOW), heroes, tower: { unlocked: 11, bestCleared: 10, clears: 10 }, ...extra });
+
+describe('Masmorras Diárias', () => {
+  const ids = ['h0', 'h1', 'h2'];
+
+  it('configuração determinística, sem chefe, mais forte a cada nível', () => {
+    for (const d of DUNGEONS) {
+      for (let t = 1; t <= 5; t++) {
+        const c = dungeonConfig(d.id, t);
+        expect(dungeonConfig(d.id, t)).toEqual(c);
+        expect(c.waves).toHaveLength(3);
+        expect(c.final.boss).toBe(false);
+        expect(c.chapter).toBe(d.chapter);
+        expect(c.scale).toBe(floorScale(d.tiers[t - 1].floorEq));
+      }
+      const [a, b] = [dungeonConfig(d.id, 1), dungeonConfig(d.id, 5)];
+      expect(b.scale).toBeGreaterThan(a.scale * 3);
+      expect(b.waves.flat().length).toBeGreaterThan(a.waves.flat().length);
+    }
+  });
+
+  it('recusa nível bloqueado, 4ª entrada e herói em operação; zera no dia seguinte', () => {
+    let s = withHeroes(squad(5, 30, 4));
+    expect(dungeonError(s, 'despensa', 3, ids, NOW)).toBeNull();
+    expect(dungeonError(s, 'despensa', 4, ids, NOW)).toMatch(/Andar 20/);
+    expect(startDungeon(s, 'despensa', 4, ids, NOW)).toBe(s);
+    for (let i = 1; i <= 3; i++) {
+      s = startDungeon(s, 'despensa', 1, ids, NOW + i);
+      expect(s.expedition?.dungeon).toEqual({ id: 'despensa', tier: 1 });
+      expect(dungeonError(s, 'despensa', 1, ids, NOW + i)).toMatch(/expedição/);
+      s = { ...resolveDungeon(s, 'fled', [], false, NOW + i), heroes: s.heroes };
+      expect(dungeonRuns(s, 'despensa', NOW)).toBe(i);
+    }
+    expect(dungeonError(s, 'despensa', 1, ids, NOW)).toMatch(/esgotadas/);
+    expect(startDungeon(s, 'despensa', 1, ids, NOW)).toBe(s);
+    expect(dungeonError(s, 'minas_minerio', 1, ids, NOW)).toBeNull(); // cada masmorra tem a sua conta
+    const tomorrow = NOW + 24 * HOUR;
+    expect(dungeonRuns(s, 'despensa', tomorrow)).toBe(0);
+    expect(startDungeon(s, 'despensa', 1, ids, tomorrow).dungeons.runs).toEqual({ despensa: 1 });
+
+    const busy = startOperation(withHeroes(squad(5, 40, 4)), 'patrulha_costa', ['h0', 'h1'], NOW);
+    expect(dungeonError(busy, 'despensa', 1, ['h0', 'h2'], NOW)).toMatch(/operação/);
+  });
+
+  it('derrota não mata, não mexe em Memorial nem Torre e deixa 25% dos itens', () => {
+    const s = startDungeon(withHeroes(squad(3, 1, 1)), 'minas_minerio', 2, ids, NOW);
+    const r = resolveDungeon(s, 'defeat', ids, false, NOW);
+    expect(r.heroes.every((h) => h.alive && h.energy === 0 && h.feats.length === s.heroes[0].feats.length)).toBe(true);
+    expect(r.heroes[0].satiety).toBe(Math.max(0, s.heroes[0].satiety - 30));
+    for (const k of ['memorial', 'tower', 'codex', 'relics', 'currency'] as const) expect(r[k]).toEqual(s[k]);
+    expect(r.inventory.minerio_ferro).toBe(Math.round(Math.round(10 * 1.9) * 0.25));
+    expect(r.lastResult).toMatchObject({ deadIds: [], exhaustedIds: ids, dungeon: { id: 'minas_minerio', tier: 2 } });
+    expect(r.dungeons.best).toEqual({});
+  });
+
+  it.each([
+    ['minas_minerio', 1, { minerio_ferro: 6, minerio_cristal: 2 }],
+    ['despensa', 3, { racao: 14, pocao: 2, pergaminho: 1 }],
+    ['camara_ascensao', 5, { pedra_promocao: 5, livro_habilidade: 2 }],
+  ] as [DungeonId, number, object][])('vitória em %s nível %i paga a tabela; Saqueador e dificuldade multiplicam', (id, tier, drops) => {
+    const base = withHeroes(squad(3, 30, 4), { tower: { unlocked: 31, bestCleared: 30, clears: 30 }, settings: { difficulty: 'normal', graphics: 'alto' } });
+    const s = startDungeon(base, id, tier, ids, NOW);
+    const r = resolveDungeon(s, 'victory', ['h2'], false, NOW);
+    expect(r.inventory).toMatchObject(drops);
+    expect(r.dungeons.best[id]).toBe(tier);
+    expect(r.tower).toEqual(s.tower);
+    expect(r.heroes.map((h) => h.feats.some((f) => f.kind === 'masmorra'))).toEqual([true, true, false]);
+    const boosted = { ...s, master: { ...s.master, mastery: { fortificacoes: 3 } }, settings: { ...s.settings, difficulty: 'inferno' as const } };
+    for (const [k, n] of Object.entries(drops)) expect(dungeonRewards(boosted, id, tier).items[k as 'racao']).toBe(Math.round(n * 1.6 * 1.9));
+  });
+
+  it('grupo 3★ Nv.20 vence o nível I no Inferno; recém-invocados perdem', () => {
+    const wins = (id: DungeonId, lvl: number, rarity: number, n: number) => Array.from({ length: 8 }, (_, seed) => {
+      const s = startDungeon(withHeroes(squad(n, lvl, rarity, seed + 1)), id, 1, squad(n, 1, 1).map((h) => h.id), NOW);
+      return simulateBattle(s.heroes, s.expedition!.floor, seed, battleOptionsFor(s, s.expedition!.heroIds)).phase === 'victory';
+    }).filter(Boolean).length;
+    for (const d of DUNGEONS) {
+      expect(wins(d.id, 20, 3, 4)).toBe(8);
+      expect(wins(d.id, 1, 1, 3)).toBe(0);
+    }
+  });
+
+  it('batalha interrompida é resolvida ao abrir, sem morte', () => {
+    const s = startDungeon(withHeroes(squad(3, 1, 1)), 'despensa', 1, ids, NOW);
+    const r = bootState(JSON.parse(JSON.stringify({ ...s, expedition: { ...s.expedition!, phase: 'battle' } })), NOW + 1000);
+    expect(r.expedition).toBeNull();
+    expect(r.heroes.every((h) => h.alive)).toBe(true);
+    expect(r.lastResult).toMatchObject({ outcome: 'defeat', auto: true, deadIds: [] });
+  });
+});
+
+describe('ilha Santuário', () => {
+  it('save v6 com Fenda pendente e prédio danificado abre limpo, sem penalidade', () => {
+    const base = withHeroes(squad(2, 10, 2), { version: 6 });
+    const raw = JSON.parse(JSON.stringify({
+      ...base,
+      invasion: { pending: { level: 5, since: 0, seed: 1, started: true }, lastAt: 0, milestone: 1, defended: 2, damaged: { library: { since: 0, repairEndsAt: null } }, lastResult: null },
+    }));
+    const s = bootState(raw, NOW);
+    expect(s).not.toHaveProperty('invasion');
+    expect(s.heroes.map((h) => h.energy)).toEqual(base.heroes.map((h) => h.energy));
+    expect(s.island.buildings).toEqual(base.island.buildings);
+    expect(s.log.filter((l) => l.text.includes('Santuário'))).toHaveLength(1);
+    expect(bootState(JSON.parse(JSON.stringify(s)), NOW).log.filter((l) => l.text.includes('Santuário'))).toHaveLength(1);
+  });
+
+  it('o relógio do mundo não abre mais Fendas', () => {
+    const s = worldTick(withHeroes(squad(2, 10, 2)), NOW + 30 * 24 * HOUR);
+    expect(s).not.toHaveProperty('invasion');
+    expect(s.log.some((l) => /Fenda/.test(l.text))).toBe(false);
   });
 });

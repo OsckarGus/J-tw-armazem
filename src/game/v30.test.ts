@@ -8,8 +8,6 @@ import { BattleEngine, simulateBattle } from './battle/engine';
 import { PROMOTE_ESSENCE, synthError, synthesize, transferChance } from './synthesis';
 import { CHAPTERS, CONNECTIONS, FLOOR_LORE, chapterOf } from './towerLore';
 import { floorConfig, floorRewards } from './tower';
-import { checkInvasion, finishRepairs, resolveDefense, startRepair, autoResolveInvasion, AUTO_RESOLVE_MS } from './invasion/invasion';
-import { simulateDefense } from './invasion/defense';
 import { assignTask, advanceTime } from './simulation';
 import { closeDays, disciplineStats, recordDone, JARVIS_META } from './discipline';
 import { investMastery, masteryError, masteryPoints } from './mastery';
@@ -165,40 +163,6 @@ describe('arco 2', () => {
   });
 });
 
-describe('invasões reversas', () => {
-  const island = (extra: Partial<GameState> = {}) => diagnosed({ heroes: party(4, 20, 3, true), tower: { unlocked: 6, bestCleared: 5, clears: 5 }, ...extra });
-
-  it('a Fenda abre a cada 5 andares e não retroage em saves antigos', () => {
-    const s = checkInvasion(island(), 1000);
-    expect(s.invasion.pending?.level).toBe(5);
-    const old = normalizeState({ ...JSON.parse(JSON.stringify(island())), invasion: undefined, version: 3 });
-    expect(checkInvasion(old, 1000).invasion.pending).toBeNull();
-  });
-
-  it('a defesa termina; derrota danifica prédios, que bloqueiam tarefas até o reparo', () => {
-    const r = simulateDefense(party(4, 20, 3, true), { level: 5, buildings: ['training', 'library', 'kitchen', 'forge'] }, 1);
-    expect(typeof r.victory).toBe('boolean');
-    let s = checkInvasion(island(), 1000);
-    s = resolveDefense(s, { victory: false, destroyed: ['library'], ko: [s.heroes[0].id] }, 2000);
-    s = { ...s, currency: { ...s.currency, gold: 10_000 } };
-    expect(s.invasion.pending).toBeNull();
-    expect(s.heroes[0].energy).toBe(0);
-    const blocked = assignTask(s, s.heroes[1].id, 'library', 3600_000, 3000);
-    expect(blocked.heroes[1].task).toBeNull();
-    s = startRepair(s, 'library', 3000);
-    expect(s.invasion.damaged.library?.repairEndsAt).toBeGreaterThan(3000);
-    s = finishRepairs(s, 1e12);
-    expect(s.invasion.damaged.library).toBeUndefined();
-  });
-
-  it('Fenda ignorada por 24h é resolvida sozinha', () => {
-    const s = checkInvasion(island(), 0);
-    const later = autoResolveInvasion(s, AUTO_RESOLVE_MS + 1);
-    expect(later.invasion.pending).toBeNull();
-    expect(later.invasion.lastResult?.auto).toBe(true);
-  });
-});
-
 describe('jarvis 3.0', () => {
   const day = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12).getTime();
 
@@ -256,7 +220,7 @@ describe('migração v3 → v4', () => {
   it('mantém o progresso e preenche os sistemas novos', () => {
     const h = { ...party(1, 12, 1, false)[0], level: 12, levelCap: 15 };
     const raw = JSON.parse(JSON.stringify(diagnosed({ heroes: [h] }))) as Record<string, unknown>;
-    for (const k of ['settings', 'invasion', 'discipline']) delete raw[k];
+    for (const k of ['settings', 'discipline']) delete raw[k];
     const m = raw.master as Record<string, unknown>;
     delete m.mastery;
     delete m.assessments;

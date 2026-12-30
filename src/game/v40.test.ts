@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { simulateDefense as simulateDefenseR } from './invasion/defense';
-import { mulberry32 as mulberry32R } from './rng';
-import { gainHeroXp as gainHeroXpR, generateHero as generateHeroR, heroXpToNext as heroXpToNextR } from './heroes';
 import type { GameState, Hero } from '../types';
 import { SAVE_VERSION, createInitialState, normalizeState } from './state';
 import { bootState } from './boot';
 import { generateHero } from './heroes';
 import { mulberry32 } from './rng';
 import { POWERS, powerCooldown, powerError, usePower } from './powers';
-import { DEFENSE_MAP, simulateDefense } from './invasion/defense';
 import * as islandMap from './islandMap';
 import { BONFIRE, BRIDGES, BUILDINGS, HILL, ISLAND_H, ISLAND_W, PATHS, PORTAL, RIVER, bridgeRoute, crossesRiver, riverX, type Point } from './islandMap';
 import { Ground, getIslandMap, groundAt, isWalkable, randomWalkPoint } from '../render/island/layout';
@@ -69,19 +65,6 @@ describe('ilha expandida', () => {
       if (via.length === 2) expect(crossesRiver(via[0], via[1])).toBe(false);
     }
     expect(crossed).toBeGreaterThan(20);
-  });
-
-  it('a Defesa usa as posições do mapa compartilhado e continua terminando', () => {
-    expect(DEFENSE_MAP).toBe(islandMap.DEFENSE_MAP);
-    for (const [id, p] of Object.entries(DEFENSE_MAP.buildings)) {
-      const r = BUILDINGS[id as keyof typeof BUILDINGS].rect;
-      expect(p).toEqual({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
-    }
-    expect(DEFENSE_MAP.portal.x).toBe(PORTAL.x);
-    for (let seed = 0; seed < 6; seed++) {
-      const r = simulateDefense(party(4), { level: 5, buildings: ['training', 'library', 'kitchen', 'forge'] }, seed);
-      expect(r.time).toBeLessThanOrEqual(181);
-    }
   });
 
   it('decoração não cai no rio nem na colina; há lampiões', () => {
@@ -291,25 +274,5 @@ describe('migração v4 → v5', () => {
     expect(again.items).toEqual(done.items);
     expect(again.settings.graphics).toBe('baixo');
     expect(again.powers).toEqual({ lastUsed: { chuva: 5 } });
-  });
-});
-
-describe('invasões no mapa maior (revisão da V4)', () => {
-  const toLv = (lv: number) => { let x = 0; for (let l = 1; l < lv; l++) x += heroXpToNextR(l); return x; };
-  const squad = (n: number, lvl: number, rarity: number, seed: number) => {
-    const rng = mulberry32R(seed);
-    const cls = ['escudeiro', 'guerreiro', 'arqueiro', 'mago', 'assassino'] as const;
-    return Array.from({ length: n }, (_, i) =>
-      gainHeroXpR({ ...generateHeroR(rng, rarity as 1, new Set(), 0, cls[i]), traits: ['sortudo', 'teimoso'] as never, levelCap: 80 }, toLv(lvl)).hero,
-    );
-  };
-  const wins = (n: number, lvl: number, rarity: number, level: number) =>
-    Array.from({ length: 12 }, (_, s) => simulateDefenseR(squad(n, lvl, rarity, s), { level, difficulty: 'inferno', buildings: ['training', 'library', 'kitchen', 'forge'] }, s).victory).filter(Boolean).length;
-
-  it('grupo fraco continua perdendo a Fenda do nível 5 no Inferno (como na V3)', () => {
-    expect(wins(3, 8, 3, 5)).toBeLessThanOrEqual(4);
-  });
-  it('grupo preparado continua vencendo', () => {
-    expect(wins(4, 20, 3, 5)).toBe(12);
   });
 });

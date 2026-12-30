@@ -52,7 +52,7 @@ export function createInitialState(now = Date.now()): GameState {
     bonds: {},
     settings: { difficulty: DEFAULT_DIFFICULTY, graphics: 'alto' },
     powers: { lastUsed: {} },
-    invasion: { pending: null, lastAt: now, milestone: 0, defended: 0, damaged: {}, lastResult: null },
+    dungeons: { day: '', runs: {}, best: {} },
     discipline: { log: {}, names: {}, lastClosedDay: null, monthsClosed: [] },
     tactic: null,
     operations: { active: [], reports: [] },
@@ -130,14 +130,7 @@ export function normalizeState(raw: Partial<GameState>): GameState {
     bonds: raw.bonds ?? {},
     settings: { ...base.settings, ...raw.settings },
     powers: { ...base.powers, ...raw.powers, lastUsed: { ...raw.powers?.lastUsed } },
-    invasion: {
-      ...base.invasion,
-      ...raw.invasion,
-      // Saves antigos não recebem uma invasão retroativa pelos andares já vencidos.
-      milestone: raw.invasion?.milestone ?? Math.floor((raw.tower?.bestCleared ?? 0) / 5),
-      lastAt: raw.invasion?.lastAt ?? Date.now(),
-      damaged: { ...raw.invasion?.damaged },
-    },
+    dungeons: { ...base.dungeons, ...raw.dungeons },
     discipline: { ...base.discipline, ...raw.discipline },
     tactic: raw.tactic ?? null,
     operations: { active: raw.operations?.active ?? [], reports: (raw.operations?.reports ?? []).map(withItems) },
@@ -147,6 +140,8 @@ export function normalizeState(raw: Partial<GameState>): GameState {
     lastResult: (raw.version ?? 0) < 7 ? null : (raw.lastResult ?? null),
     version: SAVE_VERSION,
   };
+  // As invasões saíram na V6.0: Fenda pendente e prédio danificado somem sem penalidade.
+  delete (s as unknown as Record<string, unknown>).invasion;
   // Até a v6 os recursos ficavam soltos em `currency`.
   s.inventory = addItems({ ...s, inventory: { ...base.inventory, ...raw.inventory } }, legacyRewardsToItems(raw.currency)).inventory;
   if (!s.lastTick) s.lastTick = Date.now();

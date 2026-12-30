@@ -2,10 +2,9 @@ import type { GameState } from '../types';
 import { advanceTime } from './simulation';
 import { resolveOperations } from './operations/operations';
 import { worldTick } from './worldTick';
-import { resolveInterruptedDefense } from './invasion/invasion';
 import { addLog } from './jarvis';
 import { awayReason } from './availability';
-import { resolveExpedition } from './tower';
+import { resolveBattle } from './dungeons';
 import { simulateBattle } from './battle/engine';
 import { battleOptionsFor } from './battleOptions';
 import { createInitialState, normalizeState } from './state';
@@ -46,6 +45,10 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
     );
   }
 
+  if (raw && (raw.version ?? 1) < 7) {
+    s = addLog(s, 'A ilha virou um Santuário: nenhum monstro entra mais. As hordas foram para as Masmorras Diárias, na aba Torre.', 'system', now);
+  }
+
   // Quem voltou de uma Operação no meio da ausência descansa na ilha pelo resto do tempo.
   const summary = { minutes: 0, meals: 0, levelUps: 0, spells: 0, finished: 0 };
   const stops = s.operations.active.map((o) => o.endsAt).filter((t) => t <= now).sort((a, b) => a - b);
@@ -68,9 +71,8 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
     const party = s.heroes.filter((h) => awayReason(s, h.id) === 'torre');
     const r = simulateBattle(party, s.expedition.floor, s.expedition.seed, battleOptionsFor(s, s.expedition.heroIds));
     const outcome = r.phase === 'victory' ? 'victory' : r.phase === 'defeat' ? 'defeat' : 'fled';
-    s = resolveExpedition(s, outcome, r.deadIds, true, now, r.lowHpIds);
+    s = resolveBattle(s, outcome, r.deadIds, true, now, r.lowHpIds);
   }
 
-  s = resolveInterruptedDefense(s, now);
   return worldTick(s, now);
 }

@@ -26,7 +26,9 @@ export default function App() {
 
   // Durante a marcha a câmera vai para a ilha.
   useEffect(() => {
-    if (marching) setTab('ilha');
+    if (!marching) return;
+    setTab('ilha');
+    window.scrollTo(0, 0);
   }, [marching, setTab]);
 
   const report = state.operations.reports.find((r) => !r.seen);

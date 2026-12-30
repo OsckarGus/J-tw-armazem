@@ -71,14 +71,14 @@ export class DungeonRenderer {
   private calm = prefersReducedMotion();
   t = 0;
 
-  constructor(private eng: BattleEngine, quality: GraphicsQuality = 'alto') {
+  constructor(private eng: BattleEngine, quality: GraphicsQuality = 'alto', private title?: string) {
     const ch = CHAPTERS[eng.cfg.chapter];
     this.scenery = new BiomeScenery(ch.biome, quality);
     this.lights = quality === 'alto' ? new LightLayer(ARENA_W, ARENA_H) : null;
     this.vignette = makeVignette(quality === 'alto' ? 0.35 : 0.6);
     this.particles.density = quality === 'alto' ? 1 : 0.5;
     this.accent = this.scenery.def.accent;
-    this.banner = { text: `ANDAR ${eng.cfg.floor}`, sub: ch.title, color: this.accent, t: 0 };
+    this.banner = { text: title?.toUpperCase() ?? `ANDAR ${eng.cfg.floor}`, sub: ch.title, color: this.accent, t: 0 };
   }
 
   private addTrauma(v: number) {
@@ -194,9 +194,9 @@ export class DungeonRenderer {
         case 'end':
           this.banner =
             e.phase === 'victory'
-              ? { text: 'VITÓRIA', sub: `Andar ${this.eng.cfg.floor} conquistado`, color: '#fbbf24', t: 0 }
+              ? { text: 'VITÓRIA', sub: this.title ?? `Andar ${this.eng.cfg.floor} conquistado`, color: '#fbbf24', t: 0 }
               : e.phase === 'defeat'
-                ? { text: 'DERROTA', sub: 'O grupo foi aniquilado', color: '#ef4444', t: 0 }
+                ? { text: 'DERROTA', sub: this.title ? 'O grupo volta exausto' : 'O grupo foi aniquilado', color: '#ef4444', t: 0 }
                 : { text: 'RECUAR', sub: 'O grupo volta à ilha', color: '#94a3b8', t: 0 };
           break;
       }

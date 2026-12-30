@@ -1,8 +1,7 @@
 import type { BuildingId } from '../types';
 
 /**
- * Coordenadas da ilha (V4.0), em um lugar só: o desenho (`render/island/`) e o motor da Defesa
- * (`game/invasion/defense.ts`) leem daqui. Mexeu em posição, mexa apenas neste arquivo.
+ * Coordenadas da ilha (V4.0), em um lugar só: o desenho (`render/island/`) e a simulação leem daqui. Mexeu em posição, mexa apenas neste arquivo.
  */
 export const ISLAND_W = 480;
 export const ISLAND_H = 360;
@@ -88,20 +87,6 @@ export const PATHS: [number, number][][] = [
   [[BONFIRE.x, BONFIRE.y], [276, 225], [323, 262]],
   [[234, 262], [204, 254], [166, 250], [128, 244], [106, 212]],
 ];
-
-const centerOf = (r: Rect): Point => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
-
-/** Alvos da horda e ponto de encontro dos defensores. */
-export const DEFENSE_MAP: { portal: Point; buildings: Record<BuildingId, Point>; rally: Point } = {
-  portal: { x: PORTAL.x, y: PORTAL.y + 10 },
-  buildings: {
-    training: centerOf(BUILDINGS.training.rect),
-    library: centerOf(BUILDINGS.library.rect),
-    kitchen: centerOf(BUILDINGS.kitchen.rect),
-    forge: centerOf(BUILDINGS.forge.rect),
-  },
-  rally: { x: BONFIRE.x, y: BONFIRE.y - 10 },
-};
 
 /** Centro do rio na altura `y` (preso às pontas do leito). */
 export function riverX(y: number): number {

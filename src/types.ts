@@ -1,4 +1,5 @@
 import type { Difficulty } from './data/difficulty';
+import type { DungeonId } from './data/dungeons';
 import type { ItemId } from './data/items';
 import type { ItemBag } from './game/inventory';
 
@@ -96,7 +97,7 @@ export interface Scar {
   at: number;
 }
 
-export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda';
+export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda' | 'masmorra';
 /** Um momento da história do herói (V5.0). */
 export interface Feat {
   at: number;
@@ -203,6 +204,8 @@ export interface Expedition {
   startedAt: number;
   phase: 'marching' | 'battle';
   tactic?: TacticResult;
+  /** Masmorra Diária: `floor` é o andar equivalente. */
+  dungeon?: { id: DungeonId; tier: number };
 }
 
 /** Recompensa de batalhas e operações. O XP é por herói. */
@@ -224,6 +227,9 @@ export interface ExpeditionResult {
   upgraded: BuildingId | null;
   auto: boolean;
   at: number;
+  dungeon?: Expedition['dungeon'];
+  /** Masmorra: quem caiu e voltou exausto (não morre). */
+  exhaustedIds?: string[];
 }
 
 export interface PersonalMission {
@@ -341,15 +347,8 @@ export interface GameState {
   settings: { difficulty: Difficulty; graphics: 'alto' | 'baixo' };
   /** Último uso de cada poder do Mestre (para a recarga). */
   powers: { lastUsed: Partial<Record<PowerId, number>> };
-  invasion: {
-    pending: { level: number; since: number; seed: number; started?: boolean } | null;
-    lastAt: number;
-    /** Último marco de 5 andares que já gerou invasão. */
-    milestone: number;
-    defended: number;
-    damaged: Partial<Record<BuildingId, { since: number; repairEndsAt: number | null }>>;
-    lastResult: { victory: boolean; destroyed: BuildingId[]; ko: string[]; rewards: { gold: number; items: ItemBag }; level: number; auto: boolean; at: number } | null;
-  };
+  /** Masmorras Diárias (V6.0): entradas do dia `day` e maior nível vencido. */
+  dungeons: { day: string; runs: Partial<Record<DungeonId, number>>; best: Partial<Record<DungeonId, number>> };
   discipline: {
     log: Record<string, Record<string, 'c' | 'f'>>;
     names: Record<string, string>;

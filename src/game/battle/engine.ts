@@ -98,6 +98,8 @@ export interface BattleOptions {
   orderCooldown?: number;
   /** Preparação Tática feita antes do chefe. */
   tactic?: TacticResult;
+  /** Andar pronto (Masmorras Diárias); sem ele, vale o `floorConfig` do andar. */
+  config?: FloorConfig;
 }
 
 export interface Projectile {
@@ -142,7 +144,7 @@ export class BattleEngine {
 
   constructor(heroes: Hero[], floor: number, seed: number, opts: BattleOptions = {}) {
     this.opts = opts;
-    this.cfg = floorConfig(floor);
+    this.cfg = opts.config ?? floorConfig(floor);
     this.rng = mulberry32(seed);
     const front = heroes.filter((h) => CLASS_INFO[h.heroClass].front);
     const back = heroes.filter((h) => !CLASS_INFO[h.heroClass].front);

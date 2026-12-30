@@ -1,7 +1,8 @@
 import type { BuildingId, ExpeditionResult, GameState, Hero, ItemQuality, Pillar, PowerId, SummonSource, TacticResult } from '../types';
 import { synthesize, type SynthOp } from '../game/synthesis';
+import { resolveBattle, startDungeon } from '../game/dungeons';
+import type { DungeonId } from '../data/dungeons';
 import type { Difficulty } from '../data/difficulty';
-import { resolveDefense, startDefense, startRepair } from '../game/invasion/invasion';
 import { investMastery, respecMastery, type MasteryId } from '../game/mastery';
 import { worldTick } from '../game/worldTick';
 import { cancelForgeJob, equipItem, equipRelic, startForgeJob, unequipRelic, upgradeItem } from '../game/forge';
@@ -10,7 +11,7 @@ import { applyDiagnosis, type Answers } from '../game/master';
 import { completeMission, ensureDailyMissions, pauseTimer, resetTimer, startTimer } from '../game/missions';
 import { applySummon } from '../game/gacha';
 import { advanceTime, assignTask, cancelTask, feedHero, readTome } from '../game/simulation';
-import { resolveExpedition, setExpeditionPhase, startExpedition } from '../game/tower';
+import { setExpeditionPhase, startExpedition } from '../game/tower';
 import { addLog } from '../game/jarvis';
 import { markReportSeen, sendSupply, startOperation } from '../game/operations/operations';
 import { beginTactic, finishTactic, tacticFor } from '../game/tactics/tactics';
@@ -28,6 +29,7 @@ export type Action =
   | { type: 'ASSIGN'; heroId: string; building: BuildingId; ms: number }
   | { type: 'CANCEL_TASK' | 'USE_TOME' | 'FEED'; heroId: string }
   | { type: 'START_EXPEDITION'; floor: number; heroIds: string[] }
+  | { type: 'START_DUNGEON'; id: DungeonId; tier: number; heroIds: string[] }
   | { type: 'TACTIC_BEGIN'; floor: number; heroIds: string[]; result: TacticResult | null }
   | { type: 'TACTIC_FINISH'; result: TacticResult }
   | { type: 'OPERATION_START'; templateId: string; heroIds: string[] }
@@ -48,9 +50,6 @@ export type Action =
   | { type: 'USE_POWER'; id: PowerId; targetId: string | null }
   | { type: 'SET_DIFFICULTY'; difficulty: Difficulty }
   | { type: 'SET_GRAPHICS'; graphics: GameState['settings']['graphics'] }
-  | { type: 'DEFENSE_RESOLVE'; victory: boolean; destroyed: BuildingId[]; ko: string[] }
-  | { type: 'REPAIR'; building: BuildingId }
-  | { type: 'DEFENSE_START' }
   | { type: 'MASTERY_INVEST'; id: MasteryId }
   | { type: 'MASTERY_RESPEC' }
   | { type: 'RESET' };
@@ -86,6 +85,8 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
       return feedHero(state, action.heroId);
     case 'START_EXPEDITION':
       return startExpedition(state, action.floor, action.heroIds, tacticFor(state, action.floor, action.heroIds), now);
+    case 'START_DUNGEON':
+      return startDungeon(state, action.id, action.tier, action.heroIds, now);
     case 'TACTIC_BEGIN':
       return beginTactic(state, action.floor, action.heroIds, action.result, now);
     case 'TACTIC_FINISH':
@@ -99,7 +100,7 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
     case 'EXPEDITION_BATTLE':
       return setExpeditionPhase(state, 'battle');
     case 'RESOLVE_EXPEDITION':
-      return resolveExpedition(state, action.outcome, action.deadIds, false, now, action.lowHpIds);
+      return resolveBattle(state, action.outcome, action.deadIds, false, now, action.lowHpIds);
     case 'CLEAR_RESULT':
       return { ...state, lastResult: null };
     case 'SYNTHESIZE':
@@ -130,12 +131,6 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
       return state.expedition ? state : { ...state, settings: { ...state.settings, difficulty: action.difficulty } };
     case 'SET_GRAPHICS':
       return { ...state, settings: { ...state.settings, graphics: action.graphics } };
-    case 'DEFENSE_RESOLVE':
-      return resolveDefense(state, action, now);
-    case 'DEFENSE_START':
-      return startDefense(state);
-    case 'REPAIR':
-      return startRepair(state, action.building, now);
     case 'MASTERY_INVEST':
       return investMastery(state, action.id, now);
     case 'MASTERY_RESPEC':

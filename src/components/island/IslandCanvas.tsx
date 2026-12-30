@@ -6,11 +6,7 @@ import { powerError } from '../../game/powers';
 import type { MasterTool } from './MasterToolbar';
 import { ISLAND_H, ISLAND_W } from '../../render/island/layout';
 
-import type { DefenseEngine } from '../../game/invasion/defense';
-
 interface Props {
-  defense?: DefenseEngine | null;
-  onDefenseEnd?: (e: DefenseEngine) => void;
   tool: MasterTool;
   /** Poder usado: a ilha volta para a Mão. */
   onToolDone: () => void;
@@ -22,14 +18,12 @@ interface Props {
 
 const DRAG_THRESHOLD = 6;
 
-export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDone, defense = null, onDefenseEnd, tool, onToolDone }: Props) {
+export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDone, tool, onToolDone }: Props) {
   const { stateRef, dispatch } = useGame();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<IslandScene | null>(null);
-  const cb = useRef({ onHeroClick, onAssign, onBuildingClick, onMarchDone, onDefenseEnd });
-  cb.current = { onHeroClick, onAssign, onBuildingClick, onMarchDone, onDefenseEnd };
-  const defenseRef = useRef(defense);
-  defenseRef.current = defense;
+  const cb = useRef({ onHeroClick, onAssign, onBuildingClick, onMarchDone });
+  cb.current = { onHeroClick, onAssign, onBuildingClick, onMarchDone };
   const toolRef = useRef(tool);
   toolRef.current = tool;
 
@@ -43,13 +37,7 @@ export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDo
     const loop = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      const d = defenseRef.current;
-      scene.defense = d;
       scene.tool = toolRef.current;
-      if (d && !d.done) {
-        d.update(dt);
-        if (d.done) setTimeout(() => cb.current.onDefenseEnd?.(d), 2200);
-      }
       scene.update(dt, stateRef.current);
       scene.draw(ctx, stateRef.current);
       raf = requestAnimationFrame(loop);
@@ -81,7 +69,7 @@ export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDo
 
   const onDown = (e: React.PointerEvent) => {
     const s = sceneRef.current;
-    if (!s || defenseRef.current) return;
+    if (!s) return;
     const p = toWorld(e);
     s.pointer = { ...p, down: true };
     if (toolRef.current !== 'mao') return usePowerAt(s, p);
@@ -121,13 +109,11 @@ export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDo
     const p = toWorld(e);
     if (pr.dragging && pr.id) {
       const target = s.buildingAt(p.x, p.y);
-      const damaged = !!target && !!stateRef.current.invasion.damaged[target];
       s.agents.drop(pr.id, p.x, p.y + 4);
       s.heldId = null;
       s.heldPos = null;
       s.dropTarget = null;
-      if (target && damaged) s.say(p.x, p.y, 'Em reparo');
-      else if (target && (stateRef.current.heroes.find((h) => h.id === pr.id)?.energy ?? 0) < 5) {
+      if (target && (stateRef.current.heroes.find((h) => h.id === pr.id)?.energy ?? 0) < 5) {
         s.say(p.x, p.y, 'Exausto demais');
         cb.current.onAssign(pr.id, target);
       } else if (target) {
