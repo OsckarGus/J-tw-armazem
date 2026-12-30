@@ -1,5 +1,5 @@
 import type { BattleEngine, BattleEvent, Unit } from '../game/battle/engine';
-import { heroSprite, type Pose } from './heroSprite';
+import { gearOf, heroSprite, type Pose } from './heroSprite';
 import { monsterSprite } from './monsterSprite';
 import { Particles } from './particles';
 import { ARENA_H, ARENA_W, BiomeScenery } from './biomes';
@@ -87,6 +87,10 @@ export class DungeonRenderer {
           this.casts.push({ unit: e.unit, name: e.name, color: e.color, t: 0 });
           this.particles.emit(e.unit.x, e.unit.y - 20, 18, [e.color, '#ffffff'], { speed: 50, life: 0.6 });
           break;
+        case 'order':
+          this.banner = { text: e.name.toUpperCase(), sub: 'Ordem do Mestre', color: '#fde047', t: 0 };
+          for (const h of this.eng.heroes) if (!h.dead) this.particles.emit(h.x, h.y - 10, 8, ['#fde047', '#ffffff'], { speed: 40, life: 0.5 });
+          break;
         case 'phase':
           this.banner = { text: 'O SELO SE ROMPE', sub: 'Segunda fase', color: '#ef4444', t: 0 };
           this.shake = 1;
@@ -153,6 +157,25 @@ export class DungeonRenderer {
     // unidades ordenadas por y
     const units = [...this.eng.units].sort((a, b) => a.y - b.y);
     for (const u of units) this.drawUnit(ctx, u, cam);
+
+    // Ordens ativas: mira no alvo do foco e brilho azul na defesa
+    if (this.eng.focusT > 0) {
+      const f = this.eng.focusTarget();
+      if (f) {
+        const fx = Math.round(f.x - cam);
+        const fy = Math.round(f.y - (f.boss || f.elite ? 40 : 28));
+        const pulse = Math.floor(this.t * 6) % 2;
+        ctx.fillStyle = '#f97316';
+        ctx.fillRect(fx - 4 - pulse, fy, 3, 1);
+        ctx.fillRect(fx + 2 + pulse, fy, 3, 1);
+        ctx.fillRect(fx, fy - 4 - pulse, 1, 3);
+        ctx.fillRect(fx, fy + 2 + pulse, 1, 3);
+      }
+    }
+    if (this.eng.defendT > 0) {
+      ctx.fillStyle = `rgba(96,165,250,${0.12 + 0.06 * Math.sin(this.t * 8)})`;
+      for (const h of this.eng.heroes) if (!h.dead) ctx.fillRect(Math.round(h.x - cam) - 10, Math.round(h.y) - 26, 20, 27);
+    }
 
     // projéteis
     for (const p of this.eng.projectiles) {
@@ -241,7 +264,7 @@ export class DungeonRenderer {
       const walking = u.walkT !== prev;
       this.lastWalk.set(u.id, u.walkT);
       const pose: Pose = u.dead ? 'stand' : u.attackT > 0 || u.castT > 0 ? 'attack' : walking ? (Math.floor(u.walkT / 0.14) % 2 ? 'walk' : 'stand') : 'stand';
-      spr = heroSprite(u.hero.appearance, u.hero.heroClass, { size: 12, pose, gray: u.dead && u.deathT > 0.15 });
+      spr = heroSprite(u.hero.appearance, u.hero.heroClass, { size: 12, pose, gray: u.dead && u.deathT > 0.15, gear: gearOf(u.hero) });
       w = 12;
       h = 12;
     } else {

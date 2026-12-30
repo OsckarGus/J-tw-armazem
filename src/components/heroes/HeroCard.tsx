@@ -7,8 +7,11 @@ import { Bar } from '../ui/Bar';
 import { Stars } from '../ui/Stars';
 import { HeroAvatar } from './HeroAvatar';
 import { TaskButtons } from './TaskButtons';
+import { EquipmentSection } from './EquipmentSection';
+import { BondsSection } from './BondsSection';
 import type { Stats } from '../../types';
 import { Icon, CLASS_ICON } from '../ui/Icon';
+import { gearOf } from '../../render/heroSprite';
 
 const STAT_LABEL: Record<keyof Stats, string> = { hp: 'HP', atk: 'ATQ', def: 'DEF', agi: 'AGI', int: 'INT' };
 
@@ -40,7 +43,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
               style={{ borderColor: hero.alive ? r.color : '#3f3f46' }}
             >
               <div className="flex justify-center">
-                <HeroAvatar appearance={hero.appearance} heroClass={hero.heroClass} scale={12} animated={hero.alive} gray={!hero.alive} glow={hero.alive ? r.color : undefined} className="max-w-full" />
+                <HeroAvatar appearance={hero.appearance} heroClass={hero.heroClass} gear={gearOf(hero)} scale={12} animated={hero.alive} gray={!hero.alive} glow={hero.alive ? r.color : undefined} className="max-w-full" />
               </div>
               <div className="absolute top-2 left-2 chip" style={{ color: r.color }}>{r.label}</div>
               {!hero.alive && <div className="absolute inset-x-0 bottom-3 text-center font-mono text-sm font-bold tracking-[0.3em] text-red-400">✝ MORTO</div>}
@@ -56,7 +59,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
           {/* Coluna de dados */}
           <div className="space-y-3">
             <div className="grid gap-2 sm:grid-cols-3">
-              <Bar label={`Nível ${hero.level}`} value={hero.xp} max={heroXpToNext(hero.level)} color="#22d3ee" />
+              <Bar label={`Nível ${hero.level}/${hero.levelCap}`} value={hero.level >= hero.levelCap ? heroXpToNext(hero.level) : hero.xp} max={heroXpToNext(hero.level)} color={hero.level >= hero.levelCap ? '#f59e0b' : '#22d3ee'} />
               <Bar label="Energia" value={hero.energy} max={100} color="#facc15" />
               <Bar label="Saciedade" value={hero.satiety} max={100} color="#fb923c" />
             </div>
@@ -100,17 +103,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
             </section>
 
             <section className="grid gap-2 sm:grid-cols-2">
-              <div>
-                <div className="label mb-1">Equipamento</div>
-                {[hero.equipment.weapon, hero.equipment.armor].map((it) => (
-                  <div key={it.name} className="mb-1 flex justify-between rounded-md bg-ink-900 px-2 py-1 text-xs">
-                    <span>{it.name}</span>
-                    <span className="font-mono text-slate-400">
-                      {Object.entries(it.bonus).map(([k, v]) => `+${v} ${STAT_LABEL[k as keyof Stats]}`).join(' ')}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              <EquipmentSection hero={hero} editable={hero.alive && !away} />
               <div>
                 <div className="label mb-1">Andares sobrevividos</div>
                 {hero.floorsSurvived.length === 0 ? (
@@ -127,6 +120,8 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
                 {memorial && <p className="mt-1 text-xs text-red-300">Caiu no Andar {memorial.floor} em {new Date(memorial.diedAt).toLocaleDateString('pt-BR')}.</p>}
               </div>
             </section>
+
+            <BondsSection hero={hero} />
 
             {hero.alive && !away && (
               <section className="space-y-2 border-t border-ink-700 pt-3">

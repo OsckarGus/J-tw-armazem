@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
-import { BattleEngine } from '../../game/battle/engine';
+import { BattleEngine, ORDERS, type OrderKind } from '../../game/battle/engine';
+import { partneredInParty } from '../../game/bonds';
 import { ARENA_H, ARENA_W, DungeonRenderer } from '../../render/dungeon';
 import { RARITY_INFO } from '../../data/heroData';
 import { HeroAvatar } from '../heroes/HeroAvatar';
+import { gearOf } from '../../render/heroSprite';
+import { Icon } from '../ui/Icon';
 
 const END_DELAY = 2.6;
 
@@ -27,10 +30,11 @@ export function BattleView() {
   const [hud, setHud] = useState<HudUnit[]>([]);
   const [phase, setPhase] = useState('advance');
   const [confirmFlee, setConfirmFlee] = useState(false);
+  const [orderCd, setOrderCd] = useState(0);
 
   if (!engineRef.current) {
     const party = exp.heroIds.map((id) => state.heroes.find((h) => h.id === id)!).filter(Boolean);
-    engineRef.current = new BattleEngine(party, exp.floor, exp.seed);
+    engineRef.current = new BattleEngine(party, exp.floor, exp.seed, { partnered: partneredInParty(state, exp.heroIds) });
   }
 
   useEffect(() => {
@@ -58,6 +62,7 @@ export function BattleView() {
         hudT = 0;
         setHud(eng.heroes.map((u) => ({ id: u.hero!.id, name: u.name, hp: u.hp, max: u.maxHp, dead: u.dead })));
         setPhase(eng.phase);
+        setOrderCd(eng.orderCd);
       }
       if (eng.done) {
         endT += real;
@@ -78,6 +83,14 @@ export function BattleView() {
     const s = speed === 1 ? 2 : 1;
     speedRef.current = s;
     setSpeed(s);
+  };
+
+  const giveOrder = (k: OrderKind) => {
+    if (state.master.energy < 1) return;
+    if (engineRef.current?.order(k)) {
+      dispatch({ type: 'SPEND_MASTER_ENERGY' });
+      setOrderCd(engineRef.current.orderCd);
+    }
   };
 
   const heroes = new Map(state.heroes.map((h) => [h.id, h]));
@@ -105,6 +118,23 @@ export function BattleView() {
         <canvas ref={canvasRef} width={ARENA_W} height={ARENA_H} className="pixel max-h-full w-full max-w-[1100px] rounded-lg border border-ink-700 object-contain" style={{ aspectRatio: `${ARENA_W}/${ARENA_H}` }} />
       </div>
 
+      <div className="flex flex-wrap items-center gap-2 border-t border-ink-700 bg-ink-900 px-3 py-2">
+        <span className="font-mono text-xs text-yellow-300" title="Ganhe Energia do Mestre cumprindo missões pessoais e o quadro do Jarvis"><Icon name="bolt" /> {state.master.energy} · Ordem do Mestre</span>
+        {(Object.keys(ORDERS) as OrderKind[]).map((k) => (
+          <button
+            key={k}
+            className="btn px-2 py-1 text-xs"
+            style={{ borderColor: ORDERS[k].color + '99', color: ORDERS[k].color }}
+            disabled={done || state.master.energy < 1 || orderCd > 0}
+            title={ORDERS[k].desc}
+            onClick={() => giveOrder(k)}
+          >
+            {ORDERS[k].name}
+          </button>
+        ))}
+        {orderCd > 0 && !done && <span className="font-mono text-[11px] text-slate-500">recarga {orderCd.toFixed(1)}s</span>}
+      </div>
+
       <div className="flex gap-2 overflow-x-auto border-t border-ink-700 bg-ink-950 px-3 py-2">
         {hud.map((u) => {
           const h = heroes.get(u.id);
@@ -112,7 +142,7 @@ export function BattleView() {
           const pct = (u.hp / u.max) * 100;
           return (
             <div key={u.id} className={`flex min-w-[140px] flex-1 items-center gap-2 rounded-lg border bg-ink-900 px-2 py-1 ${u.dead ? 'border-red-900 opacity-60' : 'border-ink-700'}`}>
-              <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} scale={2} gray={u.dead} />
+              <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} scale={2} gray={u.dead} />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-xs" style={{ color: u.dead ? '#f87171' : RARITY_INFO[h.rarity].color }}>
                   {u.dead ? '✝ ' : ''}{u.name}

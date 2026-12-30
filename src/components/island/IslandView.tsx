@@ -5,12 +5,15 @@ import { useUI } from '../../store/UIContext';
 import { BUILDING_INFO, MEAL_COST, TASK_DURATIONS, buildingMult } from '../../game/simulation';
 import { IslandCanvas } from './IslandCanvas';
 import { IslandRoster } from './IslandRoster';
+import { ForgeCard } from '../forge/ForgeCard';
+import { ForgePanel } from '../forge/ForgePanel';
 
 export function IslandView() {
   const { state, dispatch } = useGame();
   const { openHero } = useUI();
   const [dur, setDur] = useState(1);
   const [selected, setSelected] = useState<BuildingId | null>(null);
+  const [forgeOpen, setForgeOpen] = useState(false);
   const exp = state.expedition;
 
   const onAssign = useCallback(
@@ -27,7 +30,7 @@ export function IslandView() {
             ♜ O grupo marcha até o Portal da Torre · Andar {exp.floor}
           </div>
         )}
-        <IslandCanvas onHeroClick={openHero} onAssign={onAssign} onBuildingClick={setSelected} onMarchDone={onMarchDone} />
+        <IslandCanvas onHeroClick={openHero} onAssign={onAssign} onBuildingClick={(b) => (b === 'forge' ? setForgeOpen(true) : setSelected(b))} onMarchDone={onMarchDone} />
         <p className="mt-2 text-xs text-slate-500">
           Clique num boneco para abrir a ficha. Arraste-o até um prédio para designar uma tarefa de{' '}
           <span className="text-slate-300">{TASK_DURATIONS[dur].label}</span>. O progresso continua com o app fechado.
@@ -47,7 +50,7 @@ export function IslandView() {
         </div>
 
         <div className="panel divide-y divide-ink-700">
-          {(Object.keys(BUILDING_INFO) as BuildingId[]).map((b) => {
+          {(Object.keys(BUILDING_INFO) as BuildingId[]).filter((b) => b !== 'forge').map((b) => {
             const lvl = state.island.buildings[b];
             const workers = state.heroes.filter((h) => h.alive && h.task?.building === b);
             return (
@@ -74,8 +77,10 @@ export function IslandView() {
           })}
         </div>
 
+        <ForgeCard onOpen={() => setForgeOpen(true)} />
         <IslandRoster />
       </aside>
+      {forgeOpen && <ForgePanel onClose={() => setForgeOpen(false)} />}
     </div>
   );
 }

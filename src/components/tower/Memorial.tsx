@@ -3,6 +3,7 @@ import { useUI } from '../../store/UIContext';
 import { CLASS_INFO } from '../../data/heroData';
 import { HeroAvatar } from '../heroes/HeroAvatar';
 import { Stars } from '../ui/Stars';
+import { RelicVault } from './RelicVault';
 
 export function Memorial() {
   const { state } = useGame();
@@ -15,6 +16,7 @@ export function Memorial() {
         <h1 className="text-xl font-bold tracking-wide text-slate-200">✝ Memorial da Ilha</h1>
         <p className="text-sm text-slate-500">Aqui ficam os que subiram a Torre e não voltaram.</p>
       </div>
+      <RelicVault />
       {list.length === 0 ? (
         <div className="panel mx-auto max-w-sm p-6 text-center text-sm text-slate-500">Nenhuma lápide ainda. Que continue assim.</div>
       ) : (

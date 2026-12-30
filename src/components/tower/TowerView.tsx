@@ -6,27 +6,29 @@ import { effectiveStats } from '../../game/heroes';
 import { MAX_PARTY, MIN_ENERGY, canJoin, floorRewards, floorScale, floorThreat, upgradeTarget } from '../../game/tower';
 import { BUILDING_INFO } from '../../game/simulation';
 import { simulateBattle } from '../../game/battle/engine';
+import { partneredInParty } from '../../game/bonds';
 import { LORE_MAX_FLOOR, chapterOf, isBossFloor, loreFor } from '../../game/towerLore';
 import { BIOMES } from '../../render/biomes';
 import type { Hero } from '../../types';
 import { HeroAvatar } from '../heroes/HeroAvatar';
 import { Stars } from '../ui/Stars';
 import { Icon, CLASS_ICON } from '../ui/Icon';
+import { gearOf } from '../../render/heroSprite';
 
 /** Previsão honesta: roda o motor real sem tela com 10 sementes. */
-function useForecast(heroes: Hero[], floor: number) {
+function useForecast(heroes: Hero[], floor: number, partnered: Set<string>) {
   const key = heroes.map((h) => `${h.id}:${h.level}:${Math.round(h.energy / 10)}`).join('|');
   return useMemo(() => {
     if (!heroes.length) return null;
     let wins = 0;
     let deaths = 0;
     for (let s = 1; s <= 10; s++) {
-      const r = simulateBattle(heroes, floor, s * 9973);
+      const r = simulateBattle(heroes, floor, s * 9973, { partnered });
       if (r.phase === 'victory') wins++;
       deaths += r.deadIds.length;
     }
     return { wins, deaths: deaths / 10 };
-  }, [key, floor]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, floor, [...partnered].join()]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 const power = (h: Hero) => {
@@ -45,7 +47,8 @@ export function TowerView() {
   const first = floor > bestCleared;
   const rewards = floorRewards(floor, first);
   const partyHeroes = party.map((id) => state.heroes.find((h) => h.id === id)).filter((h): h is Hero => !!h);
-  const forecast = useForecast(partyHeroes, floor);
+  const partnered = partneredInParty(state, party);
+  const forecast = useForecast(partyHeroes, floor, partnered);
 
   const toggle = (id: string) =>
     setParty((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < MAX_PARTY ? [...p, id] : p));
@@ -142,10 +145,13 @@ export function TowerView() {
                   className={`flex items-center gap-2 rounded-lg border p-2 transition ${sel ? 'border-fuchsia-500 bg-fuchsia-500/10' : 'border-ink-700 bg-ink-900'} ${reason ? 'opacity-50' : ''}`}
                 >
                   <button onClick={() => openHero(h.id)} title="Ver ficha">
-                    <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} scale={2} glow={RARITY_INFO[h.rarity].color} />
+                    <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} scale={2} glow={RARITY_INFO[h.rarity].color} />
                   </button>
                   <button className="min-w-0 flex-1 text-left" disabled={!!reason} onClick={() => toggle(h.id)}>
-                    <div className="truncate text-sm">{h.name}</div>
+                    <div className="truncate text-sm">
+                      {h.name}
+                      {sel && partnered.has(h.id) && <span className="ml-1 text-pink-400" title="Luta ao lado de um Parceiro: +10% ATQ e DEF"><Icon name="heart" color="#f472b6" /></span>}
+                    </div>
                     <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
                       <Stars rarity={h.rarity} /> <Icon name={CLASS_ICON[h.heroClass]} /> Nv.{h.level}
                     </div>

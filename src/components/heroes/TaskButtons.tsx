@@ -2,14 +2,16 @@ import { useState } from 'react';
 import type { BuildingId, Hero } from '../../types';
 import { BUILDING_INFO, TASK_DURATIONS } from '../../game/simulation';
 import { useGame } from '../../store/GameProvider';
+import { forgeUnlocked } from '../../game/forge';
 
-const ICON: Record<BuildingId, string> = { training: '⚔', library: '▤', kitchen: '♨' };
+const ICON: Record<BuildingId, string> = { training: '⚔', library: '▤', kitchen: '♨', forge: '⚒' };
 
 /** Botões para designar o herói a um prédio com duração. */
 export function TaskButtons({ hero, compact = false }: { hero: Hero; compact?: boolean }) {
   const { state, dispatch } = useGame();
   const [dur, setDur] = useState(1);
   const away = state.expedition?.heroIds.includes(hero.id);
+  const open = forgeUnlocked(state);
   if (!hero.alive || away) return null;
 
   if (hero.task) {
@@ -38,8 +40,8 @@ export function TaskButtons({ hero, compact = false }: { hero: Hero; compact?: b
           ))}
         </div>
       )}
-      <div className="grid grid-cols-3 gap-1">
-        {(Object.keys(BUILDING_INFO) as BuildingId[]).map((b) => (
+      <div className={`grid gap-1 ${open ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
+        {(Object.keys(BUILDING_INFO) as BuildingId[]).filter((b) => b !== 'forge' || open).map((b) => (
           <button
             key={b}
             className="btn px-1 py-1 text-xs"

@@ -3,6 +3,10 @@ import { ARMORS, CLASS_INFO, HERO_CLASSES, NAME_PARTS, RARITY_INFO, TRAITS, TRAI
 import { LIBRARY_SPELLS, SKILLS } from '../data/skills';
 import { pick, randRange, type Rng } from './rng';
 
+/** Nível máximo inicial por raridade (1★ 15 … 5★ 35). A Síntese eleva até MAX_LEVEL_CAP. */
+export const baseLevelCap = (rarity: number) => 10 + 5 * rarity;
+export const MAX_LEVEL_CAP = 60;
+
 export const HAIR_STYLES = 6;
 export const SKIN_TONES = 5;
 export const HAIR_COLORS = 8;
@@ -30,6 +34,7 @@ function equipmentFor(cls: HeroClass, rarity: Rarity): Hero['equipment'] {
   return {
     weapon: { name: WEAPONS[cls][tier], bonus: wBonus },
     armor: { name: ARMORS[tier], bonus: { def: rarity, hp: 10 * rarity } },
+    relic: null,
   };
 }
 
@@ -69,6 +74,8 @@ export function generateHero(rng: Rng, rarity: Rarity, takenNames: Set<string>, 
     equipment: equipmentFor(heroClass, rarity),
     floorsSurvived: [],
     task: null,
+    levelCap: baseLevelCap(rarity),
+    marks: [],
     createdAt: now,
   };
 }
@@ -92,7 +99,8 @@ export const hasTrait = (hero: Hero, id: TraitId) => hero.traits.includes(id);
 /** Stats finais: base + equipamento, com modificadores de traço. */
 export function effectiveStats(hero: Hero): Stats {
   const s = { ...hero.stats };
-  for (const item of [hero.equipment.weapon, hero.equipment.armor]) {
+  for (const item of [hero.equipment.weapon, hero.equipment.armor, hero.equipment.relic]) {
+    if (!item) continue;
     for (const [k, v] of Object.entries(item.bonus)) s[k as keyof Stats] += v ?? 0;
   }
   s.hp = Math.round(s.hp * traitMult(hero, 'hp'));
@@ -111,12 +119,15 @@ export function gainHeroXp(hero: Hero, xp: number): { hero: Hero; levels: number
   const rMult = 1 + (hero.rarity - 1) * 0.1;
   let levels = 0;
   cur += xp;
-  while (cur >= heroXpToNext(level) && level < 60) {
+  const cap = hero.levelCap ?? MAX_LEVEL_CAP;
+  while (cur >= heroXpToNext(level) && level < cap) {
     cur -= heroXpToNext(level);
     level++;
     levels++;
     for (const k of Object.keys(stats) as (keyof Stats)[]) stats[k] += growth[k] * rMult;
   }
+  // No teto, o XP excedente é descartado (barra cheia) até a Síntese elevar o limite.
+  if (level >= cap) cur = Math.min(cur, heroXpToNext(level) - 1);
   const skills = [...hero.skills];
   const lv5 = CLASS_INFO[hero.heroClass].lv5Skill;
   if (level >= 5 && !skills.includes(lv5)) skills.push(lv5);
@@ -141,6 +152,6 @@ export const nextSpell = (hero: Hero) => LIBRARY_SPELLS.find((s) => !hero.skills
 export function heroStatus(hero: Hero, inExpedition: boolean): string {
   if (!hero.alive) return 'Morto';
   if (inExpedition) return 'Em expedição';
-  if (hero.task) return { training: 'Treinando', library: 'Estudando', kitchen: 'Cozinhando' }[hero.task.building];
+  if (hero.task) return { training: 'Treinando', library: 'Estudando', kitchen: 'Cozinhando', forge: 'Forjando' }[hero.task.building];
   return 'Livre';
 }

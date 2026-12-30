@@ -1,7 +1,7 @@
 export type Pillar = 'comunicacao' | 'disciplina' | 'foco' | 'vitalidade' | 'coragem' | 'intelecto';
 export type Rarity = 1 | 2 | 3 | 4 | 5;
 export type HeroClass = 'guerreiro' | 'arqueiro' | 'mago' | 'escudeiro' | 'assassino';
-export type BuildingId = 'training' | 'library' | 'kitchen';
+export type BuildingId = 'training' | 'library' | 'kitchen' | 'forge';
 export type SummonSource = 'gold' | 'gems';
 
 export type TraitId =
@@ -24,10 +24,41 @@ export interface Appearance {
   accent: number;
 }
 
-export interface Equipment {
-  weapon: { name: string; bonus: Partial<Stats> };
-  armor: { name: string; bonus: Partial<Stats> };
+/** Visual da arma no sprite (V2.2: itens forjados mudam cor e formato). */
+export type WeaponStyle = 'basico' | 'aco' | 'runico' | 'pesado' | 'longo' | 'placas' | 'manto';
+
+export interface EquipItem {
+  name: string;
+  bonus: Partial<Stats>;
+  /** Presente em itens forjados. */
+  id?: string;
+  style?: WeaponStyle;
+  slot?: 'weapon' | 'armor';
+  classes?: HeroClass[];
 }
+
+export interface Relic {
+  id: string;
+  /** Nome do herói que caiu. */
+  heroName: string;
+  heroId: string;
+  heroClass: HeroClass;
+  rarity: Rarity;
+  floor: number;
+  bonus: Partial<Stats>;
+  at: number;
+}
+
+export interface Equipment {
+  weapon: EquipItem;
+  armor: EquipItem;
+  relic?: Relic | null;
+}
+
+/** Marcas deixadas pela morte de um Parceiro. */
+export type HeroMark =
+  | { kind: 'vontade'; from: string; chapter: number; at: number }
+  | { kind: 'luto'; from: string; until: number; at: number };
 
 export interface HeroTask {
   building: BuildingId;
@@ -60,6 +91,9 @@ export interface Hero {
   equipment: Equipment;
   floorsSurvived: FloorRecord[];
   task: HeroTask | null;
+  /** Nível máximo (sobe na Síntese). */
+  levelCap: number;
+  marks: HeroMark[];
   createdAt: number;
   diedAt?: number;
 }
@@ -119,11 +153,31 @@ export interface ExpeditionResult {
   outcome: 'victory' | 'defeat' | 'fled';
   deadIds: string[];
   survivorIds: string[];
-  rewards: { gold: number; gems: number; tomes: number; ingredients: number; xp: number };
+  rewards: { gold: number; gems: number; tomes: number; ingredients: number; xp: number; ferro: number; cristal: number };
+  relicIds: string[];
   firstClear: boolean;
   upgraded: BuildingId | null;
   auto: boolean;
   at: number;
+}
+
+export interface PersonalMission {
+  id: string;
+  title: string;
+  description: string;
+  pillar: Pillar;
+  difficulty: 1 | 2 | 3;
+  createdAt: number;
+  /** Dia (AAAA-MM-DD) da última conclusão: hábitos podem ser feitos 1x por dia. */
+  lastDoneDay: string | null;
+  timesDone: number;
+}
+
+export interface ForgeJob {
+  recipeId: string;
+  progress: number;
+  /** Herói que vai receber o item ao terminar (opcional). */
+  forHeroId: string | null;
 }
 
 export interface MasterState {
@@ -136,6 +190,8 @@ export interface MasterState {
   missionsCompleted: number;
   streak: number;
   lastMissionDay: string | null;
+  /** Energia do Mestre: ganha na vida real, gasta em Ordens na Torre. */
+  energy: number;
 }
 
 export interface CodexEntry {
@@ -156,7 +212,7 @@ export interface GameState {
   createdAt: number;
   lastTick: number;
   master: MasterState;
-  currency: { gold: number; gems: number; tomes: number; ingredients: number };
+  currency: { gold: number; gems: number; tomes: number; ingredients: number; ferro: number; cristal: number };
   missions: { day: string; list: Mission[] };
   log: LogEntry[];
   heroes: Hero[];
@@ -165,6 +221,12 @@ export interface GameState {
   tower: { unlocked: number; bestCleared: number; clears: number };
   gacha: { pulls: number; pityGem: number };
   codex: { entries: Record<number, CodexEntry> };
+  personalMissions: PersonalMission[];
+  relics: Relic[];
+  items: EquipItem[];
+  forge: { job: ForgeJob | null; crafted: number };
+  /** Afinidade entre pares de heróis (chave "idA|idB" ordenada), em minutos juntos. */
+  bonds: Record<string, number>;
   expedition: Expedition | null;
   lastResult: ExpeditionResult | null;
 }

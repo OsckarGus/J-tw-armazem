@@ -13,7 +13,8 @@ const T = ['corajoso', 'sortudo'] as [TraitId, TraitId];
 function party(level: number, rarity: 1 | 3 | 5 = 3, seed = 1): Hero[] {
   const rng = mulberry32(seed);
   return (['guerreiro', 'escudeiro', 'arqueiro', 'mago', 'assassino'] as const).map((c) => {
-    const h = { ...generateHero(rng, rarity, new Set(), 0, c), traits: T };
+    // Teto 60: representa heróis que já passaram pela Síntese (V2.2).
+    const h = { ...generateHero(rng, rarity, new Set(), 0, c), traits: T, levelCap: 60 };
     return gainHeroXp(h, 40 * Math.pow(level, 2.5)).hero;
   });
 }

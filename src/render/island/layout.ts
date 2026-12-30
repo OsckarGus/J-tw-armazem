@@ -46,7 +46,19 @@ export const BUILDINGS: Record<BuildingId, { rect: Rect; door: { x: number; y: n
       { x: 192, y: 184 }, { x: 144, y: 168 }, { x: 176, y: 168 },
     ],
   },
+  // V2.2: aparece após o chefe do Andar 5. Antes disso o terreno mostra só a fundação.
+  forge: {
+    rect: { x: 214, y: 158, w: 38, h: 24 },
+    door: { x: 210, y: 178 },
+    slots: [
+      { x: 204, y: 190 }, { x: 222, y: 192 }, { x: 236, y: 192 },
+      { x: 196, y: 182 }, { x: 250, y: 190 }, { x: 212, y: 196 },
+    ],
+  },
 };
+
+/** Bigorna da Forja (faíscas quando alguém trabalha). */
+export const ANVIL = { x: 214, y: 186 };
 
 /** Ponto de mexer a panela (fora da cabana). */
 export const CAULDRON = { x: 160, y: 170 };
@@ -89,6 +101,7 @@ export const PATHS: [number, number][][] = [
   [[BONFIRE.x, BONFIRE.y], [130, 128], [104, 127]],
   [[BONFIRE.x, BONFIRE.y], [196, 134], [226, 136], [248, 134]],
   [[BONFIRE.x, BONFIRE.y], [161, 156], [160, 176]],
+  [[BONFIRE.x, BONFIRE.y], [184, 150], [206, 176]],
 ];
 
 export interface IslandMap {
