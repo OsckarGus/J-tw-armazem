@@ -1,4 +1,7 @@
-import type { BuildingId, ExpeditionResult, GameState, Hero, MemorialEntry } from '../types';
+import type { BuildingId, ExpeditionResult, GameState, Hero, MemorialEntry, Relic } from '../types';
+import { makeRelic } from './forge';
+import { FORGE_UNLOCK_FLOOR } from '../data/forge';
+import { applyGrief } from './bonds';
 import { BOSSES, CHAPTER_ELITE, CHAPTER_MONSTERS, MONSTERS, type BossKind, type MonsterKind } from '../data/monsters';
 import { CHAPTERS, chapterIndexOf, isBossFloor } from './towerLore';
 import { clamp, mulberry32, pick, randInt } from './rng';
@@ -50,6 +53,9 @@ export function floorRewards(floor: number, first: boolean) {
     tomes: (first ? 1 : 0) + Math.floor(floor / 3) + 1,
     ingredients: 2 + floor,
     xp: 30 + 20 * floor,
+    // Materiais da Forja: ferro em toda a Torre, cristal a partir das Minas (Andar 6).
+    ferro: Math.round((2 + Math.ceil(floor / 2)) * boss),
+    cristal: floor >= 6 ? Math.round((1 + Math.floor(floor / 5)) * boss) : 0,
   };
 }
 
@@ -95,8 +101,9 @@ export function resolveExpedition(
   const dead = new Set(deadIds);
   const victory = outcome === 'victory';
   const first = victory && floor > state.tower.bestCleared;
-  const rewards = victory ? floorRewards(floor, first) : { gold: 0, gems: 0, tomes: 0, ingredients: 0, xp: outcome === 'defeat' ? 0 : 5 * floor };
+  const rewards = victory ? floorRewards(floor, first) : { gold: 0, gems: 0, tomes: 0, ingredients: 0, ferro: 0, cristal: 0, xp: outcome === 'defeat' ? 0 : 5 * floor };
   const memorial: MemorialEntry[] = [];
+  const relics: Relic[] = [];
   const survivorIds: string[] = [];
 
   let s = state;
@@ -108,7 +115,10 @@ export function resolveExpedition(
         heroId: h.id, name: h.name, level: h.level, rarity: h.rarity, heroClass: h.heroClass,
         appearance: h.appearance, traits: h.traits, floor, diedAt: now,
       });
-      return { ...h, alive: false, diedAt: now, task: null, energy: 0 };
+      relics.push(makeRelic(h, floor, now));
+      // A relíquia que o herói carregava volta para o cofre da ilha.
+      if (h.equipment.relic) relics.push(h.equipment.relic);
+      return { ...h, alive: false, diedAt: now, task: null, energy: 0, equipment: { ...h.equipment, relic: null } };
     }
     survivorIds.push(h.id);
     let hero: Hero = {
@@ -133,12 +143,15 @@ export function resolveExpedition(
     }
   }
 
-  const result: ExpeditionResult = { floor, outcome, deadIds: [...dead], survivorIds, rewards, firstClear: first, upgraded, auto, at: now };
+  const result: ExpeditionResult = { floor, outcome, deadIds: [...dead], survivorIds, rewards, firstClear: first, upgraded, auto, at: now, relicIds: relics.filter((r) => dead.has(r.heroId)).map((r) => r.id) };
   s = {
     ...s,
     heroes,
     memorial: [...s.memorial, ...memorial],
+    relics: [...s.relics, ...relics],
     currency: {
+      ferro: s.currency.ferro + rewards.ferro,
+      cristal: s.currency.cristal + rewards.cristal,
       gold: s.currency.gold + rewards.gold,
       gems: s.currency.gems + rewards.gems,
       tomes: s.currency.tomes + rewards.tomes,
@@ -154,11 +167,13 @@ export function resolveExpedition(
     lastResult: result,
   };
 
-  for (const m of memorial) s = addLog(s, `${m.name} (Nv. ${m.level}) caiu no Andar ${floor}. Seu nome foi gravado no Memorial.`, 'danger', now);
+  for (const m of memorial) s = addLog(s, `${m.name} (Nv. ${m.level}) caiu no Andar ${floor}. Seu nome foi gravado no Memorial e deixou uma Relíquia.`, 'danger', now);
+  s = applyGrief(s, [...dead], survivorIds, floor, now);
   if (auto) s = addLog(s, 'Conexão com a Torre perdida durante a batalha. O combate foi decidido sem você.', 'warn', now);
   if (victory) {
     s = addLog(s, `Andar ${floor} conquistado! +${rewards.gold} Ouro, +${rewards.tomes} Tomos, +${rewards.ingredients} Ingredientes${rewards.gems ? `, +${rewards.gems} Gemas` : ''}.`, 'success', now);
     if (first) s = addLog(s, `Andar ${floor + 1} desbloqueado.`, 'system', now);
+    if (first && floor === FORGE_UNLOCK_FLOOR) s = addLog(s, 'Com a Sentinela derrotada, o ferro do porto pode ser trabalhado: a Forja foi reconstruída na ilha!', 'success', now);
   } else if (outcome === 'fled') {
     s = addLog(s, `O grupo recuou do Andar ${floor}.`, 'warn', now);
   } else {

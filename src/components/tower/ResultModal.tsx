@@ -6,6 +6,7 @@ import { BUILDING_INFO } from '../../game/simulation';
 import { Modal } from '../ui/Modal';
 import { HeroAvatar } from '../heroes/HeroAvatar';
 import { Icon } from '../ui/Icon';
+import { gearOf } from '../../render/heroSprite';
 
 const TITLE = {
   victory: { text: 'Vitória', color: 'text-amber-300', icon: '♛' },
@@ -46,6 +47,8 @@ export function ResultModal() {
             {r.rewards.tomes > 0 && <span className="chip py-1 text-sky-300"><Icon name="tome" /> +{r.rewards.tomes} Tomos</span>}
             {r.rewards.ingredients > 0 && <span className="chip py-1 text-lime-300"><Icon name="herb" /> +{r.rewards.ingredients}</span>}
             {r.rewards.xp > 0 && <span className="chip py-1 text-cyan-300">XP +{r.rewards.xp} cada</span>}
+            {(r.rewards.ferro ?? 0) > 0 && <span className="chip py-1 text-slate-200"><Icon name="pick" /> +{r.rewards.ferro} Ferro</span>}
+            {(r.rewards.cristal ?? 0) > 0 && <span className="chip py-1 text-cyan-200"><Icon name="crystal" /> +{r.rewards.cristal} Cristal</span>}
           </div>
         )}
         {r.firstClear && <p className="mt-2 text-sm text-emerald-300">Primeira conquista! Andar {r.floor + 1} desbloqueado.</p>}
@@ -59,13 +62,16 @@ export function ResultModal() {
                 const h = byId.get(id);
                 return h ? (
                   <button key={id} onClick={() => openHero(id)} className="flex flex-col items-center">
-                    <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} scale={3} gray />
+                    <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} scale={3} gray />
                     <span className="text-xs text-red-300">✝ {h.name}</span>
                   </button>
                 ) : null;
               })}
             </div>
           </div>
+        )}
+        {(r.relicIds?.length ?? 0) > 0 && (
+          <p className="mt-2 text-xs text-zinc-300">✝ {r.relicIds.length === 1 ? 'Uma Relíquia do Caído foi guardada' : `${r.relicIds.length} Relíquias foram guardadas`} no Memorial. Equipe num sobrevivente pela ficha.</p>
         )}
         {r.survivorIds.length > 0 && (
           <div className="mt-4">
@@ -75,7 +81,7 @@ export function ResultModal() {
                 const h = byId.get(id);
                 return h ? (
                   <button key={id} onClick={() => openHero(id)} className="flex flex-col items-center">
-                    <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} scale={3} />
+                    <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} scale={3} />
                     <span className="text-xs">{h.name} <span className="text-slate-500">Nv.{h.level}</span></span>
                   </button>
                 ) : null;

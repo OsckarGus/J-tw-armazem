@@ -1,4 +1,7 @@
-import type { BuildingId, ExpeditionResult, GameState, Hero, SummonSource } from '../types';
+import type { BuildingId, ExpeditionResult, GameState, Hero, Pillar, SummonSource } from '../types';
+import { synthesize, type SynthOp } from '../game/synthesis';
+import { cancelForgeJob, equipItem, equipRelic, startForgeJob, unequipRelic } from '../game/forge';
+import { addPersonalMission, completePersonalMission, removePersonalMission, spendMasterEnergy } from '../game/personal';
 import { applyDiagnosis, type Answers } from '../game/master';
 import { completeMission, ensureDailyMissions, pauseTimer, resetTimer, startTimer } from '../game/missions';
 import { applySummon } from '../game/gacha';
@@ -20,6 +23,15 @@ export type Action =
   | { type: 'EXPEDITION_BATTLE' }
   | { type: 'RESOLVE_EXPEDITION'; outcome: ExpeditionResult['outcome']; deadIds: string[] }
   | { type: 'CLEAR_RESULT' }
+  | { type: 'SYNTHESIZE'; mainId: string; fodderIds: string[]; op: SynthOp }
+  | { type: 'FORGE_START'; recipeId: string; forHeroId: string | null }
+  | { type: 'FORGE_CANCEL' }
+  | { type: 'EQUIP_ITEM'; heroId: string; itemId: string }
+  | { type: 'EQUIP_RELIC'; heroId: string; relicId: string }
+  | { type: 'UNEQUIP_RELIC'; heroId: string }
+  | { type: 'PERSONAL_ADD'; title: string; description: string; pillar: Pillar; difficulty: 1 | 2 | 3 }
+  | { type: 'PERSONAL_REMOVE' | 'PERSONAL_COMPLETE'; id: string }
+  | { type: 'SPEND_MASTER_ENERGY' }
   | { type: 'RESET' };
 
 export function reducer(state: GameState | null, action: Action): GameState | null {
@@ -59,6 +71,26 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
       return resolveExpedition(state, action.outcome, action.deadIds, false, now);
     case 'CLEAR_RESULT':
       return { ...state, lastResult: null };
+    case 'SYNTHESIZE':
+      return synthesize(state, action.mainId, action.fodderIds, action.op, now);
+    case 'FORGE_START':
+      return startForgeJob(state, action.recipeId, action.forHeroId, now);
+    case 'FORGE_CANCEL':
+      return cancelForgeJob(state);
+    case 'EQUIP_ITEM':
+      return equipItem(state, action.heroId, action.itemId, now);
+    case 'EQUIP_RELIC':
+      return equipRelic(state, action.heroId, action.relicId, now);
+    case 'UNEQUIP_RELIC':
+      return unequipRelic(state, action.heroId);
+    case 'PERSONAL_ADD':
+      return addPersonalMission(state, action, now);
+    case 'PERSONAL_REMOVE':
+      return removePersonalMission(state, action.id);
+    case 'PERSONAL_COMPLETE':
+      return completePersonalMission(state, action.id, now);
+    case 'SPEND_MASTER_ENERGY':
+      return spendMasterEnergy(state);
     case 'RESET':
       return addLog(createInitialState(now), 'Save apagado. Sistema reiniciado do zero.', 'system', now);
     default:

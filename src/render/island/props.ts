@@ -1,4 +1,4 @@
-import { BONFIRE, BUILDINGS, CAULDRON, DUMMIES, PORTAL } from './layout';
+import { ANVIL, BONFIRE, BUILDINGS, CAULDRON, DUMMIES, PORTAL } from './layout';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -337,4 +337,54 @@ export function drawBook(ctx: Ctx, x: number, y: number, t: number) {
   px(ctx, bx + (flip < 2 ? 2 : 6), by + 1, 1, 1, '#94a3b8');
   // brilho mágico
   if (Math.sin(t * 5) > 0.5) px(ctx, bx + 4, by - 2, 1, 1, '#c4b5fd');
+}
+
+// ---------------------------------------------------------------- forja (V2.2)
+
+export function drawForge(ctx: Ctx, unlocked: boolean, t: number, busy: boolean) {
+  const { x, y, w, h } = BUILDINGS.forge.rect;
+  if (!unlocked) {
+    // fundação em ruínas com placa
+    px(ctx, x + 2, y + 8, w - 4, h - 8, '#7c6f5f');
+    for (let i = 0; i < 7; i++) px(ctx, x + 3 + i * 5, y + 8 + ((i * 7) % 11), 4, 3, i % 2 ? '#6b7280' : '#9ca3af');
+    px(ctx, ANVIL.x - 1, ANVIL.y - 12, 1, 12, '#6b4423');
+    px(ctx, ANVIL.x - 6, ANVIL.y - 14, 11, 6, '#8b5a2b');
+    ctx.font = '5px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fde68a';
+    ctx.fillText('A5', ANVIL.x, ANVIL.y - 9);
+    return;
+  }
+  shadow(ctx, x + w / 2, y + h + 1, w);
+  // paredes de pedra
+  px(ctx, x, y + 8, w, h - 8, '#57534e');
+  for (let j = 0; j < h - 8; j += 4) for (let i = (j / 4) % 2 ? 0 : 3; i < w; i += 6) px(ctx, x + i, y + 8 + j, 1, 4, '#44403c');
+  px(ctx, x, y + 8, w, 1, '#78716c');
+  // fornalha brilhando
+  const glow = busy ? 0.55 + 0.25 * Math.sin(t * 7) : 0.15;
+  px(ctx, x + w - 16, y + 12, 12, 10, '#1c1917');
+  px(ctx, x + w - 14, y + 14, 8, 6, `rgba(249,115,22,${glow + 0.3})`);
+  if (busy) px(ctx, x + w - 12, y + 16, 4, 3, '#fde047');
+  const g = ctx.createRadialGradient(x + w - 10, y + 17, 1, x + w - 10, y + 17, 22);
+  g.addColorStop(0, `rgba(251,146,60,${glow * 0.6})`);
+  g.addColorStop(1, 'rgba(251,146,60,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(x + w - 32, y - 5, 44, 44);
+  // telhado de telhas escuras e chaminé
+  for (let i = 0; i < 6; i++) px(ctx, x - 2 + i, y + 8 - i * 1.3, w + 4 - i * 2, 2, i % 2 ? '#3f3f46' : '#52525b');
+  px(ctx, x + w - 10, y - 6, 6, 10, '#44403c');
+  px(ctx, x + w - 10, y - 6, 6, 1, '#78716c');
+  // porta e placa com martelo
+  px(ctx, x + 6, y + 12, 8, h - 12, '#3f2a1d');
+  px(ctx, x + 7, y + 13, 6, h - 13, '#5c3a1e');
+  px(ctx, x + 17, y + 11, 6, 2, '#9ca3af');
+  px(ctx, x + 19, y + 13, 2, 4, '#8b5a2b');
+  // bigorna
+  px(ctx, ANVIL.x - 4, ANVIL.y - 5, 9, 2, '#6b7280');
+  px(ctx, ANVIL.x - 5, ANVIL.y - 5, 2, 1, '#9ca3af');
+  px(ctx, ANVIL.x - 2, ANVIL.y - 3, 5, 3, '#4b5563');
+  px(ctx, ANVIL.x - 3, ANVIL.y, 7, 1, '#374151');
+  // pilha de minério
+  px(ctx, x + w - 4, y + h - 4, 6, 4, '#78716c');
+  px(ctx, x + w - 3, y + h - 5, 2, 1, '#a5f3fc');
 }

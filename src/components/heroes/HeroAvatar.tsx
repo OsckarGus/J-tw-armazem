@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { Appearance, HeroClass } from '../../types';
-import { heroSprite } from '../../render/heroSprite';
+import { heroSprite, type Gear } from '../../render/heroSprite';
 
 interface Props {
   appearance: Appearance;
@@ -11,10 +11,12 @@ interface Props {
   /** Cor de brilho atrás do sprite (raridade). */
   glow?: string;
   className?: string;
+  /** Equipamento forjado (muda a arma e a roupa no sprite). */
+  gear?: Gear;
 }
 
 /** Retrato 16x16 ampliado. Animado: respira (bob de 1 px) e pisca. */
-export function HeroAvatar({ appearance, heroClass, scale = 4, animated = false, gray = false, glow, className = '' }: Props) {
+export function HeroAvatar({ appearance, heroClass, scale = 4, animated = false, gray = false, glow, className = '', gear }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -34,7 +36,7 @@ export function HeroAvatar({ appearance, heroClass, scale = 4, animated = false,
       }
       const bob = animated && Math.floor(t / 550) % 2 === 1 ? 1 : 0;
       const blink = animated && t % 3400 < 140;
-      const spr = heroSprite(appearance, heroClass, { size: 16, blink, gray });
+      const spr = heroSprite(appearance, heroClass, { size: 16, blink, gray, gear });
       // sombra
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.fillRect(4 * scale, 16 * scale, 8 * scale, scale);
@@ -43,7 +45,7 @@ export function HeroAvatar({ appearance, heroClass, scale = 4, animated = false,
     };
     draw(performance.now());
     return () => cancelAnimationFrame(raf);
-  }, [appearance, heroClass, scale, animated, gray, glow]);
+  }, [appearance, heroClass, scale, animated, gray, glow, gear?.weapon, gear?.armor]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <canvas ref={ref} width={16 * scale} height={17 * scale} className={`pixel ${className}`} />;
 }

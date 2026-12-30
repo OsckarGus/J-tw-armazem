@@ -1,0 +1,66 @@
+import type { Hero } from '../../types';
+import { useGame } from '../../store/GameProvider';
+import { usableItems } from '../../game/forge';
+import { bonusText } from '../forge/ForgePanel';
+import { Icon } from '../ui/Icon';
+
+/** Arma, armadura e Relíquia do Caído, com troca a partir do inventário. */
+export function EquipmentSection({ hero, editable }: { hero: Hero; editable: boolean }) {
+  const { state, dispatch } = useGame();
+  const items = usableItems(state, hero);
+  const relic = hero.equipment.relic;
+
+  return (
+    <div>
+      <div className="label mb-1">Equipamento</div>
+      {(['weapon', 'armor'] as const).map((slot) => {
+        const it = hero.equipment[slot];
+        const options = items.filter((i) => i.slot === slot);
+        return (
+          <div key={slot} className="mb-1 rounded-md bg-ink-900 px-2 py-1 text-xs">
+            <div className="flex justify-between gap-2">
+              <span className={it.id ? 'text-orange-200' : ''}>{it.id && <Icon name="hammer" size={10} className="mr-1" />}{it.name}</span>
+              <span className="font-mono text-slate-400">{bonusText(it.bonus)}</span>
+            </div>
+            {editable && options.length > 0 && (
+              <select
+                className="mt-1 w-full rounded border border-ink-600 bg-ink-950 px-1 py-0.5 text-[11px] text-slate-300"
+                value=""
+                onChange={(e) => e.target.value && dispatch({ type: 'EQUIP_ITEM', heroId: hero.id, itemId: e.target.value })}
+              >
+                <option value="">Trocar por item forjado…</option>
+                {options.map((i) => <option key={i.id} value={i.id}>{i.name} ({bonusText(i.bonus)})</option>)}
+              </select>
+            )}
+          </div>
+        );
+      })}
+
+      <div className="rounded-md border border-zinc-700/70 bg-zinc-900/60 px-2 py-1 text-xs">
+        {relic ? (
+          <>
+            <div className="flex justify-between gap-2">
+              <span className="text-zinc-200">✝ Relíquia de {relic.heroName}</span>
+              <span className="font-mono text-slate-400">{bonusText(relic.bonus)}</span>
+            </div>
+            <div className="flex justify-between text-[10px] text-zinc-500">
+              <span>Caiu no Andar {relic.floor}</span>
+              {editable && <button className="text-cyan-400 hover:underline" onClick={() => dispatch({ type: 'UNEQUIP_RELIC', heroId: hero.id })}>remover</button>}
+            </div>
+          </>
+        ) : editable && state.relics.length > 0 ? (
+          <select
+            className="w-full rounded border border-ink-600 bg-ink-950 px-1 py-0.5 text-[11px] text-slate-300"
+            value=""
+            onChange={(e) => e.target.value && dispatch({ type: 'EQUIP_RELIC', heroId: hero.id, relicId: e.target.value })}
+          >
+            <option value="">✝ Carregar uma Relíquia do Caído…</option>
+            {state.relics.map((r) => <option key={r.id} value={r.id}>{r.heroName} · A{r.floor} ({bonusText(r.bonus)})</option>)}
+          </select>
+        ) : (
+          <span className="text-zinc-500">Slot de Relíquia vazio</span>
+        )}
+      </div>
+    </div>
+  );
+}

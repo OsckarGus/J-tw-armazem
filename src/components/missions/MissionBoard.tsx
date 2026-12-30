@@ -2,6 +2,7 @@ import { useGame } from '../../store/GameProvider';
 import { PILLAR_INFO } from '../../data/pillars';
 import { MissionCard } from './MissionCard';
 import { JarvisTerminal } from './JarvisTerminal';
+import { PersonalMissions } from './PersonalMissions';
 
 export function MissionBoard() {
   const { state } = useGame();
@@ -35,6 +36,7 @@ export function MissionBoard() {
           ))}
         </div>
         <p className="mt-3 text-xs text-slate-500">Novas missões são geradas à meia-noite. O cronômetro continua contando mesmo se você fechar o app.</p>
+        <PersonalMissions />
       </section>
       <JarvisTerminal className="h-[340px] lg:sticky lg:top-28 lg:h-[calc(100dvh-140px)]" />
     </div>

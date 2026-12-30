@@ -4,6 +4,7 @@ import { PILLARS } from '../data/pillars';
 import { hashString, mulberry32, pick, shuffle } from './rng';
 import { addLog, jarvis } from './jarvis';
 import { gainMasterXp } from './master';
+import { grantDailyEnergy } from './personal';
 
 export function dayKey(t = Date.now()): string {
   const d = new Date(t);
@@ -120,5 +121,9 @@ export function completeMission(state: GameState, id: string, now = Date.now()):
   s = addLog(s, jarvis.missionDone(m.title, m.critical, pending), 'success', now);
   s = addLog(s, `+${gold} Ouro · +${gems} Gemas · +${xp} XP${bonus > 1 ? ' (bônus de cronômetro +20%)' : ''}`, 'info', now);
   if (newStreak > streak && newStreak > 1) s = addLog(s, jarvis.streak(newStreak), 'success', now);
+  if (pending === 0) {
+    s = grantDailyEnergy(s);
+    s = addLog(s, 'Quadro do dia completo: +1 Energia do Mestre para usar em Ordens na Torre.', 'success', now);
+  }
   return gainMasterXp(s, xp, now);
 }

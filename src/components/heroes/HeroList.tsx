@@ -5,7 +5,9 @@ import { RARITY_INFO } from '../../data/heroData';
 import { heroStatus } from '../../game/heroes';
 import { HeroAvatar } from './HeroAvatar';
 import { Stars } from '../ui/Stars';
+import { SynthesisRoom } from '../synthesis/SynthesisRoom';
 import { Icon, CLASS_ICON } from '../ui/Icon';
+import { gearOf } from '../../render/heroSprite';
 
 type Sort = 'rarity' | 'level' | 'recent';
 
@@ -13,6 +15,7 @@ export function HeroList() {
   const { state } = useGame();
   const { openHero, setTab } = useUI();
   const [sort, setSort] = useState<Sort>('rarity');
+  const [synth, setSynth] = useState(false);
   const away = new Set(state.expedition?.heroIds ?? []);
 
   const heroes = useMemo(() => {
@@ -38,7 +41,8 @@ export function HeroList() {
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-bold">Heróis <span className="font-mono text-sm text-slate-500">({heroes.length})</span></h1>
-        <div className="flex gap-1">
+        <div className="flex flex-wrap gap-1">
+          <button className="btn border-fuchsia-500/60 bg-fuchsia-600/15 px-2 py-1 text-xs text-fuchsia-200" onClick={() => setSynth(true)}><Icon name="flask" /> Sala de Síntese</button>
           {(['rarity', 'level', 'recent'] as Sort[]).map((s) => (
             <button key={s} onClick={() => setSort(s)} className={`chip py-1 ${sort === s ? 'border-cyan-500 text-cyan-300' : 'text-slate-400'}`}>
               {{ rarity: 'Raridade', level: 'Nível', recent: 'Recentes' }[s]}
@@ -56,7 +60,7 @@ export function HeroList() {
               className="panel group flex flex-col items-center p-2 text-left transition hover:-translate-y-0.5"
               style={{ borderColor: r.color + '66' }}
             >
-              <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} scale={4} glow={r.color} />
+              <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} scale={4} glow={r.color} />
               <div className="w-full truncate text-center text-sm font-semibold">{h.name}</div>
               <Stars rarity={h.rarity} className="text-xs" />
               <div className="mt-0.5 flex w-full justify-between font-mono text-[11px] text-slate-400">
@@ -71,6 +75,7 @@ export function HeroList() {
           );
         })}
       </div>
+      {synth && <SynthesisRoom onClose={() => setSynth(false)} />}
     </div>
   );
 }

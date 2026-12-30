@@ -2,6 +2,8 @@ import type { BuildingId, GameState, Hero } from '../types';
 import { clamp } from './rng';
 import { addLog } from './jarvis';
 import { gainHeroXp, traitMult, unlockSpells } from './heroes';
+import { advanceForge, forgeUnlocked } from './forge';
+import { LUTO_TRAIN_MULT, accrueBonds, inMourning } from './bonds';
 
 export const STEP_MS = 5 * 60_000;
 export const MAX_OFFLINE_MS = 7 * 24 * 3600_000;
@@ -11,6 +13,7 @@ export const BUILDING_INFO: Record<BuildingId, { name: string; verb: string; ene
   training: { name: 'Campo de Treino', verb: 'Treinar', energy: 0.5, desc: 'XP, Ataque e Agilidade.' },
   library: { name: 'Biblioteca', verb: 'Estudar', energy: 0.4, desc: 'XP, Intelecto e magias.' },
   kitchen: { name: 'Cozinha', verb: 'Cozinhar', energy: 0.4, desc: 'Refeições para toda a ilha.' },
+  forge: { name: 'Forja', verb: 'Forjar', energy: 0.5, desc: 'Forja armas e armaduras com materiais da Torre.' },
 };
 
 export const TASK_DURATIONS = [
@@ -34,6 +37,9 @@ interface StepCtx {
   state: GameState;
   summary: TickSummary;
   cook: number;
+  forge: number;
+  /** Minutos trabalhados por herói neste passo (para os Laços). */
+  work: Map<string, { building: string; min: number }>;
   at: number;
 }
 
@@ -53,8 +59,9 @@ function stepHero(hero: Hero, t0: number, t1: number, ctx: StepCtx): Hero {
     const lvl = buildingMult(ctx.state.island.buildings[task.building]);
     const f = workMin * lvl * hungry;
 
+    ctx.work.set(h.id, { building: task.building, min: workMin });
     if (task.building === 'training') {
-      const m = traitMult(h, 'train');
+      const m = traitMult(h, 'train') * (inMourning(h, t0) ? LUTO_TRAIN_MULT : 1);
       h.stats = { ...h.stats, atk: h.stats.atk + 0.05 * f * m, agi: h.stats.agi + 0.04 * f * m };
       h = applyXp(h, 1.5 * f * m, ctx);
     } else if (task.building === 'library') {
@@ -68,6 +75,8 @@ function stepHero(hero: Hero, t0: number, t1: number, ctx: StepCtx): Hero {
         ctx.summary.spells += r.learned.length;
         ctx.state = addLog(ctx.state, `${h.name} aprendeu ${r.learned.join(', ')} na Biblioteca.`, 'success', ctx.at);
       }
+    } else if (task.building === 'forge') {
+      ctx.forge += f * traitMult(h, 'train');
     } else {
       ctx.cook += f * traitMult(h, 'cook');
     }
@@ -124,16 +133,19 @@ export function advanceTime(state: GameState, now = Date.now()): { state: GameSt
   let t = Math.max(state.lastTick, now - MAX_OFFLINE_MS);
   if (now <= t) return { state, summary };
   const away = new Set(state.expedition?.heroIds ?? []);
-  const ctx: StepCtx = { state, summary, cook: 0, at: now };
+  const ctx: StepCtx = { state, summary, cook: 0, forge: 0, work: new Map(), at: now };
   summary.minutes = (now - t) / 60_000;
 
   while (t < now) {
     const t1 = Math.min(now, t + STEP_MS);
     ctx.cook = 0;
+    ctx.forge = 0;
+    ctx.work = new Map();
     // Calcula antes do spread: stepHero pode adicionar entradas de log em ctx.state.
     const heroes = ctx.state.heroes.map((h) => (h.alive && !away.has(h.id) ? stepHero(h, t, t1, ctx) : h));
     ctx.state = { ...ctx.state, heroes };
     serveMeals(ctx);
+    ctx.state = advanceForge(accrueBonds(ctx.state, ctx.work), ctx.forge, now);
     t = t1;
   }
   return { state: { ...ctx.state, lastTick: now }, summary };
@@ -143,6 +155,7 @@ export function assignTask(state: GameState, heroId: string, building: BuildingI
   const hero = state.heroes.find((h) => h.id === heroId);
   if (!hero || !hero.alive || state.expedition?.heroIds.includes(heroId)) return state;
   if (hero.energy < 5) return addLog(state, `${hero.name} está exausto demais para trabalhar.`, 'warn', now);
+  if (building === 'forge' && !forgeUnlocked(state)) return state;
   const task = { building, startedAt: now, endsAt: now + durationMs, processedUntil: now };
   const s = { ...state, heroes: state.heroes.map((h) => (h.id === heroId ? { ...h, task } : h)) };
   return addLog(s, `${hero.name} foi designado para ${BUILDING_INFO[building].name}.`, 'info', now);

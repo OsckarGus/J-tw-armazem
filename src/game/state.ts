@@ -1,9 +1,10 @@
 import type { GameState, Pillar } from '../types';
 import { PILLARS } from '../data/pillars';
 import { migrateCodex } from './codex';
+import { baseLevelCap } from './heroes';
 
-/** v1 = Etapas 1.1–1.4; v2 = V2.1 (Códice da Torre). */
-export const SAVE_VERSION = 2;
+/** v1 = Etapas 1.1–1.4; v2 = V2.1 (Códice); v3 = V2.2 (Síntese, Forja, Laços, Jarvis 2.0). */
+export const SAVE_VERSION = 3;
 
 const zeroAttrs = (): Record<Pillar, number> =>
   Object.fromEntries(PILLARS.map((p) => [p, 0])) as Record<Pillar, number>;
@@ -23,16 +24,22 @@ export function createInitialState(now = Date.now()): GameState {
       missionsCompleted: 0,
       streak: 0,
       lastMissionDay: null,
+      energy: 0,
     },
-    currency: { gold: 0, gems: 0, tomes: 0, ingredients: 0 },
+    currency: { gold: 0, gems: 0, tomes: 0, ingredients: 0, ferro: 0, cristal: 0 },
     missions: { day: '', list: [] },
     log: [],
     heroes: [],
     memorial: [],
-    island: { buildings: { training: 1, library: 1, kitchen: 1 }, mealProgress: 0, mealsServed: 0 },
+    island: { buildings: { training: 1, library: 1, kitchen: 1, forge: 1 }, mealProgress: 0, mealsServed: 0 },
     tower: { unlocked: 1, bestCleared: 0, clears: 0 },
     gacha: { pulls: 0, pityGem: 0 },
     codex: { entries: {} },
+    personalMissions: [],
+    relics: [],
+    items: [],
+    forge: { job: null, crafted: 0 },
+    bonds: {},
     expedition: null,
     lastResult: null,
   };
@@ -74,7 +81,20 @@ export function normalizeState(raw: Partial<GameState>): GameState {
     gacha: { ...base.gacha, ...raw.gacha },
     codex: { entries: { ...raw.codex?.entries } },
     log: raw.log ?? [],
-    heroes: (raw.heroes ?? []).map((h) => ({ ...h, floorsSurvived: h.floorsSurvived ?? [], skills: h.skills ?? [] })),
+    heroes: (raw.heroes ?? []).map((h) => ({
+      ...h,
+      floorsSurvived: h.floorsSurvived ?? [],
+      skills: h.skills ?? [],
+      marks: h.marks ?? [],
+      // Saves antigos: o teto nunca fica abaixo do nível já alcançado.
+      levelCap: h.levelCap ?? Math.max(baseLevelCap(h.rarity), h.level),
+      equipment: { ...h.equipment, relic: h.equipment?.relic ?? null },
+    })),
+    personalMissions: raw.personalMissions ?? [],
+    relics: raw.relics ?? [],
+    items: raw.items ?? [],
+    forge: { ...base.forge, ...raw.forge },
+    bonds: raw.bonds ?? {},
     memorial: raw.memorial ?? [],
     expedition: raw.expedition ?? null,
     lastResult: raw.lastResult ?? null,

@@ -6,6 +6,7 @@ import { effectiveStats, hasTrait, traitAdd } from '../heroes';
 import { floorConfig, type FloorConfig } from '../tower';
 import { mulberry32, randRange, type Rng } from '../rng';
 import { bossAct } from './bossAi';
+import { PARTNER_BONUS, VONTADE_CRIT, vontadeChapters } from '../bonds';
 
 const CHAPTER_BOSS_KINDS = new Set<string>(['sentinela', 'capataz', 'vane', 'arcebispo', 'soberano']);
 
@@ -67,7 +68,21 @@ export type BattleEvent =
   | { type: 'wave'; index: number; total: number; boss: boolean; elite?: boolean }
   | { type: 'bossSkill'; unit: Unit; name: string; color: string }
   | { type: 'phase'; unit: Unit }
+  | { type: 'order'; kind: OrderKind; name: string }
   | { type: 'end'; phase: Phase };
+
+export type OrderKind = 'focus' | 'defend' | 'heal';
+export const ORDERS: Record<OrderKind, { name: string; desc: string; color: string }> = {
+  focus: { name: 'Focar no Chefe', desc: 'Todos atacam o inimigo mais forte por 8 s (+20% de dano nele).', color: '#f97316' },
+  defend: { name: 'Postura Defensiva Total', desc: 'Grupo recebe metade do dano por 6 s.', color: '#60a5fa' },
+  heal: { name: 'Pulso de Cura', desc: 'Cura 30% da vida de todos e remove venenos.', color: '#4ade80' },
+};
+export const ORDER_COOLDOWN = 4;
+
+export interface BattleOptions {
+  /** Heróis que lutam ao lado de um Parceiro: +10% ATQ e DEF. */
+  partnered?: Set<string>;
+}
 
 export interface Projectile {
   x: number;
@@ -99,9 +114,15 @@ export class BattleEngine {
   waveIndex = -1;
   advanced = 0;
   finalSpawned = false;
+  focusT = 0;
+  defendT = 0;
+  orderCd = 0;
   private nextId = 0;
 
-  constructor(heroes: Hero[], floor: number, seed: number) {
+  private opts: BattleOptions;
+
+  constructor(heroes: Hero[], floor: number, seed: number, opts: BattleOptions = {}) {
+    this.opts = opts;
     this.cfg = floorConfig(floor);
     this.rng = mulberry32(seed);
     const front = heroes.filter((h) => CLASS_INFO[h.heroClass].front);
@@ -128,6 +149,10 @@ export class BattleEngine {
 
   private makeHero(h: Hero, i: number, formX: number): Unit {
     const st = effectiveStats(h);
+    if (this.opts.partnered?.has(h.id)) {
+      st.atk *= 1 + PARTNER_BONUS;
+      st.def *= 1 + PARTNER_BONUS;
+    }
     const info = CLASS_INFO[h.heroClass];
     const start = st.hp * (0.6 + 0.4 * (h.energy / 100));
     return {
@@ -138,7 +163,7 @@ export class BattleEngine {
       hp: start, maxHp: st.hp, atk: st.atk, def: st.def, agi: st.agi, int: st.int,
       range: info.range, speed: 42, size: 12, cd: randRange(this.rng, 0.2, 0.8),
       skills: h.skills.filter((s) => SKILLS[s]).map((s) => ({ def: SKILLS[s], cd: randRange(this.rng, 1, 3) })),
-      crit: 0.05 + st.agi * 0.004 + traitAdd(h, 'crit'),
+      crit: 0.05 + st.agi * 0.004 + traitAdd(h, 'crit') + (vontadeChapters(h).has(this.cfg.chapter) ? VONTADE_CRIT : 0),
       shield: 0, taunt: 0, poison: null, dead: false, deathT: 0, attackT: 0, hurtT: 0, castT: 0, walkT: 0,
       fleeing: false, coward: hasTrait(h, 'medroso'), berserk: hasTrait(h, 'berserker'), slamCd: 0,
       elite: false, summoned: false, phase: 1, baseDef: st.def, buffT: 0, timers: {},
@@ -157,6 +182,30 @@ export class BattleEngine {
       fleeing: false, coward: false, berserk: false, slamCd: 6,
       elite: false, summoned: false, phase: 1, baseDef: d.def * Math.sqrt(sc), buffT: 0, timers: {},
     };
+  }
+
+  /** Alvo das ordens de foco: chefe, elite ou o inimigo com mais vida. */
+  focusTarget(): Unit | undefined {
+    const foes = this.enemies.filter((e) => !e.dead);
+    return foes.find((e) => e.boss && !e.summoned) ?? foes.find((e) => e.elite) ?? foes.sort((a, b) => b.maxHp - a.maxHp)[0];
+  }
+
+  /** Ordem do Mestre (paga com Energia do Mestre na UI). */
+  order(kind: OrderKind): boolean {
+    if (this.done || this.orderCd > 0) return false;
+    this.orderCd = ORDER_COOLDOWN;
+    if (kind === 'focus') this.focusT = 8;
+    else if (kind === 'defend') this.defendT = 6;
+    else
+      for (const h of this.heroes) {
+        if (h.dead) continue;
+        const amount = h.maxHp * 0.3;
+        h.hp = Math.min(h.maxHp, h.hp + amount);
+        h.poison = null;
+        this.events.push({ type: 'heal', x: h.x, y: h.y - 12, amount: Math.round(amount) });
+      }
+    this.events.push({ type: 'order', kind, name: ORDERS[kind].name });
+    return true;
   }
 
   flee() {
@@ -201,6 +250,9 @@ export class BattleEngine {
   update(dt: number) {
     if (this.done) return;
     this.time += dt;
+    this.focusT = Math.max(0, this.focusT - dt);
+    this.defendT = Math.max(0, this.defendT - dt);
+    this.orderCd = Math.max(0, this.orderCd - dt);
     if (this.time > MAX_TIME) return this.end('fled');
 
     for (const u of this.units) {
@@ -236,6 +288,10 @@ export class BattleEngine {
   }
 
   private nearest(u: Unit, side: Side): Unit | undefined {
+    if (side === 'enemy' && this.focusT > 0) {
+      const f = this.focusTarget();
+      if (f) return f;
+    }
     let best: Unit | undefined;
     let bd = Infinity;
     for (const o of this.units) {
@@ -335,6 +391,7 @@ export class BattleEngine {
     let dmg = b * power * (50 / (50 + target.def)) * randRange(this.rng, 0.9, 1.1);
     const crit = forceCrit || this.rng() < u.crit;
     if (crit) dmg *= 1.8;
+    if (this.focusT > 0 && u.side === 'hero' && target === this.focusTarget()) dmg *= 1.2;
     return { dmg: Math.max(1, dmg), crit };
   }
 
@@ -346,6 +403,7 @@ export class BattleEngine {
   private applyDamage(target: Unit, raw: number, crit: boolean, silent: boolean) {
     if (target.dead) return;
     let dmg = raw;
+    if (target.side === 'hero' && this.defendT > 0) dmg *= 0.5;
     if (target.shield > 0) {
       const absorbed = Math.min(target.shield, dmg);
       target.shield -= absorbed;
@@ -448,8 +506,8 @@ export class BattleEngine {
 }
 
 /** Resolve a batalha sem tela, em passos fixos (usado quando a página fecha durante o combate). */
-export function simulateBattle(heroes: Hero[], floor: number, seed: number): { phase: Phase; deadIds: string[]; time: number } {
-  const eng = new BattleEngine(heroes, floor, seed);
+export function simulateBattle(heroes: Hero[], floor: number, seed: number, opts: BattleOptions = {}): { phase: Phase; deadIds: string[]; time: number } {
+  const eng = new BattleEngine(heroes, floor, seed, opts);
   while (!eng.done) {
     eng.update(1 / 30);
     eng.events.length = 0;

@@ -1,11 +1,12 @@
 import type { BuildingId, GameState, Hero } from '../../types';
 import { RARITY_INFO } from '../../data/heroData';
-import { heroSprite, type Pose } from '../heroSprite';
+import { gearOf, heroSprite, type Pose } from '../heroSprite';
 import { Particles } from '../particles';
 import { AgentSystem, type Agent } from './agents';
-import { BUILDINGS, CAULDRON, DUMMIES, ISLAND_H, ISLAND_W, PORTAL, getIslandMap, inRect } from './layout';
+import { ANVIL, BUILDINGS, CAULDRON, DUMMIES, ISLAND_H, ISLAND_W, PORTAL, getIslandMap, inRect } from './layout';
+import { forgeUnlocked } from '../../game/forge';
 import { WaterLayer, getTerrainCanvas } from './terrain';
-import { drawBonfire, drawBook, drawEmote, drawKitchen, drawLibrary, drawPortal, drawTraining, drawTree, px, shadow } from './props';
+import { drawBonfire, drawBook, drawEmote, drawForge, drawKitchen, drawLibrary, drawPortal, drawTraining, drawTree, px, shadow } from './props';
 
 export interface SceneHooks {
   onMarchDone: () => void;
@@ -23,6 +24,8 @@ export class IslandScene {
   dropTarget: BuildingId | null = null;
   heldPos: { x: number; y: number } | null = null;
   heldId: string | null = null;
+  /** Forja só aceita heróis depois do Andar 5. */
+  forgeOpen = false;
 
   constructor(hooks: SceneHooks) {
     this.agents = new AgentSystem({
@@ -44,6 +47,7 @@ export class IslandScene {
   update(dt: number, state: GameState) {
     this.t += dt;
     this.water.update(dt, this.t);
+    this.forgeOpen = forgeUnlocked(state);
     this.agents.sync(state.heroes, state.expedition);
     const byId = new Map<string, Hero>(state.heroes.map((h) => [h.id, h]));
     this.agents.update(dt, byId);
@@ -60,6 +64,13 @@ export class IslandScene {
     const working = (b: BuildingId) => [...this.agents.agents.values()].some((a) => a.work === b && a.mode === 'work');
     if (working('kitchen') && Math.random() < dt * 8) {
       this.particles.emit(CAULDRON.x + (Math.random() - 0.5) * 4, CAULDRON.y - 7, 1, ['#e5e7eb', '#d1d5db', '#9ca3af'], { speed: 10, life: 1.6, angle: -Math.PI / 2, spread: 0.6, size: 2 });
+    }
+    if (working('forge') && Math.random() < dt * 5) {
+      this.particles.emit(ANVIL.x, ANVIL.y - 6, 4, ['#fde047', '#f97316', '#ffffff'], { speed: 45, life: 0.35, angle: -Math.PI / 2, spread: 2.2, gravity: 120 });
+    }
+    if (working('forge') && Math.random() < dt * 4) {
+      const r = BUILDINGS.forge.rect;
+      this.particles.emit(r.x + r.w - 7, r.y - 7, 1, ['#78716c', '#a8a29e'], { speed: 9, life: 1.8, angle: -Math.PI / 2, spread: 0.5, size: 2 });
     }
     if (working('library') && Math.random() < dt * 3) {
       const r = BUILDINGS.library.rect;
@@ -94,6 +105,7 @@ export class IslandScene {
     for (const tr of m.trees) list.push({ y: tr.y, draw: () => drawTree(ctx, tr.x, tr.y, tr.kind, this.t) });
     list.push({ y: BUILDINGS.library.rect.y + 36, draw: () => drawLibrary(ctx, lv.library, this.t, busy('library')) });
     list.push({ y: BUILDINGS.kitchen.rect.y + 26, draw: () => drawKitchen(ctx, lv.kitchen, this.t, busy('kitchen')) });
+    list.push({ y: BUILDINGS.forge.rect.y + BUILDINGS.forge.rect.h, draw: () => drawForge(ctx, this.forgeOpen, this.t, busy('forge')) });
     list.push({ y: 131, draw: () => drawBonfire(ctx, this.t) });
     list.push({ y: PORTAL.y + 12, draw: () => drawPortal(ctx, this.t, state.tower.unlocked, !!state.expedition || this.portalFlash > 0) });
 
@@ -135,13 +147,14 @@ export class IslandScene {
       pose = 'sit';
       dy = 1;
     } else if (a.mode === 'work' && a.work === 'training') pose = Math.floor(a.actT / 0.32) % 2 ? 'attack' : 'stand';
+    else if (a.mode === 'work' && a.work === 'forge') pose = Math.floor(a.actT / 0.4) % 2 ? 'attack' : 'stand';
     else if (a.mode === 'work' && a.work === 'kitchen') {
       pose = Math.floor(a.actT / 0.45) % 2 ? 'attack' : 'stand';
     }
 
     const held = a.mode === 'held';
     const blink = (a.actT + a.x * 0.1) % 4 < 0.12;
-    const spr = heroSprite(h.appearance, h.heroClass, { size: 12, pose, blink });
+    const spr = heroSprite(h.appearance, h.heroClass, { size: 12, pose, blink, gear: gearOf(h) });
     const lift = held ? 6 + Math.round(Math.sin(this.t * 14)) : 0;
     shadow(ctx, a.x, a.y, held ? 6 : 8);
     ctx.save();
@@ -170,6 +183,7 @@ export class IslandScene {
 
   buildingAt(x: number, y: number): BuildingId | null {
     for (const [id, b] of Object.entries(BUILDINGS) as [BuildingId, (typeof BUILDINGS)[BuildingId]][]) {
+      if (id === 'forge' && !this.forgeOpen) continue;
       const pad = id === 'library' ? 0 : 4;
       const r = id === 'library' ? { ...b.rect, h: b.rect.h + 26 } : id === 'kitchen' ? { ...b.rect, y: b.rect.y - 14, h: b.rect.h + 14 } : b.rect;
       if (inRect(r, x, y, pad)) return id;

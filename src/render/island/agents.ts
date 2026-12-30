@@ -1,5 +1,5 @@
 import type { BuildingId, Expedition, Hero } from '../../types';
-import { BONFIRE, BUILDINGS, PORTAL, isWalkable, randomWalkPoint } from './layout';
+import { ANVIL, BONFIRE, BUILDINGS, PORTAL, isWalkable, randomWalkPoint } from './layout';
 import type { EmoteKind } from './props';
 import { traitAdd } from '../../game/heroes';
 
@@ -236,6 +236,8 @@ export class AgentSystem {
           if (a.work === 'training') {
             a.facing = 1;
             if (Math.floor(a.actT / 0.32) !== Math.floor((a.actT - dt) / 0.32) && Math.floor(a.actT / 0.32) % 2 === 0) this.ev.hit?.(a.slot);
+          } else if (a.work === 'forge') {
+            a.facing = ANVIL.x > a.x ? 1 : -1;
           } else if (a.work === 'kitchen') {
             a.facing = BUILDINGS.kitchen.door.x > a.x ? 1 : -1;
             if (!a.emote && Math.random() < dt * 0.08) a.emote = { kind: 'food', t: 0, dur: 1.4 };
