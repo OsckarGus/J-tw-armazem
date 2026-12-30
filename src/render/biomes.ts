@@ -24,6 +24,11 @@ export const BIOMES: Record<BiomeId, BiomeDef> = {
   muralha: { wall: '#6b6257', floor: '#5c5348', accent: '#f59e0b', pillar: '#7a7064', sky: ['#1e1b4b', '#f97316'] },
   catedral: { wall: '#2e3a4a', floor: '#3a4656', accent: '#38bdf8', pillar: '#4a5a6e' },
   trono: { wall: '#3a2430', floor: '#4a2e38', accent: '#fbbf24', pillar: '#6b5a2e' },
+  arquivo: { wall: '#3b2f25', floor: '#4a3b2c', accent: '#fde68a', pillar: '#5c4632' },
+  pantano: { wall: '#1f2e22', floor: '#2f3d2a', accent: '#84cc16', pillar: '#3a3a2a', sky: ['#0a1a10', '#1f3a24'] },
+  invertida: { wall: '#2e2a3a', floor: '#3f4a32', accent: '#a78bfa', pillar: '#4a4458', sky: ['#1e1033', '#4c1d95'] },
+  altar: { wall: '#d6d3d1', floor: '#e7e5e4', accent: '#facc15', pillar: '#f5f5f4' },
+  nucleo: { wall: '#050b14', floor: '#0b1624', accent: '#22d3ee', pillar: '#0e2a3a' },
 };
 
 const px = (ctx: Ctx, x: number, y: number, w: number, h: number, c: string) => {
@@ -63,6 +68,30 @@ export function makeWall(id: BiomeId): HTMLCanvasElement {
     ctx.clearRect(10, 0, 18, 22 + Math.floor(rng() * 10));
     ctx.clearRect(40, 0, 14, 12);
     for (let i = 0; i < 6; i++) ctx.clearRect(28 + i * 2, 0, 2, 14 - i * 2);
+  }
+  if (id === 'arquivo') {
+    // estantes de livros
+    for (let y = 8; y < GROUND_TOP - 10; y += 14) {
+      px(ctx, 0, y + 11, 64, 2, '#2a1f17');
+      for (let x = 1; x < 63; x += 3) px(ctx, x, y + 2 + ((x * 7) % 3), 2, 9 - ((x * 7) % 3), ['#7c2d12', '#1e3a8a', '#365314', '#78350f', '#4c1d95'][(x + y) % 5]);
+    }
+  }
+  if (id === 'pantano' || id === 'invertida') {
+    // muro baixo arruinado: o resto é céu
+    ctx.clearRect(0, 0, 64, GROUND_TOP - 34 - Math.floor(rng() * 10));
+    if (id === 'invertida') {
+      // árvores e casas de cabeça para baixo penduradas
+      px(ctx, 20, 0, 2, 14, '#6b4423');
+      px(ctx, 15, 14, 12, 8, '#3a8f52');
+      px(ctx, 44, 0, 12, 10, '#7a2e2e');
+      px(ctx, 46, 10, 8, 8, '#8a8f98');
+    }
+  }
+  if (id === 'nucleo') {
+    // grade de circuito
+    for (let y = 0; y < GROUND_TOP; y += 8) px(ctx, 0, y, 64, 1, 'rgba(34,211,238,0.18)');
+    for (let x = 0; x < 64; x += 8) px(ctx, x, 0, 1, GROUND_TOP, 'rgba(34,211,238,0.12)');
+    for (let i = 0; i < 12; i++) px(ctx, Math.floor(rng() * 64), Math.floor(rng() * GROUND_TOP), 2, 1, '#67e8f9');
   }
   if (id === 'catedral') {
     // linha de umidade
@@ -108,6 +137,21 @@ export function makeFloor(id: BiomeId): HTMLCanvasElement {
     px(ctx, 0, 18, 32, 1, '#fbbf24');
     px(ctx, 0, 43, 32, 1, '#fbbf24');
     for (let x = 0; x < 32; x += 8) px(ctx, x + 3, 30, 2, 2, '#991b1b');
+  }
+  if (id === 'pantano') {
+    px(ctx, 0, 14, 32, 40, 'rgba(77,124,15,0.35)');
+    for (let x = 0; x < 32; x += 7) px(ctx, x, 20 + (x % 3) * 9, 4, 1, '#a3e635');
+  }
+  if (id === 'invertida') {
+    for (let x = 0; x < 32; x += 4) px(ctx, x, 0, 2, 3, '#4d7c0f');
+  }
+  if (id === 'altar') {
+    px(ctx, 0, 24, 32, 1, '#facc15');
+    px(ctx, 14, 26, 4, 18, 'rgba(250,204,21,0.25)');
+  }
+  if (id === 'nucleo') {
+    for (let y = 0; y < c.height; y += 8) px(ctx, 0, y, 32, 1, 'rgba(34,211,238,0.3)');
+    for (let x = 0; x < 32; x += 8) px(ctx, x, 0, 1, c.height, 'rgba(34,211,238,0.2)');
   }
   if (id === 'minas') {
     // trilhos
@@ -250,6 +294,55 @@ export class BiomeScenery {
         ctx.fillRect(x - 9, 48, 18, GROUND_TOP - 48);
         break;
       }
+      case 'arquivo': {
+        // vela acesa sobre pilha de livros
+        px(ctx, x - 5, 66, 11, 4, '#7c2d12');
+        px(ctx, x - 4, 62, 9, 4, '#1e3a8a');
+        px(ctx, x - 1, 54, 2, 8, '#f5f5f4');
+        const f = Math.sin(t * 10 + i) > 0 ? 1 : 0;
+        px(ctx, x - 1, 50 - f, 2, 4 + f, '#fbbf24');
+        const g = ctx.createRadialGradient(x, 52, 1, x, 52, 22);
+        g.addColorStop(0, 'rgba(253,230,138,0.3)');
+        g.addColorStop(1, 'rgba(253,230,138,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x - 22, 30, 44, 44);
+        break;
+      }
+      case 'pantano': {
+        // juncos e um rosto na água
+        for (let k = 0; k < 4; k++) px(ctx, x - 6 + k * 4, GROUND_TOP - 14 - (k % 2) * 4, 1, 14 + (k % 2) * 4, '#4d7c0f');
+        if (i % 2 === 0) {
+          ctx.globalAlpha = 0.25 + 0.15 * Math.sin(t * 1.5 + i);
+          px(ctx, x + 14, GROUND_TOP - 22, 8, 8, '#d9f99d');
+          px(ctx, x + 16, GROUND_TOP - 19, 1, 1, '#1a2e05');
+          px(ctx, x + 19, GROUND_TOP - 19, 1, 1, '#1a2e05');
+          ctx.globalAlpha = 1;
+        }
+        break;
+      }
+      case 'invertida': {
+        // fogueira apagada da ilha de cabeça para baixo
+        px(ctx, x - 6, 6, 13, 3, '#6b7280');
+        px(ctx, x - 3, 9, 7, 5 + Math.round(Math.sin(t * 2 + i)), '#4b5563');
+        if (i % 2) px(ctx, x + 18, GROUND_TOP - 20, 10, 20, '#57534e');
+        break;
+      }
+      case 'altar': {
+        // feixe de luz e pena dourada
+        const g = ctx.createLinearGradient(0, 0, 0, GROUND_TOP);
+        g.addColorStop(0, 'rgba(254,249,195,0.5)');
+        g.addColorStop(1, 'rgba(254,249,195,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x - 8, 0, 16, GROUND_TOP);
+        px(ctx, x - 1, 40 + Math.round(Math.sin(t + i) * 4), 2, 6, '#facc15');
+        break;
+      }
+      case 'nucleo': {
+        // monólito de dados
+        px(ctx, x - 6, 30, 12, GROUND_TOP - 30, '#0e2a3a');
+        for (let k = 0; k < 6; k++) if (Math.sin(t * 6 + k + i) > 0) px(ctx, x - 4 + (k % 3) * 3, 36 + k * 6, 2, 2, '#22d3ee');
+        break;
+      }
       case 'trono': {
         // estandarte real
         px(ctx, x - 6, 8, 12, 2, '#fbbf24');
@@ -291,6 +384,21 @@ export class BiomeScenery {
         break;
       case 'catedral':
         if (r() < dt * 5) a.emit(r() * ARENA_W, 0, 1, '#bae6fd', { speed: 50, life: 2, angle: Math.PI / 2, spread: 0.05, gravity: 40 });
+        break;
+      case 'arquivo':
+        if (r() < dt * 5) a.emit(r() * ARENA_W, r() * GROUND_TOP, 1, ['#d6d3d1', '#a8a29e'], { speed: 3, life: 5, spread: Math.PI * 2 });
+        break;
+      case 'pantano':
+        if (r() < dt * 6) a.emit(r() * ARENA_W, GROUND_TOP + r() * 60, 1, ['#d9f99d', '#bef264'], { speed: 6, life: 3, spread: Math.PI * 2 });
+        break;
+      case 'invertida':
+        if (r() < dt * 7) a.emit(r() * ARENA_W, ARENA_H, 1, ['#a78bfa', '#c4b5fd'], { speed: 14, life: 5, angle: -Math.PI / 2, spread: 0.3 });
+        break;
+      case 'altar':
+        if (r() < dt * 4) a.emit(r() * ARENA_W, -2, 1, ['#fef9c3', '#facc15'], { speed: 8, life: 7, angle: Math.PI / 2, spread: 0.6 });
+        break;
+      case 'nucleo':
+        if (r() < dt * 10) a.emit(r() * ARENA_W, r() * ARENA_H, 1, ['#22d3ee', '#67e8f9', '#ffffff'], { speed: 30, life: 0.3, angle: 0, spread: 0.1 });
         break;
       case 'trono':
         if (r() < dt * 6) a.emit(r() * ARENA_W, r() * GROUND_TOP, 1, ['#fde68a', '#fbbf24'], { speed: 4, life: 4, spread: Math.PI * 2 });

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { PILLAR_INFO } from '../../data/pillars';
-import { MAX_MASTER_ENERGY, MAX_PERSONAL, doneToday, personalReward } from '../../game/personal';
+import { MAX_PERSONAL, doneToday, maxMasterEnergy, personalReward } from '../../game/personal';
 import { useGame } from '../../store/GameProvider';
 import { Icon } from '../ui/Icon';
 import { PersonalMissionForm } from './PersonalMissionForm';
@@ -20,7 +20,7 @@ export function PersonalMissions() {
           <p className="text-xs text-slate-400">Seus próprios hábitos. Cada um pode ser cumprido 1x por dia e rende Energia do Mestre.</p>
         </div>
         <span className="chip py-1 font-mono text-yellow-300" title="Energia do Mestre: gaste em Ordens durante as batalhas">
-          <Icon name="bolt" /> {state.master.energy}/{MAX_MASTER_ENERGY} Energia do Mestre
+          <Icon name="bolt" /> {state.master.energy}/{maxMasterEnergy(state)} Energia do Mestre
         </span>
       </div>
 

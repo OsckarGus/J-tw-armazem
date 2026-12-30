@@ -4,7 +4,11 @@ import { useGame } from '../../store/GameProvider';
 import { IslandScene } from '../../render/island/IslandScene';
 import { ISLAND_H, ISLAND_W } from '../../render/island/layout';
 
+import type { DefenseEngine } from '../../game/invasion/defense';
+
 interface Props {
+  defense?: DefenseEngine | null;
+  onDefenseEnd?: (e: DefenseEngine) => void;
   onHeroClick: (id: string) => void;
   onAssign: (heroId: string, building: BuildingId) => void;
   onBuildingClick: (b: BuildingId) => void;
@@ -13,12 +17,14 @@ interface Props {
 
 const DRAG_THRESHOLD = 4;
 
-export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDone }: Props) {
+export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDone, defense = null, onDefenseEnd }: Props) {
   const { stateRef } = useGame();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<IslandScene | null>(null);
-  const cb = useRef({ onHeroClick, onAssign, onBuildingClick, onMarchDone });
-  cb.current = { onHeroClick, onAssign, onBuildingClick, onMarchDone };
+  const cb = useRef({ onHeroClick, onAssign, onBuildingClick, onMarchDone, onDefenseEnd });
+  cb.current = { onHeroClick, onAssign, onBuildingClick, onMarchDone, onDefenseEnd };
+  const defenseRef = useRef(defense);
+  defenseRef.current = defense;
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -30,6 +36,12 @@ export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDo
     const loop = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
+      const d = defenseRef.current;
+      scene.defense = d;
+      if (d && !d.done) {
+        d.update(dt);
+        if (d.done) setTimeout(() => cb.current.onDefenseEnd?.(d), 2200);
+      }
       scene.update(dt, stateRef.current);
       scene.draw(ctx, stateRef.current);
       raf = requestAnimationFrame(loop);
@@ -48,7 +60,7 @@ export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDo
 
   const onDown = (e: React.PointerEvent) => {
     const s = sceneRef.current;
-    if (!s) return;
+    if (!s || defenseRef.current) return;
     const p = toWorld(e);
     const a = s.agents.hitTest(p.x, p.y);
     press.current = { id: a?.id ?? null, x: p.x, y: p.y, dragging: false };

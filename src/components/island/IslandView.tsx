@@ -1,10 +1,13 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BuildingId } from '../../types';
 import { useGame } from '../../store/GameProvider';
 import { useUI } from '../../store/UIContext';
 import { BUILDING_INFO, MEAL_COST, TASK_DURATIONS, buildingMult } from '../../game/simulation';
 import { IslandCanvas } from './IslandCanvas';
 import { IslandRoster } from './IslandRoster';
+import { InvasionPanel } from './InvasionPanel';
+import { DefenseEngine } from '../../game/invasion/defense';
+import { defenders, defenseOptions } from '../../game/invasion/invasion';
 import { ForgeCard } from '../forge/ForgeCard';
 import { ForgePanel } from '../forge/ForgePanel';
 
@@ -14,6 +17,33 @@ export function IslandView() {
   const [dur, setDur] = useState(1);
   const [selected, setSelected] = useState<BuildingId | null>(null);
   const [forgeOpen, setForgeOpen] = useState(false);
+  const [defense, setDefense] = useState<DefenseEngine | null>(null);
+
+  const startDefense = () => {
+    const p = state.invasion.pending;
+    if (!p) return;
+    dispatch({ type: 'DEFENSE_START' });
+    setDefense(new DefenseEngine(defenders(state), defenseOptions(state, p.level), p.seed));
+  };
+  const endDefense = useCallback(
+    (d: DefenseEngine) => {
+      dispatch({ type: 'DEFENSE_RESOLVE', victory: d.victory, destroyed: d.destroyed(), ko: d.knockedOut() });
+      setDefense(null);
+    },
+    [dispatch],
+  );
+  // Saiu da aba no meio da defesa: termina a luta sem tela e aplica o resultado.
+  const live = useRef<DefenseEngine | null>(null);
+  live.current = defense;
+  useEffect(
+    () => () => {
+      const d = live.current;
+      if (!d || d.done) return;
+      while (!d.done) d.update(1 / 20);
+      dispatch({ type: 'DEFENSE_RESOLVE', victory: d.victory, destroyed: d.destroyed(), ko: d.knockedOut() });
+    },
+    [dispatch],
+  );
   const exp = state.expedition;
 
   const onAssign = useCallback(
@@ -30,7 +60,8 @@ export function IslandView() {
             ♜ O grupo marcha até o Portal da Torre · Andar {exp.floor}
           </div>
         )}
-        <IslandCanvas onHeroClick={openHero} onAssign={onAssign} onBuildingClick={(b) => (b === 'forge' ? setForgeOpen(true) : setSelected(b))} onMarchDone={onMarchDone} />
+        <InvasionPanel onStart={startDefense} running={!!defense} />
+        <IslandCanvas defense={defense} onDefenseEnd={endDefense} onHeroClick={openHero} onAssign={onAssign} onBuildingClick={(b) => (b === 'forge' ? setForgeOpen(true) : setSelected(b))} onMarchDone={onMarchDone} />
         <p className="mt-2 text-xs text-slate-500">
           Clique num boneco para abrir a ficha. Arraste-o até um prédio para designar uma tarefa de{' '}
           <span className="text-slate-300">{TASK_DURATIONS[dur].label}</span>. O progresso continua com o app fechado.

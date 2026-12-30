@@ -2,9 +2,10 @@ import type { GameState, Pillar } from '../types';
 import { PILLARS } from '../data/pillars';
 import { migrateCodex } from './codex';
 import { baseLevelCap } from './heroes';
+import { DEFAULT_DIFFICULTY } from '../data/difficulty';
 
-/** v1 = Etapas 1.1–1.4; v2 = V2.1 (Códice); v3 = V2.2 (Síntese, Forja, Laços, Jarvis 2.0). */
-export const SAVE_VERSION = 3;
+/** v1 = 1.1–1.4; v2 = V2.1 (Códice); v3 = V2.2 (Síntese, Forja, Laços); v4 = V3.0 (7★, dificuldade, Arco 2, invasões, Disciplina, Maestria). */
+export const SAVE_VERSION = 4;
 
 const zeroAttrs = (): Record<Pillar, number> =>
   Object.fromEntries(PILLARS.map((p) => [p, 0])) as Record<Pillar, number>;
@@ -25,8 +26,10 @@ export function createInitialState(now = Date.now()): GameState {
       streak: 0,
       lastMissionDay: null,
       energy: 0,
+      mastery: {},
+      assessments: [],
     },
-    currency: { gold: 0, gems: 0, tomes: 0, ingredients: 0, ferro: 0, cristal: 0 },
+    currency: { gold: 0, gems: 0, tomes: 0, ingredients: 0, ferro: 0, cristal: 0, essence: 0 },
     missions: { day: '', list: [] },
     log: [],
     heroes: [],
@@ -40,6 +43,9 @@ export function createInitialState(now = Date.now()): GameState {
     items: [],
     forge: { job: null, crafted: 0 },
     bonds: {},
+    settings: { difficulty: DEFAULT_DIFFICULTY },
+    invasion: { pending: null, lastAt: now, milestone: 0, defended: 0, damaged: {}, lastResult: null },
+    discipline: { log: {}, names: {}, lastClosedDay: null, monthsClosed: [] },
     expedition: null,
     lastResult: null,
   };
@@ -69,7 +75,14 @@ export function normalizeState(raw: Partial<GameState>): GameState {
   const s: GameState = {
     ...base,
     ...raw,
-    master: { ...base.master, ...raw.master, attributes: { ...base.master.attributes, ...raw.master?.attributes } },
+    master: {
+      ...base.master,
+      ...raw.master,
+      attributes: { ...base.master.attributes, ...raw.master?.attributes },
+      mastery: { ...raw.master?.mastery },
+      // Saves antigos: o diagnóstico existente vira a primeira avaliação do histórico.
+      assessments: raw.master?.assessments ?? (raw.master?.diagnosedAt ? [{ at: raw.master.diagnosedAt, attributes: { ...base.master.attributes, ...raw.master.attributes } }] : []),
+    },
     currency: { ...base.currency, ...raw.currency },
     missions: { ...base.missions, ...raw.missions },
     island: {
@@ -87,7 +100,8 @@ export function normalizeState(raw: Partial<GameState>): GameState {
       skills: h.skills ?? [],
       marks: h.marks ?? [],
       // Saves antigos: o teto nunca fica abaixo do nível já alcançado.
-      levelCap: h.levelCap ?? Math.max(baseLevelCap(h.rarity), h.level),
+      // V3.0: tetos novos por estrela; nunca abaixo do nível atual nem do teto antigo.
+      levelCap: Math.max(baseLevelCap(h.rarity), h.level, h.levelCap ?? 0),
       equipment: { ...h.equipment, relic: h.equipment?.relic ?? null },
     })),
     personalMissions: raw.personalMissions ?? [],
@@ -95,6 +109,16 @@ export function normalizeState(raw: Partial<GameState>): GameState {
     items: raw.items ?? [],
     forge: { ...base.forge, ...raw.forge },
     bonds: raw.bonds ?? {},
+    settings: { ...base.settings, ...raw.settings },
+    invasion: {
+      ...base.invasion,
+      ...raw.invasion,
+      // Saves antigos não recebem uma invasão retroativa pelos andares já vencidos.
+      milestone: raw.invasion?.milestone ?? Math.floor((raw.tower?.bestCleared ?? 0) / 5),
+      lastAt: raw.invasion?.lastAt ?? Date.now(),
+      damaged: { ...raw.invasion?.damaged },
+    },
+    discipline: { ...base.discipline, ...raw.discipline },
     memorial: raw.memorial ?? [],
     expedition: raw.expedition ?? null,
     lastResult: raw.lastResult ?? null,

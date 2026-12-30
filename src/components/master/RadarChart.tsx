@@ -5,10 +5,12 @@ interface Props {
   values: Record<Pillar, number>;
   weaknesses: Pillar[];
   size?: number;
+  /** Avaliação anterior (contorno tracejado). */
+  compare?: Record<Pillar, number>;
 }
 
 /** Radar hexagonal dos 6 pilares (0–100). */
-export function RadarChart({ values, weaknesses, size = 260 }: Props) {
+export function RadarChart({ values, weaknesses, size = 260, compare }: Props) {
   const c = size / 2;
   const r = size / 2 - 34;
   const pt = (i: number, v: number) => {
@@ -26,6 +28,7 @@ export function RadarChart({ values, weaknesses, size = 260 }: Props) {
         const [x, y] = pt(i, 1);
         return <line key={i} x1={c} y1={c} x2={x} y2={y} stroke="#1d2536" />;
       })}
+      {compare && <polygon points={poly((i) => compare[PILLARS[i]] / 100)} fill="none" stroke="#f59e0b" strokeWidth={1.5} strokeDasharray="4 3" />}
       <polygon points={poly((i) => values[PILLARS[i]] / 100)} fill="rgba(34,211,238,0.18)" stroke="#22d3ee" strokeWidth={2} />
       {PILLARS.map((p, i) => {
         const [x, y] = pt(i, values[p] / 100);

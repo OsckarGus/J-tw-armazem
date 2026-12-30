@@ -29,10 +29,10 @@ export class SummonScene {
   constructor(private hero: Hero) {
     const r = hero.rarity;
     this.duration = 4.4 + (r >= 4 ? 0.9 : 0);
-    const weights = [40, 28, 18, 10, 4];
+    const weights = [38, 27, 18, 10, 4, 2, 1];
     this.items = Array.from({ length: TARGET + 6 }, () => {
       let x = Math.random() * 100;
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 7; i++) {
         if (x < weights[i]) return i + 1;
         x -= weights[i];
       }

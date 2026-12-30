@@ -6,7 +6,15 @@ export const RARITY_INFO: Record<Rarity, { label: string; color: string; glow: s
   3: { label: 'Raro', color: '#3b82f6', glow: '#93c5fd', mult: 1.35 },
   4: { label: 'Épico', color: '#a855f7', glow: '#d8b4fe', mult: 1.6 },
   5: { label: 'Lendário', color: '#f59e0b', glow: '#fde68a', mult: 1.9 },
+  6: { label: 'Carmesim', color: '#dc2626', glow: '#fca5a5', mult: 2.35 },
+  7: { label: 'Dourado Prismático', color: '#fde047', glow: '#fef9c3', mult: 2.9 },
 };
+
+export const MAX_RARITY = 7;
+/** Teto de nível por estrela (V3.0). */
+export const LEVEL_CAP_BY_RARITY: Record<Rarity, number> = { 1: 10, 2: 20, 3: 30, 4: 40, 5: 50, 6: 65, 7: 80 };
+/** Cores do arco-íris da aura 7★. */
+export const PRISM = ['#f87171', '#fb923c', '#fde047', '#4ade80', '#38bdf8', '#a78bfa', '#f472b6'];
 
 export interface ClassInfo {
   name: string;
@@ -90,11 +98,11 @@ export const NAME_PARTS = {
 };
 
 export const WEAPONS: Record<HeroClass, string[]> = {
-  guerreiro: ['Espada Enferrujada', 'Espada de Ferro', 'Lâmina de Aço', 'Montante Rúnico', 'Lâmina Solar'],
-  arqueiro: ['Arco de Galho', 'Arco Curto', 'Arco Longo', 'Arco Élfico', 'Arco da Tempestade'],
-  mago: ['Cajado Torto', 'Cajado de Carvalho', 'Bastão Cristalino', 'Cetro Astral', 'Cajado do Vazio'],
-  escudeiro: ['Escudo de Tábuas', 'Escudo de Bronze', 'Escudo Torre', 'Égide Rúnica', 'Bastião Celeste'],
-  assassino: ['Faca Cega', 'Adagas Gêmeas', 'Kris Sombria', 'Presas de Víbora', 'Lâminas do Eclipse'],
+  guerreiro: ['Espada Enferrujada', 'Espada de Ferro', 'Lâmina de Aço', 'Montante Rúnico', 'Lâmina Solar', 'Lâmina Carmesim', 'Aurora Prismática'],
+  arqueiro: ['Arco de Galho', 'Arco Curto', 'Arco Longo', 'Arco Élfico', 'Arco da Tempestade', 'Arco Sangrento', 'Arco do Horizonte'],
+  mago: ['Cajado Torto', 'Cajado de Carvalho', 'Bastão Cristalino', 'Cetro Astral', 'Cajado do Vazio', 'Cetro Rubro', 'Báculo Prismático'],
+  escudeiro: ['Escudo de Tábuas', 'Escudo de Bronze', 'Escudo Torre', 'Égide Rúnica', 'Bastião Celeste', 'Muralha Carmesim', 'Égide Prismática'],
+  assassino: ['Faca Cega', 'Adagas Gêmeas', 'Kris Sombria', 'Presas de Víbora', 'Lâminas do Eclipse', 'Presas Rubras', 'Lâminas do Prisma'],
 };
 
-export const ARMORS = ['Trapos', 'Couro Batido', 'Cota de Malha', 'Placas Gravadas', 'Manto Estelar'];
+export const ARMORS = ['Trapos', 'Couro Batido', 'Cota de Malha', 'Placas Gravadas', 'Manto Estelar', 'Couraça Carmesim', 'Manto Prismático'];

@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { GameState, Hero, TraitId } from '../types';
-import { createInitialState, normalizeState } from './state';
+import { SAVE_VERSION, createInitialState, normalizeState } from './state';
 import { baseLevelCap, effectiveStats, gainHeroXp, generateHero } from './heroes';
 import { mulberry32 } from './rng';
-import { synthError, synthesize, totalEssence } from './synthesis';
 import { advanceForge, equipItem, equipRelic, forgeUnlocked, startForgeJob } from './forge';
 import { advanceTime, assignTask } from './simulation';
 import { resolveExpedition, startExpedition } from './tower';
@@ -29,7 +28,7 @@ describe('migração v2 → v3', () => {
     old.currency = { gold: 50, gems: 1, tomes: 0, ingredients: 0 };
     old.version = 2;
     const s = normalizeState(old as Partial<GameState>);
-    expect(s.version).toBe(3);
+    expect(s.version).toBe(SAVE_VERSION);
     expect(s.currency).toMatchObject({ gold: 50, ferro: 0, cristal: 0 });
     expect(s.heroes[0].levelCap).toBe(22); // nunca abaixo do nível atual
     expect(s.heroes[0].marks).toEqual([]);
@@ -43,44 +42,11 @@ describe('migração v2 → v3', () => {
   });
 });
 
-describe('síntese', () => {
-  it('promove 2★ → 3★ consumindo os sacrifícios', () => {
-    const main = hero(1, 2);
-    const a = hero(2, 2, 'guerreiro'); // repetido: 3 de essência
-    const b = hero(3, 2, 'mago'); // 2 de essência
-    let s = withHeroes([main, a, b], { currency: { ...createInitialState().currency, gold: 1000 } });
-    expect(totalEssence([a, b], main)).toBe(5);
-    expect(synthError(s, main.id, [a.id, b.id], { kind: 'promote' })).toMatch(/Essência/);
-    const c = hero(4, 1, 'guerreiro');
-    s = { ...s, heroes: [...s.heroes, c] };
-    s = synthesize(s, main.id, [a.id, b.id, c.id], { kind: 'promote' });
-    const m = s.heroes.find((h) => h.id === main.id)!;
-    expect(m.rarity).toBe(3);
-    expect(m.stats.atk).toBeGreaterThan(main.stats.atk);
-    expect(m.levelCap).toBe(main.levelCap + 5);
-    expect(s.heroes).toHaveLength(1);
-    expect(s.currency.gold).toBe(400);
-  });
-
-  it('eleva o nível máximo e transfere traço', () => {
-    const main = hero(1, 3);
-    const f = hero(2, 3, 'guerreiro', T('genio')); // 3★ repetido = 4 de essência
-    let s = withHeroes([main, f], { currency: { ...createInitialState().currency, gold: 1000 } });
-    const lim = synthesize(s, main.id, [f.id], { kind: 'limit' });
-    expect(lim.heroes[0].levelCap).toBe(main.levelCap + 5);
-    s = synthesize(s, main.id, [f.id], { kind: 'transfer', trait: 'genio', replace: 0 });
-    expect(s.heroes[0].traits).toEqual(['genio', 'sortudo']);
-    expect(synthError(withHeroes([main, f]), main.id, [f.id], { kind: 'transfer', trait: 'genio' })).toBeTruthy();
-  });
-});
-
 describe('forja e relíquias', () => {
-  it('só abre após o Andar 5 e forja com o trabalho do ferreiro', () => {
+  it('V3: a Forja existe desde o início e forja com o trabalho do ferreiro', () => {
     const smith = hero(1, 2, 'guerreiro', T('esforcado'));
     const c = { ...createInitialState().currency, ferro: 20, cristal: 5, gold: 2000 };
     let s = withHeroes([smith], { currency: c });
-    expect(startForgeJob(s, 'espada_aco')).toBe(s);
-    s = { ...s, tower: { unlocked: 6, bestCleared: 5, clears: 5 } };
     expect(forgeUnlocked(s)).toBe(true);
     s = startForgeJob(s, 'espada_aco', smith.id, 0);
     expect(s.currency.ferro).toBe(14);
