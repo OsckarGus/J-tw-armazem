@@ -13,10 +13,13 @@ export interface Particle {
 /** Sistema simples de partículas quadradas (pixel art). */
 export class Particles {
   list: Particle[] = [];
+  /** 1 = normal; 0,5 = metade das partículas (qualidade gráfica baixa). */
+  density = 1;
 
   emit(x: number, y: number, n: number, color: string | string[], o: { speed?: number; life?: number; size?: number; gravity?: number; spread?: number; angle?: number } = {}) {
     const { speed = 60, life = 0.8, size = 1, gravity = 0, spread = Math.PI * 2, angle = 0 } = o;
     for (let i = 0; i < n; i++) {
+      if (this.density < 1 && Math.random() > this.density) continue;
       const a = angle - spread / 2 + Math.random() * spread;
       const s = speed * (0.3 + Math.random() * 0.7);
       this.list.push({

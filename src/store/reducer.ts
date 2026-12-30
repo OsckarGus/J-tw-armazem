@@ -37,6 +37,7 @@ export type Action =
   | { type: 'PERSONAL_REMOVE' | 'PERSONAL_COMPLETE'; id: string }
   | { type: 'SPEND_MASTER_ENERGY' }
   | { type: 'SET_DIFFICULTY'; difficulty: Difficulty }
+  | { type: 'SET_GRAPHICS'; graphics: GameState['settings']['graphics'] }
   | { type: 'DEFENSE_RESOLVE'; victory: boolean; destroyed: BuildingId[]; ko: string[] }
   | { type: 'REPAIR'; building: BuildingId }
   | { type: 'DEFENSE_START' }
@@ -103,6 +104,8 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
       return spendMasterEnergy(state);
     case 'SET_DIFFICULTY':
       return state.expedition ? state : { ...state, settings: { ...state.settings, difficulty: action.difficulty } };
+    case 'SET_GRAPHICS':
+      return { ...state, settings: { ...state.settings, graphics: action.graphics } };
     case 'DEFENSE_RESOLVE':
       return resolveDefense(state, action, now);
     case 'DEFENSE_START':

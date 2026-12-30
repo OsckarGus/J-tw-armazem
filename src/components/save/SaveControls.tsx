@@ -7,7 +7,7 @@ import type { GameState } from '../../types';
 type Msg = { tone: 'ok' | 'err'; text: string } | null;
 
 export function SaveControls() {
-  const { state, importState, resetGame } = useGame();
+  const { state, dispatch, importState, resetGame } = useGame();
   const file = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<Msg>(null);
   const [pending, setPending] = useState<{ data: Partial<GameState>; name: string } | null>(null);
@@ -60,6 +60,18 @@ export function SaveControls() {
           </div>
         )}
         {msg && <p className={`mt-3 text-sm ${msg.tone === 'ok' ? 'text-emerald-300' : 'text-red-300'}`}>{msg.text}</p>}
+      </section>
+
+      <section className="panel p-4">
+        <h2 className="mb-1 font-semibold">Qualidade gráfica</h2>
+        <p className="mb-3 text-sm text-slate-400">No Baixo, a Torre e a ilha perdem a iluminação dinâmica e metade das partículas. Use se o celular travar ou esquentar.</p>
+        <div className="flex gap-2" role="group" aria-label="Qualidade gráfica">
+          {(['alto', 'baixo'] as const).map((g) => (
+            <button key={g} className={`btn ${state.settings.graphics === g ? 'btn-primary' : ''}`} aria-pressed={state.settings.graphics === g} onClick={() => dispatch({ type: 'SET_GRAPHICS', graphics: g })}>
+              {g === 'alto' ? 'Alto' : 'Baixo'}
+            </button>
+          ))}
+        </div>
       </section>
 
       <section className="panel border-red-900/50 p-4">

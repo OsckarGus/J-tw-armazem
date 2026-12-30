@@ -20,7 +20,7 @@ interface HudUnit {
 
 /** Arena em tempo real. Ao terminar, despacha o resultado (mortes, recompensas). */
 export function BattleView() {
-  const { state, dispatch } = useGame();
+  const { state, dispatch, stateRef } = useGame();
   const exp = state.expedition!;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<BattleEngine | null>(null);
@@ -40,7 +40,7 @@ export function BattleView() {
   useEffect(() => {
     const eng = engineRef.current!;
     const ctx = canvasRef.current!.getContext('2d')!;
-    const renderer = new DungeonRenderer(eng);
+    const renderer = new DungeonRenderer(eng, stateRef.current.settings.graphics);
     let raf = 0;
     let last = performance.now();
     let endT = 0;
@@ -77,7 +77,7 @@ export function BattleView() {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [dispatch]);
+  }, [dispatch, stateRef]);
 
   const toggleSpeed = () => {
     const s = speed === 1 ? 2 : 1;

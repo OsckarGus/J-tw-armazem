@@ -236,7 +236,7 @@ export interface GameState {
   forge: { job: ForgeJob | null; crafted: number };
   /** Afinidade entre pares de heróis (chave "idA|idB" ordenada), em minutos juntos. */
   bonds: Record<string, number>;
-  settings: { difficulty: Difficulty };
+  settings: { difficulty: Difficulty; graphics: 'alto' | 'baixo' };
   invasion: {
     pending: { level: number; since: number; seed: number; started?: boolean } | null;
     lastAt: number;

@@ -43,7 +43,7 @@ export function createInitialState(now = Date.now()): GameState {
     items: [],
     forge: { job: null, crafted: 0 },
     bonds: {},
-    settings: { difficulty: DEFAULT_DIFFICULTY },
+    settings: { difficulty: DEFAULT_DIFFICULTY, graphics: 'alto' },
     invasion: { pending: null, lastAt: now, milestone: 0, defended: 0, damaged: {}, lastResult: null },
     discipline: { log: {}, names: {}, lastClosedDay: null, monthsClosed: [] },
     expedition: null,
