@@ -16,7 +16,7 @@ export function drawAura(ctx: CanvasRenderingContext2D, rarity: Rarity, x: numbe
   ctx.save();
   ctx.globalAlpha = pulse;
   ctx.fillStyle = c;
-  const scale = size >= 24 ? 2 : 1;
+  const scale = size >= 20 ? 2 : 1;
   const w = size + 2 * scale;
   const h = size + 2 * scale;
   const x0 = Math.round(x - w / 2);

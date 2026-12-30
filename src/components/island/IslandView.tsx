@@ -5,6 +5,7 @@ import { useUI } from '../../store/UIContext';
 import { BUILDING_INFO, MEAL_COST, TASK_DURATIONS, buildingMult } from '../../game/simulation';
 import { IslandCanvas } from './IslandCanvas';
 import { MasterToolbar, type MasterTool } from './MasterToolbar';
+import { WeatherChip } from './WeatherChip';
 import { IslandRoster } from './IslandRoster';
 import { InvasionPanel } from './InvasionPanel';
 import { DefenseEngine } from '../../game/invasion/defense';
@@ -62,6 +63,7 @@ export function IslandView() {
             ♜ O grupo marcha até o Portal da Torre · Andar {exp.floor}
           </div>
         )}
+        <WeatherChip />
         <InvasionPanel onStart={startDefense} running={!!defense} />
         {!defense && <MasterToolbar tool={tool} onChange={setTool} />}
         <IslandCanvas tool={defense ? 'mao' : tool} onToolDone={() => setTool('mao')} defense={defense} onDefenseEnd={endDefense} onHeroClick={openHero} onAssign={onAssign} onBuildingClick={(b) => (b === 'forge' ? setForgeOpen(true) : setSelected(b))} onMarchDone={onMarchDone} />

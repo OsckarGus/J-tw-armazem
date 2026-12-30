@@ -16,10 +16,29 @@ function bitmap(ctx: Ctx, rows: string[], x: number, y: number, colors: Record<s
   });
 }
 
-export function shadow(ctx: Ctx, x: number, y: number, w: number) {
+const sunShadow = { len: 0, angle: 0 };
+
+/** Comprimento e direção das sombras deste quadro, a partir de `dayPhase().sun` (-1 a 1). */
+export function setSun(sun: number) {
+  // sol a leste joga a sombra para oeste, e vice-versa; só estica perto do horizonte
+  sunShadow.len = Math.round(Math.max(0, Math.abs(sun) - 0.45) * 26);
+  sunShadow.angle = sun < 0 ? Math.PI - 0.12 : 0.12;
+}
+
+/** Sombra no chão. `len` a estica na direção `angle` (padrão: a do sol neste quadro). */
+export function shadow(ctx: Ctx, x: number, y: number, w: number, len = sunShadow.len, angle = sunShadow.angle) {
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
   ctx.fillRect(Math.round(x - w / 2), Math.round(y), w, 2);
   ctx.fillRect(Math.round(x - w / 2 + 1), Math.round(y - 1), w - 2, 1);
+  if (len < 2) return;
+  // colunas de 2 px que afinam, sem sobrepor a base
+  const dir = Math.cos(angle) < 0 ? -1 : 1;
+  const n = Math.ceil(len / 2);
+  for (let i = 0; i < n; i++) {
+    const sx = dir > 0 ? x + w / 2 + i * 2 : x - w / 2 - (i + 1) * 2;
+    ctx.fillStyle = `rgba(0,0,0,${0.22 * (1 - i / n)})`;
+    ctx.fillRect(Math.round(sx), Math.round(y + Math.sin(angle) * i), 2, i < n * 0.6 ? 2 : 1);
+  }
 }
 
 // ---------------------------------------------------------------- árvores
