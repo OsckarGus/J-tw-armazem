@@ -39,11 +39,11 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
           {/* Coluna do retrato */}
           <div className="flex flex-col items-center">
             <div
-              className={`relative w-full rounded-xl border-2 bg-[radial-gradient(circle_at_50%_60%,#1d2536,#07090f)] p-2 ${hero.alive && hero.rarity >= 4 ? 'glow-pulse' : ''}`}
+              className={`relative w-full rounded-xl border-2 bg-[radial-gradient(circle_at_50%_60%,#1d2536,#07090f)] p-2 ${hero.alive && hero.rarity >= 7 ? 'prism-border' : hero.alive && hero.rarity >= 4 ? 'glow-pulse' : ''}`}
               style={{ borderColor: hero.alive ? r.color : '#3f3f46' }}
             >
               <div className="flex justify-center">
-                <HeroAvatar appearance={hero.appearance} heroClass={hero.heroClass} gear={gearOf(hero)} scale={12} animated={hero.alive} gray={!hero.alive} glow={hero.alive ? r.color : undefined} className="max-w-full" />
+                <HeroAvatar appearance={hero.appearance} heroClass={hero.heroClass} gear={gearOf(hero)} rarity={hero.rarity} scale={12} animated={hero.alive} gray={!hero.alive} glow={hero.alive ? r.color : undefined} className="max-w-full" />
               </div>
               <div className="absolute top-2 left-2 chip" style={{ color: r.color }}>{r.label}</div>
               {!hero.alive && <div className="absolute inset-x-0 bottom-3 text-center font-mono text-sm font-bold tracking-[0.3em] text-red-400">✝ MORTO</div>}

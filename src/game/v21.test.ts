@@ -20,9 +20,9 @@ function party(level: number, rarity: 1 | 3 | 5 = 3, seed = 1): Hero[] {
 }
 
 describe('história da torre', () => {
-  it('tem 25 fragmentos, 5 capítulos e revelação nos chefes', () => {
-    expect(FLOOR_LORE).toHaveLength(25);
-    expect(CHAPTERS).toHaveLength(5);
+  it('tem 50 fragmentos, 10 capítulos e revelação nos chefes', () => {
+    expect(FLOOR_LORE).toHaveLength(50);
+    expect(CHAPTERS).toHaveLength(10);
     for (const l of FLOOR_LORE) {
       expect(l.chapter).toBe(Math.floor((l.floor - 1) / 5));
       expect(!!l.reveal).toBe(isBossFloor(l.floor));

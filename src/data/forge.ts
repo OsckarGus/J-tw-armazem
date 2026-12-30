@@ -48,5 +48,5 @@ export const RECIPES: Recipe[] = [
 ];
 
 export const recipeById = (id: string) => RECIPES.find((r) => r.id === id);
-/** A Forja aparece na ilha após derrotar o chefe do Andar 5. */
-export const FORGE_UNLOCK_FLOOR = 5;
+/** V3.0: a Forja já existe desde o início (os primeiros andares exigem armas forjadas). */
+export const FORGE_UNLOCK_FLOOR = 0;

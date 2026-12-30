@@ -48,6 +48,7 @@ export function ResultModal() {
             {r.rewards.ingredients > 0 && <span className="chip py-1 text-lime-300"><Icon name="herb" /> +{r.rewards.ingredients}</span>}
             {r.rewards.xp > 0 && <span className="chip py-1 text-cyan-300">XP +{r.rewards.xp} cada</span>}
             {(r.rewards.ferro ?? 0) > 0 && <span className="chip py-1 text-slate-200"><Icon name="pick" /> +{r.rewards.ferro} Ferro</span>}
+            {(r.rewards.essence ?? 0) > 0 && <span className="chip py-1 text-amber-200">✧ +{r.rewards.essence} Essência</span>}
             {(r.rewards.cristal ?? 0) > 0 && <span className="chip py-1 text-cyan-200"><Icon name="crystal" /> +{r.rewards.cristal} Cristal</span>}
           </div>
         )}

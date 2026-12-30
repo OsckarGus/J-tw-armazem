@@ -33,7 +33,9 @@ export const jarvis = {
   levelUp: (lvl: number) => `Nível do Mestre aumentou para ${lvl}. Sua evolução real fortalece a ilha.`,
   streak: (n: number) => `Sequência de ${n} dias seguidos. Não quebre a corrente.`,
   summon: (name: string, rarity: number) =>
-    rarity >= 5
+    rarity >= 6
+      ? `ANOMALIA ${rarity}★ CONFIRMADA. ${name} atravessou o portal. Isso quase nunca acontece, Mestre.`
+      : rarity >= 5
       ? `ALERTA: assinatura lendária detectada. ${name} (${rarity}★) atendeu ao chamado!`
       : rarity >= 4
         ? `Leitura épica: ${name} (${rarity}★) se juntou à ilha.`

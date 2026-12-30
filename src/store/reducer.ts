@@ -1,5 +1,9 @@
 import type { BuildingId, ExpeditionResult, GameState, Hero, Pillar, SummonSource } from '../types';
 import { synthesize, type SynthOp } from '../game/synthesis';
+import type { Difficulty } from '../data/difficulty';
+import { resolveDefense, startDefense, startRepair } from '../game/invasion/invasion';
+import { investMastery, respecMastery, type MasteryId } from '../game/mastery';
+import { worldTick } from '../game/worldTick';
 import { cancelForgeJob, equipItem, equipRelic, startForgeJob, unequipRelic } from '../game/forge';
 import { addPersonalMission, completePersonalMission, removePersonalMission, spendMasterEnergy } from '../game/personal';
 import { applyDiagnosis, type Answers } from '../game/master';
@@ -23,7 +27,7 @@ export type Action =
   | { type: 'EXPEDITION_BATTLE' }
   | { type: 'RESOLVE_EXPEDITION'; outcome: ExpeditionResult['outcome']; deadIds: string[] }
   | { type: 'CLEAR_RESULT' }
-  | { type: 'SYNTHESIZE'; mainId: string; fodderIds: string[]; op: SynthOp }
+  | { type: 'SYNTHESIZE'; mainId: string; fodderIds: string[]; op: SynthOp; roll: number }
   | { type: 'FORGE_START'; recipeId: string; forHeroId: string | null }
   | { type: 'FORGE_CANCEL' }
   | { type: 'EQUIP_ITEM'; heroId: string; itemId: string }
@@ -32,6 +36,12 @@ export type Action =
   | { type: 'PERSONAL_ADD'; title: string; description: string; pillar: Pillar; difficulty: 1 | 2 | 3 }
   | { type: 'PERSONAL_REMOVE' | 'PERSONAL_COMPLETE'; id: string }
   | { type: 'SPEND_MASTER_ENERGY' }
+  | { type: 'SET_DIFFICULTY'; difficulty: Difficulty }
+  | { type: 'DEFENSE_RESOLVE'; victory: boolean; destroyed: BuildingId[]; ko: string[] }
+  | { type: 'REPAIR'; building: BuildingId }
+  | { type: 'DEFENSE_START' }
+  | { type: 'MASTERY_INVEST'; id: MasteryId }
+  | { type: 'MASTERY_RESPEC' }
   | { type: 'RESET' };
 
 export function reducer(state: GameState | null, action: Action): GameState | null {
@@ -40,7 +50,7 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
   const now = Date.now();
   switch (action.type) {
     case 'TICK':
-      return ensureDailyMissions(advanceTime(state, action.now).state, action.now);
+      return worldTick(advanceTime(state, action.now).state, action.now);
     case 'DIAGNOSE':
       return ensureDailyMissions(applyDiagnosis(state, action.answers, now), now);
     case 'RENAME':
@@ -72,7 +82,7 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
     case 'CLEAR_RESULT':
       return { ...state, lastResult: null };
     case 'SYNTHESIZE':
-      return synthesize(state, action.mainId, action.fodderIds, action.op, now);
+      return synthesize(state, action.mainId, action.fodderIds, action.op, now, action.roll);
     case 'FORGE_START':
       return startForgeJob(state, action.recipeId, action.forHeroId, now);
     case 'FORGE_CANCEL':
@@ -91,6 +101,18 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
       return completePersonalMission(state, action.id, now);
     case 'SPEND_MASTER_ENERGY':
       return spendMasterEnergy(state);
+    case 'SET_DIFFICULTY':
+      return state.expedition ? state : { ...state, settings: { ...state.settings, difficulty: action.difficulty } };
+    case 'DEFENSE_RESOLVE':
+      return resolveDefense(state, action, now);
+    case 'DEFENSE_START':
+      return startDefense(state);
+    case 'REPAIR':
+      return startRepair(state, action.building, now);
+    case 'MASTERY_INVEST':
+      return investMastery(state, action.id, now);
+    case 'MASTERY_RESPEC':
+      return respecMastery(state, now);
     case 'RESET':
       return addLog(createInitialState(now), 'Save apagado. Sistema reiniciado do zero.', 'system', now);
     default:

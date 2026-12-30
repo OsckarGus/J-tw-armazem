@@ -1,5 +1,7 @@
+import type { Difficulty } from './data/difficulty';
+
 export type Pillar = 'comunicacao' | 'disciplina' | 'foco' | 'vitalidade' | 'coragem' | 'intelecto';
-export type Rarity = 1 | 2 | 3 | 4 | 5;
+export type Rarity = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type HeroClass = 'guerreiro' | 'arqueiro' | 'mago' | 'escudeiro' | 'assassino';
 export type BuildingId = 'training' | 'library' | 'kitchen' | 'forge';
 export type SummonSource = 'gold' | 'gems';
@@ -153,7 +155,7 @@ export interface ExpeditionResult {
   outcome: 'victory' | 'defeat' | 'fled';
   deadIds: string[];
   survivorIds: string[];
-  rewards: { gold: number; gems: number; tomes: number; ingredients: number; xp: number; ferro: number; cristal: number };
+  rewards: { gold: number; gems: number; tomes: number; ingredients: number; xp: number; ferro: number; cristal: number; essence: number };
   relicIds: string[];
   firstClear: boolean;
   upgraded: BuildingId | null;
@@ -192,6 +194,10 @@ export interface MasterState {
   lastMissionDay: string | null;
   /** Energia do Mestre: ganha na vida real, gasta em Ordens na Torre. */
   energy: number;
+  /** Pontos investidos na Árvore de Maestria. */
+  mastery: Partial<Record<string, number>>;
+  /** Diagnósticos e Reavaliações Mensais (histórico para o gráfico comparativo). */
+  assessments: { at: number; attributes: Record<Pillar, number> }[];
 }
 
 export interface CodexEntry {
@@ -212,7 +218,7 @@ export interface GameState {
   createdAt: number;
   lastTick: number;
   master: MasterState;
-  currency: { gold: number; gems: number; tomes: number; ingredients: number; ferro: number; cristal: number };
+  currency: { gold: number; gems: number; tomes: number; ingredients: number; ferro: number; cristal: number; essence: number };
   missions: { day: string; list: Mission[] };
   log: LogEntry[];
   heroes: Hero[];
@@ -227,6 +233,22 @@ export interface GameState {
   forge: { job: ForgeJob | null; crafted: number };
   /** Afinidade entre pares de heróis (chave "idA|idB" ordenada), em minutos juntos. */
   bonds: Record<string, number>;
+  settings: { difficulty: Difficulty };
+  invasion: {
+    pending: { level: number; since: number; seed: number; started?: boolean } | null;
+    lastAt: number;
+    /** Último marco de 5 andares que já gerou invasão. */
+    milestone: number;
+    defended: number;
+    damaged: Partial<Record<BuildingId, { since: number; repairEndsAt: number | null }>>;
+    lastResult: { victory: boolean; destroyed: BuildingId[]; ko: string[]; rewards: { gold: number; ferro: number; cristal: number; essence: number }; level: number; auto: boolean; at: number } | null;
+  };
+  discipline: {
+    log: Record<string, Record<string, 'c' | 'f'>>;
+    names: Record<string, string>;
+    lastClosedDay: string | null;
+    monthsClosed: string[];
+  };
   expedition: Expedition | null;
   lastResult: ExpeditionResult | null;
 }

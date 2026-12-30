@@ -1,11 +1,11 @@
-import type { Hero, HeroClass, Rarity, Stats, TraitId } from '../types';
-import { ARMORS, CLASS_INFO, HERO_CLASSES, NAME_PARTS, RARITY_INFO, TRAITS, TRAIT_IDS, WEAPONS, type TraitInfo } from '../data/heroData';
+import type { Appearance, Hero, HeroClass, Rarity, Stats, TraitId } from '../types';
+import { ARMORS, LEVEL_CAP_BY_RARITY, CLASS_INFO, HERO_CLASSES, NAME_PARTS, RARITY_INFO, TRAITS, TRAIT_IDS, WEAPONS, type TraitInfo } from '../data/heroData';
 import { LIBRARY_SPELLS, SKILLS } from '../data/skills';
 import { pick, randRange, type Rng } from './rng';
 
-/** Nível máximo inicial por raridade (1★ 15 … 5★ 35). A Síntese eleva até MAX_LEVEL_CAP. */
-export const baseLevelCap = (rarity: number) => 10 + 5 * rarity;
-export const MAX_LEVEL_CAP = 60;
+/** Teto de nível da estrela (1★ 10 … 7★ 80). Para subir, promova a estrela na Síntese. */
+export const baseLevelCap = (rarity: number) => LEVEL_CAP_BY_RARITY[Math.max(1, Math.min(7, rarity)) as Rarity];
+export const MAX_LEVEL_CAP = 80;
 
 export const HAIR_STYLES = 6;
 export const SKIN_TONES = 5;
@@ -18,7 +18,10 @@ function makeName(rng: Rng, taken: Set<string>): string {
     const name = rng() < 0.3 ? `${base} ${pick(rng, NAME_PARTS.epithet)}` : base;
     if (!taken.has(name)) return name;
   }
-  return `${pick(rng, NAME_PARTS.start)}${Math.floor(rng() * 999)}`;
+  for (let n = 2; ; n++) {
+    const name = `${pick(rng, NAME_PARTS.start)}${pick(rng, NAME_PARTS.end)} ${['II', 'III', 'IV', 'V', 'VI'][n % 5]}${n > 6 ? n : ''}`;
+    if (!taken.has(name)) return name;
+  }
 }
 
 function pickTraits(rng: Rng): [TraitId, TraitId] {
@@ -38,8 +41,34 @@ function equipmentFor(cls: HeroClass, rarity: Rarity): Hero['equipment'] {
   };
 }
 
-export function generateHero(rng: Rng, rarity: Rarity, takenNames: Set<string>, now = Date.now(), forcedClass?: HeroClass): Hero {
-  const heroClass = forcedClass ?? pick(rng, HERO_CLASSES);
+/** Chave visual única: aparência completa + classe. */
+export const lookKey = (a: Appearance, cls: HeroClass) => `${cls}|${a.skin}|${a.hairStyle}|${a.hairColor}|${a.outfit}|${a.accent}`;
+
+function makeAppearance(rng: Rng): Appearance {
+  return {
+    skin: Math.floor(rng() * SKIN_TONES),
+    hairStyle: Math.floor(rng() * HAIR_STYLES),
+    hairColor: Math.floor(rng() * HAIR_COLORS),
+    outfit: Math.floor(rng() * OUTFIT_COLORS),
+    accent: Math.floor(rng() * OUTFIT_COLORS),
+  };
+}
+
+export function generateHero(
+  rng: Rng,
+  rarity: Rarity,
+  takenNames: Set<string>,
+  now = Date.now(),
+  forcedClass?: HeroClass,
+  takenLooks: Set<string> = new Set(),
+): Hero {
+  let heroClass = forcedClass ?? pick(rng, HERO_CLASSES);
+  let appearance = makeAppearance(rng);
+  // Sem repetidos: tenta outra aparência (e, se preciso, outra classe) até achar uma combinação inédita.
+  for (let i = 0; i < 200 && takenLooks.has(lookKey(appearance, heroClass)); i++) {
+    appearance = makeAppearance(rng);
+    if (!forcedClass && i % 20 === 19) heroClass = pick(rng, HERO_CLASSES);
+  }
   const info = CLASS_INFO[heroClass];
   const mult = RARITY_INFO[rarity].mult;
   const v = () => randRange(rng, 0.9, 1.1);
@@ -58,13 +87,7 @@ export function generateHero(rng: Rng, rarity: Rarity, takenNames: Set<string>, 
     level: 1,
     xp: 0,
     stats,
-    appearance: {
-      skin: Math.floor(rng() * SKIN_TONES),
-      hairStyle: Math.floor(rng() * HAIR_STYLES),
-      hairColor: Math.floor(rng() * HAIR_COLORS),
-      outfit: Math.floor(rng() * OUTFIT_COLORS),
-      accent: Math.floor(rng() * OUTFIT_COLORS),
-    },
+    appearance,
     traits: pickTraits(rng),
     alive: true,
     energy: 100,
@@ -116,7 +139,8 @@ export function gainHeroXp(hero: Hero, xp: number): { hero: Hero; levels: number
   let { level, xp: cur } = hero;
   const stats = { ...hero.stats };
   const growth = CLASS_INFO[hero.heroClass].growth;
-  const rMult = 1 + (hero.rarity - 1) * 0.1;
+  // Estrelas altas crescem mais por nível (7★ = 2,2x de um 1★).
+  const rMult = 1 + (hero.rarity - 1) * 0.2;
   let levels = 0;
   cur += xp;
   const cap = hero.levelCap ?? MAX_LEVEL_CAP;

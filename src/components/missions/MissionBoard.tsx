@@ -3,9 +3,12 @@ import { PILLAR_INFO } from '../../data/pillars';
 import { MissionCard } from './MissionCard';
 import { JarvisTerminal } from './JarvisTerminal';
 import { PersonalMissions } from './PersonalMissions';
+import { DisciplineView } from './DisciplineView';
+import { useState } from 'react';
 
 export function MissionBoard() {
   const { state } = useGame();
+  const [view, setView] = useState<'missoes' | 'disciplina'>('missoes');
   const { list, day } = state.missions;
   const done = list.filter((m) => m.status === 'done').length;
   const [d, m] = day.split('-').slice(1).reverse();
@@ -13,6 +16,14 @@ export function MissionBoard() {
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
       <section>
+        <div className="mb-3 flex gap-1">
+          {(['missoes', 'disciplina'] as const).map((v) => (
+            <button key={v} onClick={() => setView(v)} className={`chip px-3 py-1.5 text-sm ${view === v ? 'border-cyan-500 text-cyan-300' : 'text-slate-400'}`}>
+              {v === 'missoes' ? 'Missões' : 'Disciplina'}
+            </button>
+          ))}
+        </div>
+        {view === 'disciplina' ? <DisciplineView /> : <>
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <div>
             <h1 className="text-lg font-bold">Quadro de Missões Reais</h1>
@@ -37,6 +48,7 @@ export function MissionBoard() {
         </div>
         <p className="mt-3 text-xs text-slate-500">Novas missões são geradas à meia-noite. O cronômetro continua contando mesmo se você fechar o app.</p>
         <PersonalMissions />
+        </>}
       </section>
       <JarvisTerminal className="h-[340px] lg:sticky lg:top-28 lg:h-[calc(100dvh-140px)]" />
     </div>

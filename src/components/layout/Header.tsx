@@ -27,6 +27,7 @@ export function Header() {
           <span className="chip text-fuchsia-300" title="Gemas"><Icon name="gem" /> {fmt(currency.gems)}</span>
           <span className="chip text-sky-300" title="Tomos de Estudo"><Icon name="tome" /> {currency.tomes}</span>
           <span className="chip text-lime-300" title="Ingredientes"><Icon name="herb" /> {currency.ingredients}</span>
+          <span className="chip text-amber-200" title="Essência de Estrela (promove heróis na Síntese)">✧ {currency.essence}</span>
         </div>
       </div>
     </header>

@@ -35,6 +35,11 @@ export const BOSSES: Record<BossKind, MonsterDef> = {
   vane: { name: 'General Vane, o Sitiante', hp: 440, atk: 14, def: 8, agi: 7, range: 22, speed: 20, size: 24 },
   arcebispo: { name: 'Arcebispo das Cinzas', hp: 420, atk: 14, def: 6, agi: 6, range: 95, speed: 14, size: 24 },
   soberano: { name: 'Soberano Selado', hp: 560, atk: 16, def: 9, agi: 7, range: 24, speed: 18, size: 24 },
+  arquivista: { name: 'O Arquivista Cego', hp: 520, atk: 15, def: 8, agi: 6, range: 90, speed: 14, size: 24 },
+  reflexo: { name: 'O Reflexo Distorcido', hp: 480, atk: 14, def: 9, agi: 8, range: 24, speed: 20, size: 24 },
+  comandante: { name: 'O Comandante Renegado', hp: 620, atk: 17, def: 11, agi: 7, range: 24, speed: 20, size: 24 },
+  valquiria: { name: 'A Valquíria Esquecida', hp: 480, atk: 15, def: 9, agi: 11, range: 24, speed: 30, size: 24 },
+  arquiteto: { name: 'O Arquiteto do Abismo', hp: 300, atk: 11, def: 11, agi: 8, range: 95, speed: 16, size: 24 },
 };
 
 /** Monstros de cada capítulo (Porto, Minas, Muralha, Catedral, Trono). */
@@ -44,10 +49,16 @@ export const CHAPTER_MONSTERS: MonsterKind[][] = [
   ['skeleton', 'goblin', 'ghost'],
   ['ghost', 'skeleton', 'spider'],
   ['ghost', 'skeleton', 'spider', 'goblin'],
+  // Arco 2
+  ['bat', 'ghost', 'skeleton'],
+  ['slime', 'spider', 'ghost'],
+  ['goblin', 'skeleton', 'spider'],
+  ['ghost', 'skeleton', 'bat'],
+  ['ghost', 'spider', 'skeleton', 'goblin'],
 ];
 
 /** Elite que fecha os andares sem chefe (1–4 de cada capítulo). */
-export const CHAPTER_ELITE: MonsterKind[] = ['goblin', 'spider', 'skeleton', 'ghost', 'ghost'];
+export const CHAPTER_ELITE: MonsterKind[] = ['goblin', 'spider', 'skeleton', 'ghost', 'ghost', 'skeleton', 'spider', 'goblin', 'ghost', 'ghost'];
 export const ELITE_MULT = { hp: 4, atk: 1.6 };
 /** Chefes de capítulo são o desafio de cada bloco de 5 andares. */
 export const CHAPTER_BOSS_MULT = { hp: 1.7, atk: 1.2 };

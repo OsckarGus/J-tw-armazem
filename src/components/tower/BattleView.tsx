@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
 import { BattleEngine, ORDERS, type OrderKind } from '../../game/battle/engine';
-import { partneredInParty } from '../../game/bonds';
+import { battleOptionsFor } from '../../game/battleOptions';
 import { ARENA_H, ARENA_W, DungeonRenderer } from '../../render/dungeon';
 import { RARITY_INFO } from '../../data/heroData';
 import { HeroAvatar } from '../heroes/HeroAvatar';
@@ -34,7 +34,7 @@ export function BattleView() {
 
   if (!engineRef.current) {
     const party = exp.heroIds.map((id) => state.heroes.find((h) => h.id === id)!).filter(Boolean);
-    engineRef.current = new BattleEngine(party, exp.floor, exp.seed, { partnered: partneredInParty(state, exp.heroIds) });
+    engineRef.current = new BattleEngine(party, exp.floor, exp.seed, battleOptionsFor(state, exp.heroIds));
   }
 
   useEffect(() => {

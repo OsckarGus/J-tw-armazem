@@ -1,6 +1,6 @@
 import type { BuildingId, ExpeditionResult, GameState, Hero, MemorialEntry, Relic } from '../types';
 import { makeRelic } from './forge';
-import { FORGE_UNLOCK_FLOOR } from '../data/forge';
+import { DIFFICULTIES, type Difficulty } from '../data/difficulty';
 import { applyGrief } from './bonds';
 import { BOSSES, CHAPTER_ELITE, CHAPTER_MONSTERS, MONSTERS, type BossKind, type MonsterKind } from '../data/monsters';
 import { CHAPTERS, chapterIndexOf, isBossFloor } from './towerLore';
@@ -13,7 +13,9 @@ export const MAX_PARTY = 5;
 export const MIN_ENERGY = 25;
 export const MAX_BUILDING_LEVEL = 5;
 
-export const floorScale = (floor: number) => Math.pow(1.12, floor - 1);
+/** Curva da Torre: +12% por andar até o 10, +9,5% até o 25 e +3,5% no Arco 2 (26–50). */
+export const floorScale = (floor: number) =>
+  Math.pow(1.12, Math.min(floor, 10) - 1) * Math.pow(1.095, Math.max(0, Math.min(floor, 25) - 10)) * Math.pow(1.035, Math.max(0, floor - 25));
 export interface FloorConfig {
   floor: number;
   waves: MonsterKind[][];
@@ -45,17 +47,20 @@ export function floorThreat(floor: number): string {
   return `${c.waves.length} ondas (${names.join(', ')}) + ${last}`;
 }
 
-export function floorRewards(floor: number, first: boolean) {
+export function floorRewards(floor: number, first: boolean, difficulty: Difficulty = 'normal') {
   const boss = isBossFloor(floor) ? 1.5 : 1;
+  const d = DIFFICULTIES[difficulty].reward;
   return {
-    gold: Math.round((120 + 60 * floor) * (first ? 1 : 0.6) * boss),
+    gold: Math.round((120 + 60 * floor) * (first ? 1 : 0.6) * boss * d),
     gems: first ? Math.round((15 + 5 * floor) * boss) : 0,
     tomes: (first ? 1 : 0) + Math.floor(floor / 3) + 1,
     ingredients: 2 + floor,
-    xp: 30 + 20 * floor,
+    xp: Math.round((30 + 20 * floor) * d),
     // Materiais da Forja: ferro em toda a Torre, cristal a partir das Minas (Andar 6).
-    ferro: Math.round((2 + Math.ceil(floor / 2)) * boss),
-    cristal: floor >= 6 ? Math.round((1 + Math.floor(floor / 5)) * boss) : 0,
+    ferro: Math.round((2 + Math.ceil(floor / 2)) * boss * d),
+    cristal: floor >= 6 ? Math.round((1 + Math.floor(floor / 5)) * boss * d) : 0,
+    // Essência de Estrela: só chefes, para promover heróis na Síntese.
+    essence: isBossFloor(floor) ? Math.round((first ? 2 : 1) * (1 + floor / 10) * d) : 0,
   };
 }
 
@@ -101,7 +106,7 @@ export function resolveExpedition(
   const dead = new Set(deadIds);
   const victory = outcome === 'victory';
   const first = victory && floor > state.tower.bestCleared;
-  const rewards = victory ? floorRewards(floor, first) : { gold: 0, gems: 0, tomes: 0, ingredients: 0, ferro: 0, cristal: 0, xp: outcome === 'defeat' ? 0 : 5 * floor };
+  const rewards = victory ? floorRewards(floor, first, state.settings.difficulty) : { gold: 0, gems: 0, tomes: 0, ingredients: 0, ferro: 0, cristal: 0, essence: 0, xp: outcome === 'defeat' ? 0 : 5 * floor };
   const memorial: MemorialEntry[] = [];
   const relics: Relic[] = [];
   const survivorIds: string[] = [];
@@ -152,6 +157,7 @@ export function resolveExpedition(
     currency: {
       ferro: s.currency.ferro + rewards.ferro,
       cristal: s.currency.cristal + rewards.cristal,
+      essence: s.currency.essence + rewards.essence,
       gold: s.currency.gold + rewards.gold,
       gems: s.currency.gems + rewards.gems,
       tomes: s.currency.tomes + rewards.tomes,
@@ -173,7 +179,6 @@ export function resolveExpedition(
   if (victory) {
     s = addLog(s, `Andar ${floor} conquistado! +${rewards.gold} Ouro, +${rewards.tomes} Tomos, +${rewards.ingredients} Ingredientes${rewards.gems ? `, +${rewards.gems} Gemas` : ''}.`, 'success', now);
     if (first) s = addLog(s, `Andar ${floor + 1} desbloqueado.`, 'system', now);
-    if (first && floor === FORGE_UNLOCK_FLOOR) s = addLog(s, 'Com a Sentinela derrotada, o ferro do porto pode ser trabalhado: a Forja foi reconstruída na ilha!', 'success', now);
   } else if (outcome === 'fled') {
     s = addLog(s, `O grupo recuou do Andar ${floor}.`, 'warn', now);
   } else {

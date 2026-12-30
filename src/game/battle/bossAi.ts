@@ -1,6 +1,7 @@
 import type { BattleEngine, Unit } from './engine';
 
 const MAX_SUMMONS = 4;
+const CHAPTER_BOSSES = new Set(['sentinela', 'capataz', 'vane', 'arcebispo', 'soberano', 'arquivista', 'reflexo', 'comandante', 'valquiria', 'arquiteto']);
 
 /** Habilidade com recarga própria guardada no chefe. */
 function ready(u: Unit, key: string, dt: number, first: number): boolean {
@@ -41,6 +42,28 @@ export function bossAct(eng: BattleEngine, u: Unit, dt: number, inRange: boolean
   if (u.buffT > 0) {
     u.buffT -= dt;
     if (u.buffT <= 0) u.def = u.baseDef;
+  }
+
+  // Mecânicas letais comuns a todos os chefes de capítulo:
+  // Execução no herói mais ferido e Fúria após 50 s de luta.
+  if (CHAPTER_BOSSES.has(u.monster as string)) {
+    if (!u.timers.enraged && eng.time - (u.timers.spawnAt ??= eng.time) > 50) {
+      u.timers.enraged = 1;
+      u.atk *= 1.5;
+      u.agi += 6;
+      eng.bossSkill(u, 'FÚRIA', '#dc2626');
+    }
+    if (ready(u, 'exec', dt, 8)) {
+      const prey = eng.heroes.filter((h) => !h.dead).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+      if (prey && prey.hp < prey.maxHp * 0.45) {
+        u.timers.exec = 10;
+        u.castT = 0.6;
+        eng.bossSkill(u, 'Execução', '#991b1b');
+        eng.hit(u, prey, u.atk, false, 2.2);
+        return true;
+      }
+      u.timers.exec = 1;
+    }
   }
 
   switch (u.monster) {
@@ -117,6 +140,105 @@ export function bossAct(eng: BattleEngine, u: Unit, dt: number, inRange: boolean
       if (ready(u, 'slam', dt, 6) && inRange) {
         u.timers.slam = u.phase === 2 ? 5 : 8;
         slam(eng, u, u.phase === 2 ? 0.85 : 0.75, u.phase === 2 ? 'Fúria do Rei' : 'Decreto Real', u.phase === 2 ? '#ef4444' : '#fbbf24');
+        return true;
+      }
+      return false;
+
+    case 'arquivista':
+      if (ready(u, 'silence', dt, 3)) {
+        u.timers.silence = 11;
+        u.castT = 0.7;
+        eng.bossSkill(u, 'Silêncio do Arquivo', '#d6d3d1');
+        for (const h of eng.heroes) if (!h.dead) for (const s of h.skills) s.cd += 4;
+        return true;
+      }
+      if (ready(u, 'pages', dt, 6) && inRange) {
+        u.timers.pages = 7;
+        slam(eng, u, 0.85, 'Páginas Cortantes', '#fef3c7');
+        return true;
+      }
+      return false;
+
+    case 'reflexo':
+      if (ready(u, 'mirror', dt, 4)) {
+        u.timers.mirror = 12;
+        u.reflect = 0.2;
+        u.timers.mirrorEnd = eng.time + 4;
+        u.castT = 0.6;
+        eng.bossSkill(u, 'Espelho Distorcido', '#a5b4fc');
+        return true;
+      }
+      if (u.reflect > 0 && eng.time > (u.timers.mirrorEnd ?? 0)) u.reflect = 0;
+      if (ready(u, 'echoes', dt, 2)) {
+        u.timers.echoes = 14;
+        const pool = eng.echoPool();
+        const alive = eng.enemies.filter((e) => e.summoned && !e.dead).length;
+        if (alive < 4) {
+          u.castT = 0.6;
+          eng.bossSkill(u, 'Chamado dos Ecos', '#a78bfa');
+          for (let i = 0; i < 2; i++) {
+            if (pool.length) eng.spawnEcho(pool[(eng.time * 7 + i) % pool.length | 0], u.x + 24 + i * 10, 116 + i * 22);
+            else eng.spawnSummon('ghost', u.x + 24 + i * 10, 116 + i * 22);
+          }
+          return true;
+        }
+      }
+      return false;
+
+    case 'comandante':
+      if (ready(u, 'shout', dt, 3)) {
+        u.timers.shout = 12;
+        u.castT = 0.6;
+        eng.bossSkill(u, 'Grito Renegado', '#ef4444');
+        for (const e of eng.enemies) if (!e.dead && (e.timers.shouts ?? 0) < 2) {
+          e.atk *= 1.25;
+          e.timers.shouts = (e.timers.shouts ?? 0) + 1;
+        }
+        summon(eng, u, 'skeleton', 2, 'Heróis Abandonados', '#fca5a5');
+        return true;
+      }
+      return false;
+
+    case 'valquiria': {
+      if (u.hp < u.maxHp * 0.5 && ready(u, 'wings', dt, 1)) {
+        u.timers.wings = 15;
+        u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.08);
+        eng.bossSkill(u, 'Asas Restauradoras', '#fef9c3');
+        eng.events.push({ type: 'heal', x: u.x, y: u.y - 30, amount: Math.round(u.maxHp * 0.08) });
+        return true;
+      }
+      if (ready(u, 'dive', dt, 4)) {
+        u.timers.dive = 8;
+        const prey = eng.heroes.filter((h) => !h.dead).sort((a, b) => a.hp - b.hp)[0];
+        if (prey) {
+          u.x = prey.x + 14;
+          u.y = prey.y;
+          u.castT = 0.6;
+          eng.bossSkill(u, 'Mergulho da Valquíria', '#fde047');
+          eng.events.push({ type: 'aoe', x: prey.x, y: prey.y, color: '#fde047', radius: 30 });
+          eng.hit(u, prey, u.atk, false, 1.5);
+          return true;
+        }
+      }
+      return false;
+    }
+
+    case 'arquiteto':
+      if (u.phase === 1 && u.hp < u.maxHp * 0.5) {
+        u.phase = 2;
+        u.atk *= 1.3;
+        u.agi += 5;
+        u.castT = 1.2;
+        u.shield = u.maxHp * 0.12;
+        u.name = 'O Arquiteto — Regras Reescritas';
+        eng.rulesRewritten = true;
+        eng.events.push({ type: 'phase', unit: u });
+        summon(eng, u, 'ghost', 2, 'Processos do Sistema', '#22d3ee');
+        return true;
+      }
+      if (ready(u, 'collapse', dt, 5)) {
+        u.timers.collapse = u.phase === 2 ? 5 : 8;
+        slam(eng, u, u.phase === 2 ? 0.8 : 0.65, u.phase === 2 ? 'Colapso do Sistema' : 'Linha de Código', '#22d3ee');
         return true;
       }
       return false;

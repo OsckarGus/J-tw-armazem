@@ -4,6 +4,8 @@ import { addLog } from './jarvis';
 import { gainHeroXp, traitMult, unlockSpells } from './heroes';
 import { advanceForge, forgeUnlocked } from './forge';
 import { LUTO_TRAIN_MULT, accrueBonds, inMourning } from './bonds';
+import { masteryBonus } from './mastery';
+import { isDamaged } from './invasion/invasion';
 
 export const STEP_MS = 5 * 60_000;
 export const MAX_OFFLINE_MS = 7 * 24 * 3600_000;
@@ -61,11 +63,11 @@ function stepHero(hero: Hero, t0: number, t1: number, ctx: StepCtx): Hero {
 
     ctx.work.set(h.id, { building: task.building, min: workMin });
     if (task.building === 'training') {
-      const m = traitMult(h, 'train') * (inMourning(h, t0) ? LUTO_TRAIN_MULT : 1);
+      const m = traitMult(h, 'train') * (inMourning(h, t0) ? LUTO_TRAIN_MULT : 1) * (1 + masteryBonus(ctx.state, 'treino'));
       h.stats = { ...h.stats, atk: h.stats.atk + 0.05 * f * m, agi: h.stats.agi + 0.04 * f * m };
       h = applyXp(h, 1.5 * f * m, ctx);
     } else if (task.building === 'library') {
-      const m = traitMult(h, 'study') * (h.heroClass === 'mago' ? 1.5 : 1);
+      const m = traitMult(h, 'study') * (h.heroClass === 'mago' ? 1.5 : 1) * (1 + masteryBonus(ctx.state, 'estudo'));
       h.stats = { ...h.stats, int: h.stats.int + 0.06 * f * m };
       h.studyPoints += f * m;
       h = applyXp(h, 1 * f * m, ctx);
@@ -76,13 +78,13 @@ function stepHero(hero: Hero, t0: number, t1: number, ctx: StepCtx): Hero {
         ctx.state = addLog(ctx.state, `${h.name} aprendeu ${r.learned.join(', ')} na Biblioteca.`, 'success', ctx.at);
       }
     } else if (task.building === 'forge') {
-      ctx.forge += f * traitMult(h, 'train');
+      ctx.forge += f * traitMult(h, 'train') * (1 + masteryBonus(ctx.state, 'forja'));
     } else {
       ctx.cook += f * traitMult(h, 'cook');
     }
 
     h.energy = clamp(h.energy - cost * workMin, 0, 100);
-    const done = end >= task.endsAt || h.energy <= 0.01;
+    const done = end >= task.endsAt || h.energy <= 0.01 || isDamaged(ctx.state, task.building);
     h.task = { ...task, processedUntil: end };
     if (done) {
       ctx.summary.finished++;
@@ -93,7 +95,7 @@ function stepHero(hero: Hero, t0: number, t1: number, ctx: StepCtx): Hero {
   }
 
   const idle = dtMin - workMin;
-  h.energy = clamp(h.energy + 0.8 * idle, 0, 100);
+  h.energy = clamp(h.energy + 0.8 * idle * (1 + masteryBonus(ctx.state, 'vigor')), 0, 100);
   h.satiety = clamp(h.satiety - 0.1 * dtMin * traitMult(h, 'hunger'), 0, 100);
   return h;
 }
@@ -113,7 +115,7 @@ function serveMeals(ctx: StepCtx): void {
   while (progress >= MEAL_COST) {
     progress -= MEAL_COST;
     const rich = s.currency.ingredients > 0;
-    const mult = rich ? 1.5 : 1;
+    const mult = (rich ? 1.5 : 1) * (1 + masteryBonus(s, 'banquete'));
     s = {
       ...s,
       currency: rich ? { ...s.currency, ingredients: s.currency.ingredients - 1 } : s.currency,
@@ -156,6 +158,7 @@ export function assignTask(state: GameState, heroId: string, building: BuildingI
   if (!hero || !hero.alive || state.expedition?.heroIds.includes(heroId)) return state;
   if (hero.energy < 5) return addLog(state, `${hero.name} está exausto demais para trabalhar.`, 'warn', now);
   if (building === 'forge' && !forgeUnlocked(state)) return state;
+  if (isDamaged(state, building)) return addLog(state, `${BUILDING_INFO[building].name} está danificado. Repare antes de usar.`, 'warn', now);
   const task = { building, startedAt: now, endsAt: now + durationMs, processedUntil: now };
   const s = { ...state, heroes: state.heroes.map((h) => (h.id === heroId ? { ...h, task } : h)) };
   return addLog(s, `${hero.name} foi designado para ${BUILDING_INFO[building].name}.`, 'info', now);

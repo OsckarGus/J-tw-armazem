@@ -87,7 +87,7 @@ describe('gacha', () => {
   });
 
   it('cobra e adiciona herói', () => {
-    const s = { ...createInitialState(), currency: { gold: 300, gems: 0, tomes: 0, ingredients: 0, ferro: 0, cristal: 0 } };
+    const s = { ...createInitialState(), currency: { gold: 300, gems: 0, tomes: 0, ingredients: 0, ferro: 0, cristal: 0, essence: 0 } };
     const r = summon(s, 'gold', mulberry32(1));
     expect(r.hero).not.toBeNull();
     expect(r.state.currency.gold).toBe(0);

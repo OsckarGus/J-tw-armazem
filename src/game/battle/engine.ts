@@ -6,6 +6,7 @@ import { effectiveStats, hasTrait, traitAdd } from '../heroes';
 import { floorConfig, type FloorConfig } from '../tower';
 import { mulberry32, randRange, type Rng } from '../rng';
 import { bossAct } from './bossAi';
+import { DIFFICULTIES, ENEMY_BASE, type Difficulty } from '../../data/difficulty';
 import { PARTNER_BONUS, VONTADE_CRIT, vontadeChapters } from '../bonds';
 
 const CHAPTER_BOSS_KINDS = new Set<string>(['sentinela', 'capataz', 'vane', 'arcebispo', 'soberano']);
@@ -56,6 +57,10 @@ export interface Unit {
   buffT: number;
   /** Recargas das habilidades de chefe. */
   timers: Record<string, number>;
+  /** Eco de um herói do Memorial (Capítulo 7 / Reflexo). */
+  echo?: { name: string; heroClass: Hero['heroClass']; appearance: Hero['appearance'] };
+  /** Fração do dano refletida de volta ao atacante. */
+  reflect: number;
 }
 
 export type BattleEvent =
@@ -82,6 +87,12 @@ export const ORDER_COOLDOWN = 4;
 export interface BattleOptions {
   /** Heróis que lutam ao lado de um Parceiro: +10% ATQ e DEF. */
   partnered?: Set<string>;
+  /** Multiplicadores de inimigos (padrão: Normal). */
+  difficulty?: Difficulty;
+  /** Heróis do Memorial que podem virar ecos no Pântano. */
+  echoes?: { name: string; heroClass: Hero['heroClass']; appearance: Hero['appearance'] }[];
+  /** Recarga das Ordens do Mestre (Tática reduz). */
+  orderCooldown?: number;
 }
 
 export interface Projectile {
@@ -94,6 +105,7 @@ export interface Projectile {
   speed: number;
   magic: boolean;
   poison?: { dps: number; t: number };
+  srcId?: string;
 }
 
 export const GROUND_TOP = 104;
@@ -115,6 +127,8 @@ export class BattleEngine {
   advanced = 0;
   finalSpawned = false;
   focusT = 0;
+  /** Arquiteto fase 2: curas pela metade. */
+  rulesRewritten = false;
   defendT = 0;
   orderCd = 0;
   private nextId = 0;
@@ -166,21 +180,22 @@ export class BattleEngine {
       crit: 0.05 + st.agi * 0.004 + traitAdd(h, 'crit') + (vontadeChapters(h).has(this.cfg.chapter) ? VONTADE_CRIT : 0),
       shield: 0, taunt: 0, poison: null, dead: false, deathT: 0, attackT: 0, hurtT: 0, castT: 0, walkT: 0,
       fleeing: false, coward: hasTrait(h, 'medroso'), berserk: hasTrait(h, 'berserker'), slamCd: 0,
-      elite: false, summoned: false, phase: 1, baseDef: st.def, buffT: 0, timers: {},
+      elite: false, summoned: false, phase: 1, baseDef: st.def, buffT: 0, timers: {}, reflect: 0,
     };
   }
 
   makeMonster(kind: MonsterKind | BossKind, boss: boolean, x: number, y: number): Unit {
     const d = boss ? BOSSES[kind as BossKind] : MONSTERS[kind as MonsterKind];
     const sc = this.cfg.scale;
+    const diff = DIFFICULTIES[this.opts.difficulty ?? 'normal'];
     return {
       id: `u${this.nextId++}`, side: 'enemy', name: d.name, monster: kind, boss,
       x, y, formX: 0, laneOff: boss ? 0 : randRange(this.rng, -8, 8),
-      hp: d.hp * sc, maxHp: d.hp * sc, atk: d.atk * sc, def: d.def * Math.sqrt(sc), agi: d.agi, int: 0,
+      hp: d.hp * sc * diff.hp * ENEMY_BASE.hp, maxHp: d.hp * sc * diff.hp * ENEMY_BASE.hp, atk: d.atk * sc * diff.atk * ENEMY_BASE.atk, def: d.def * Math.sqrt(sc), agi: d.agi + diff.agi, int: 0,
       range: d.range, speed: d.speed, size: d.size, cd: randRange(this.rng, 0.5, 1.5), skills: [],
       crit: 0.05, shield: 0, taunt: 0, poison: null, dead: false, deathT: 0, attackT: 0, hurtT: 0, castT: 0, walkT: 0,
       fleeing: false, coward: false, berserk: false, slamCd: 6,
-      elite: false, summoned: false, phase: 1, baseDef: d.def * Math.sqrt(sc), buffT: 0, timers: {},
+      elite: false, summoned: false, phase: 1, baseDef: d.def * Math.sqrt(sc), buffT: 0, timers: {}, reflect: 0,
     };
   }
 
@@ -193,13 +208,13 @@ export class BattleEngine {
   /** Ordem do Mestre (paga com Energia do Mestre na UI). */
   order(kind: OrderKind): boolean {
     if (this.done || this.orderCd > 0) return false;
-    this.orderCd = ORDER_COOLDOWN;
+    this.orderCd = this.opts.orderCooldown ?? ORDER_COOLDOWN;
     if (kind === 'focus') this.focusT = 8;
     else if (kind === 'defend') this.defendT = 6;
     else
       for (const h of this.heroes) {
         if (h.dead) continue;
-        const amount = h.maxHp * 0.3;
+        const amount = h.maxHp * 0.3 * (this.rulesRewritten ? 0.5 : 1);
         h.hp = Math.min(h.maxHp, h.hp + amount);
         h.poison = null;
         this.events.push({ type: 'heal', x: h.x, y: h.y - 12, amount: Math.round(amount) });
@@ -222,8 +237,13 @@ export class BattleEngine {
     const total = this.cfg.waves.length;
     const right = this.camX + 340;
     if (this.waveIndex < total) {
+      const echoes = this.cfg.chapter === 6 ? this.opts.echoes ?? [] : [];
       this.cfg.waves[this.waveIndex].forEach((k, i) => {
-        this.units.push(this.makeMonster(k, false, right + i * 18 + this.rng() * 10, LANES[i % LANES.length] + randRange(this.rng, -3, 3)));
+        const x = right + i * 18 + this.rng() * 10;
+        const y = LANES[i % LANES.length] + randRange(this.rng, -3, 3);
+        // No Pântano dos Ecos, até 2 monstros por onda assumem a forma de heróis do Memorial.
+        if (i < 2 && echoes.length) this.spawnEcho(echoes[Math.floor(this.rng() * echoes.length)], x, y, false);
+        else this.units.push(this.makeMonster(k, false, x, y));
       });
       this.events.push({ type: 'wave', index: this.waveIndex, total, boss: false });
     } else {
@@ -287,6 +307,20 @@ export class BattleEngine {
     }
   }
 
+  /**
+   * IA dos monstros: enquanto a vanguarda (classes de frente) estiver de pé, atacam o mais próximo.
+   * Quando ela cai, caçam o alvo mais frágil (menos vida restante).
+   */
+  private enemyTarget(u: Unit): Unit | undefined {
+    const alive = this.heroes.filter((h) => !h.dead);
+    if (!alive.length) return undefined;
+    const taunting = alive.find((h) => h.taunt > 0);
+    if (taunting) return taunting;
+    const vanguard = alive.some((h) => h.hero && CLASS_INFO[h.hero.heroClass].front);
+    if (vanguard) return this.nearest(u, 'hero');
+    return alive.reduce((a, b) => (b.hp < a.hp ? b : a));
+  }
+
   private nearest(u: Unit, side: Side): Unit | undefined {
     if (side === 'enemy' && this.focusT > 0) {
       const f = this.focusTarget();
@@ -318,7 +352,7 @@ export class BattleEngine {
     }
 
     const foeSide: Side = u.side === 'hero' ? 'enemy' : 'hero';
-    const target = this.nearest(u, foeSide);
+    const target = u.side === 'enemy' ? this.enemyTarget(u) : this.nearest(u, foeSide);
     if (!target) return;
 
     // Medroso: recua com pouca vida.
@@ -336,6 +370,16 @@ export class BattleEngine {
     const dx = target.x - u.x;
     const dist = Math.abs(dx);
     if (u.boss && !u.summoned && bossAct(this, u, dt, dist <= u.range + 20)) return;
+    if (u.echo && dist <= u.range) {
+      u.timers.echo = (u.timers.echo ?? 3) - dt;
+      if (u.timers.echo <= 0) {
+        u.timers.echo = 6;
+        u.castT = 0.45;
+        this.bossSkill(u, `Eco: ${SKILLS[CLASS_INFO[u.echo.heroClass].startSkill].name}`, '#a78bfa');
+        this.hit(u, target, u.atk, false, 1.8);
+        return;
+      }
+    }
     if (dist > u.range) {
       u.x += Math.sign(dx) * u.speed * dt;
       // Corpo a corpo aproxima-se do alvo, mas mantém um desvio de faixa para não empilhar.
@@ -353,7 +397,7 @@ export class BattleEngine {
     const ranged = u.range > 30;
     const { dmg, crit } = this.roll(u, u.atk, 1, target, false);
     if (ranged) this.shoot(u, target, dmg, crit, u.hero?.heroClass === 'mago' ? '#c084fc' : u.side === 'hero' ? '#fef08a' : '#f87171', false);
-    else this.applyDamage(target, dmg, crit, false);
+    else this.applyDamage(target, dmg, crit, false, u);
   }
 
   /** Empurra aliados sobrepostos para que cada boneco fique visível. */
@@ -372,6 +416,21 @@ export class BattleEngine {
 
   bossSkill(unit: Unit, name: string, color: string) {
     this.events.push({ type: 'bossSkill', unit, name, color });
+  }
+
+  echoPool() {
+    return this.opts.echoes ?? [];
+  }
+
+  /** Eco: monstro com a aparência e a habilidade de classe de um herói morto. */
+  spawnEcho(e: NonNullable<BattleOptions['echoes']>[number], x: number, y: number, summoned = true) {
+    const u = this.makeMonster('ghost', false, x, y);
+    u.echo = e;
+    u.name = `Eco de ${e.name}`;
+    u.summoned = summoned;
+    u.range = CLASS_INFO[e.heroClass].range;
+    u.hp = u.maxHp = u.maxHp * 1.2;
+    this.units.push(u);
   }
 
   /** Invocação de chefe: monstro mais fraco que não conta para a onda. */
@@ -397,12 +456,15 @@ export class BattleEngine {
 
   hit(src: Unit, target: Unit, base: number, forceCrit: boolean, power = 1) {
     const { dmg, crit } = this.roll(src, base, power, target, forceCrit);
-    this.applyDamage(target, dmg, crit, false);
+    this.applyDamage(target, dmg, crit, false, src);
   }
 
-  private applyDamage(target: Unit, raw: number, crit: boolean, silent: boolean) {
+  private applyDamage(target: Unit, raw: number, crit: boolean, silent: boolean, src?: Unit) {
     if (target.dead) return;
     let dmg = raw;
+    if (target.reflect > 0 && src && !src.dead && src.side !== target.side) {
+      this.applyDamage(src, raw * target.reflect, false, false);
+    }
     if (target.side === 'hero' && this.defendT > 0) dmg *= 0.5;
     if (target.shield > 0) {
       const absorbed = Math.min(target.shield, dmg);
@@ -423,7 +485,7 @@ export class BattleEngine {
   }
 
   private shoot(u: Unit, target: Unit, dmg: number, crit: boolean, color: string, magic: boolean, poison?: Projectile['poison']) {
-    this.projectiles.push({ x: u.x + 6, y: u.y - 6, targetId: target.id, dmg, crit, color, speed: magic ? 180 : 240, magic, poison });
+    this.projectiles.push({ x: u.x + 6, y: u.y - 6, targetId: target.id, dmg, crit, color, speed: magic ? 180 : 240, magic, poison, srcId: u.id });
   }
 
   private updateProjectiles(dt: number) {
@@ -440,7 +502,7 @@ export class BattleEngine {
       const d = Math.hypot(dx, dy);
       const step = p.speed * dt;
       if (d <= step) {
-        this.applyDamage(t, p.dmg, p.crit, false);
+        this.applyDamage(t, p.dmg, p.crit, false, this.units.find((x) => x.id === p.srcId));
         if (p.poison && !t.dead) t.poison = { ...p.poison };
         p.dmg = -1;
       } else {
@@ -461,7 +523,7 @@ export class BattleEngine {
       if (def.kind === 'heal') {
         const hurt = allies.filter((a) => a.hp < a.maxHp * 0.65).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
         if (!hurt) continue;
-        const amount = base * def.power + 10;
+        const amount = (base * def.power + 10) * (this.rulesRewritten ? 0.5 : 1);
         hurt.hp = Math.min(hurt.maxHp, hurt.hp + amount);
         this.events.push({ type: 'heal', x: hurt.x, y: hurt.y - 12, amount: Math.round(amount) });
       } else if (def.kind === 'shield') {

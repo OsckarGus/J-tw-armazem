@@ -218,17 +218,93 @@ const T: Record<MonsterKind | BossKind, string[]> = {
     '.....mm..mm.....',
     '....mmm..mmm....',
   ],
+  arquivista: [
+    '.....mmmmmm.....',
+    '....mMMMMMMm....',
+    '....mWWWWWWm....',
+    '....mMkMMkMm..CC',
+    '.....mMMMMm..CWC',
+    '..AAAMMMMMMAA.C.',
+    '.AAMMMMWWMMMMA..',
+    '.AMM.MWkkWM.MA..',
+    '.AMM.MWWWWM.MA..',
+    '..A..MMMMMM..A..',
+    '.....MMMMMM.....',
+    '....mmmmmmmm....',
+    '...mmmmmmmmmm...',
+  ],
+  reflexo: [
+    '.....llllll.....',
+    '....lMMMMMMl....',
+    '....lMWMMWMl....',
+    '....lMMkkMMl....',
+    '.....lMMMMl.....',
+    '..llMMMMMMMMll..',
+    '.lMMMMClCMMMMMl.',
+    '.lMM.MMMMMM.MMl.',
+    '.CMM.MlMMlM.MMC.',
+    '..C..MMMMMM..C..',
+    '.....Mm..mM.....',
+    '.....Mm..mM.....',
+    '....lll..lll....',
+  ],
+  comandante: [
+    '......RRRR......',
+    '.....mmmmmm.....',
+    '....mYmmmmYm....',
+    '....mMMMMMMm.W..',
+    '.....mmmmmm..W..',
+    '.RRAAMMMMMMAAW..',
+    'RRRmMMMGGMMMmW..',
+    'RRRmM.MMMM.MGGG.',
+    '.RRmM.MkkM..K...',
+    '..R...MMMM......',
+    '......mm.mm.....',
+    '......mm.mm.....',
+    '.....mmm.mmm....',
+  ],
+  valquiria: [
+    'W..............W',
+    'WW....GGGG....WW',
+    'WWW..GmMMmG..WWW',
+    '.WWW.MYMMYM.WWW.',
+    '..WWWMMMMMMWWW..',
+    '...WWMMGGMMWW...',
+    '....MMMGGMMM..C.',
+    '....MM.MM.MM.C..',
+    '....MlMMMMlMC...',
+    '.....MMMMMMK....',
+    '......M..M......',
+    '......M..M......',
+    '.....GG..GG.....',
+  ],
+  arquiteto: [
+    '...CC......CC...',
+    '....CC....CC....',
+    '.....CCCCCC.....',
+    '....CkCCCCkC....',
+    '....CCCWWCCC....',
+    '.CC..CCCCCC..CC.',
+    'CCMMMMMMMMMMMMCC',
+    '.CMMMCCCCCCMMMC.',
+    '..MM.MCkkCM.MM..',
+    '..MC.MMMMMM.CM..',
+    '.....MCMMCM.....',
+    '.....MM..MM.....',
+    '....CCC..CCC....',
+  ],
 };
 
 const BASE: Record<MonsterKind | BossKind, string> = {
   slime: '#4ade80', bat: '#7c3aed', goblin: '#65a30d', skeleton: '#e7e5e4', spider: '#52525b', ghost: '#a5b4fc',
   rei_slime: '#22d3ee', ogro: '#6b8e23', lich: '#6d28d9', cavaleiro: '#374151', dragao: '#dc2626',
   sentinela: '#8b6b4a', capataz: '#7c8794', vane: '#4b5563', arcebispo: '#52525b', soberano: '#3f3f5a',
+  arquivista: '#57534e', reflexo: '#6366f1', comandante: '#7f1d1d', valquiria: '#e5e7eb', arquiteto: '#0f172a',
 };
 
 /** Tom aplicado aos monstros comuns de cada capítulo (Porto, Minas, Muralha, Catedral, Trono). */
-const TIER_TINT = ['#000000', '#67e8f9', '#f97316', '#38bdf8', '#a855f7'];
-const BOSS_KINDS = new Set(['sentinela', 'capataz', 'vane', 'arcebispo', 'soberano']);
+const TIER_TINT = ['#000000', '#67e8f9', '#f97316', '#38bdf8', '#a855f7', '#d6d3d1', '#65a30d', '#7c3aed', '#fef3c7', '#06b6d4'];
+const BOSS_KINDS = new Set(['sentinela', 'capataz', 'vane', 'arcebispo', 'soberano', 'arquivista', 'reflexo', 'comandante', 'valquiria', 'arquiteto']);
 
 const cache = new Map<string, HTMLCanvasElement>();
 

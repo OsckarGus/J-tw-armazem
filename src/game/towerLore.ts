@@ -3,8 +3,10 @@
  * Andares 1–4 de cada capítulo revelam um Fragmento de Registro; o 5º traz o chefe e uma cena de revelação.
  */
 
-export type BiomeId = 'porto' | 'minas' | 'muralha' | 'catedral' | 'trono';
-export type ChapterBossKind = 'sentinela' | 'capataz' | 'vane' | 'arcebispo' | 'soberano';
+export type BiomeId = 'porto' | 'minas' | 'muralha' | 'catedral' | 'trono' | 'arquivo' | 'pantano' | 'invertida' | 'altar' | 'nucleo';
+export type ChapterBossKind =
+  | 'sentinela' | 'capataz' | 'vane' | 'arcebispo' | 'soberano'
+  | 'arquivista' | 'reflexo' | 'comandante' | 'valquiria' | 'arquiteto';
 
 export interface Chapter {
   index: number;
@@ -67,6 +69,32 @@ export const CHAPTERS: Chapter[] = [
     index: 4, title: 'O Trono do Rei Sem Coroa', floors: [21, 25], biome: 'trono', boss: 'soberano',
     bossName: 'Soberano Selado', bossDesc: 'Luta em duas fases. Ao cair pela metade, o selo se rompe.',
     intro: 'A sala do trono. O selo da Torre nasce daqui.',
+  },
+  // ------------------------------------------------ Arco 2: O Abismo dos Mestres Caídos
+  {
+    index: 5, title: 'O Arquivo Subterrâneo', floors: [26, 30], biome: 'arquivo', boss: 'arquivista',
+    bossName: 'O Arquivista Cego', bossDesc: 'Silencia as habilidades do grupo e corta com páginas afiadas.',
+    intro: 'Abaixo do trono, estantes sem fim guardam registros de Mestres anteriores.',
+  },
+  {
+    index: 6, title: 'O Pântano dos Ecos', floors: [31, 35], biome: 'pantano', boss: 'reflexo',
+    bossName: 'O Reflexo Distorcido', bossDesc: 'Reflete parte do dano e invoca ecos dos heróis do seu Memorial.',
+    intro: 'Uma névoa verde. Na água, os rostos dos que caíram ainda se mexem.',
+  },
+  {
+    index: 7, title: 'A Cidade Invertida', floors: [36, 40], biome: 'invertida', boss: 'comandante',
+    bossName: 'O Comandante Renegado', bossDesc: 'Inflama os inimigos com gritos de guerra e convoca heróis abandonados.',
+    intro: 'Uma cópia em ruínas da sua própria ilha, de cabeça para baixo.',
+  },
+  {
+    index: 8, title: 'O Altar da Ascensão', floors: [41, 45], biome: 'altar', boss: 'valquiria',
+    bossName: 'A Valquíria Esquecida', bossDesc: 'Mergulha sobre a retaguarda e se cura com as asas.',
+    intro: 'Mármore branco e luz. Aqui as estrelas dos heróis são forjadas.',
+  },
+  {
+    index: 9, title: 'O Núcleo do Sistema', floors: [46, 50], biome: 'nucleo', boss: 'arquiteto',
+    bossName: 'O Arquiteto do Abismo', bossDesc: 'Duas fases. Na segunda, reescreve as regras da batalha.',
+    intro: 'Linhas de código luminoso cobrem o vazio. A Torre tem um autor.',
   },
 ];
 
@@ -231,6 +259,166 @@ export const FLOOR_LORE: FloorLore[] = [
     veteran: 'Do porto até aqui, cada pista era um pedaço da história dele. Agora acabou.',
     reveal: 'O Soberano cai de joelhos e, pela primeira vez, sorri. "Mestre de fora... o selo agora é seu." A cinza que cobria a Torre começa a se dissipar. Acima, os andares que ninguém jamais viu se acendem.',
   },
+  // ---------------------------------------------------------- Capítulo 6
+  {
+    floor: 26, chapter: 5, title: 'Fichas de Mestres',
+    record: 'Prateleiras com fichas idênticas às do Jarvis: nome do Mestre, pilares, fraquezas. A mais antiga tem 300 anos.',
+    line: 'Fichas iguais às suas, Mestre... outros já fizeram esse diagnóstico.',
+    veteran: 'O Rei esperava um Mestre de fora. Pelo visto, você não foi o primeiro.',
+  },
+  {
+    floor: 27, chapter: 5, title: 'Plantas da ilha',
+    record: 'Projetos da nossa ilha: a fogueira marcada como "núcleo de calor", o portal como "canal de extração".',
+    line: 'A ilha foi projetada? Achei que era só um lugar seguro.',
+    veteran: 'Desde o porto, tudo foi construído de propósito. A ilha também.',
+  },
+  {
+    floor: 28, chapter: 5, title: 'A forja de almas',
+    record: '"Cada missão cumprida no mundo real gera faíscas de vontade. A ilha converte essa vontade em heróis."',
+    line: 'Então somos feitos do seu esforço, Mestre. Literalmente.',
+    veteran: 'A Praga drenava a vontade. A ilha faz o contrário: transforma vontade em gente.',
+  },
+  {
+    floor: 29, chapter: 5, title: 'Mestres que pararam',
+    record: 'Fichas com o carimbo "INATIVO". Quando o Mestre parou de cumprir missões, os heróis daquela ilha se apagaram.',
+    line: 'Se você parar... a gente some?',
+    veteran: 'Agora entendo por que o Jarvis insiste tanto nas missões.',
+  },
+  {
+    floor: 30, chapter: 5, title: 'O Arquivista Cego',
+    record: 'O Arquivista guardava os registros sem nunca lê-los. Cego por escolha, para não ver quantas ilhas se apagaram.',
+    line: 'Ele preferiu não ver. Eu entendo, mas não aceito.',
+    veteran: 'A ilha é uma forja de almas. E nós somos o que sobrou de você.',
+    reveal: 'As estantes desabam e revelam uma porta antiga com uma inscrição: "Forja de Almas nº 7. Mestres anteriores: 6. Ativos: 1." O único ativo é você.',
+  },
+  // ---------------------------------------------------------- Capítulo 7
+  {
+    floor: 31, chapter: 6, title: 'Água que lembra',
+    record: 'O pântano guarda o reflexo de quem morre na Torre. Os ecos imitam os movimentos dos heróis do seu Memorial.',
+    line: 'Esse vulto ali... ele luta como alguém que eu conheci.',
+    veteran: 'Os nomes no Memorial... estão aqui, na água.',
+  },
+  {
+    floor: 32, chapter: 6, title: 'Habilidades roubadas',
+    record: 'Os monstros do pântano não têm habilidades próprias: copiam as dos heróis mortos.',
+    line: 'Cada herói que perdemos vira uma arma contra nós.',
+    veteran: 'A morte na Torre não é o fim. É pior: vira eco.',
+  },
+  {
+    floor: 33, chapter: 6, title: 'Diário de um Mestre',
+    record: '"Mandei heróis demais para morrer. O pântano ficou cheio. Parei de subir. Parei de tudo."',
+    line: 'Outro Mestre desistiu por causa das perdas.',
+    veteran: 'Ficha "INATIVO" no Arquivo. Agora sabemos por quê.',
+  },
+  {
+    floor: 34, chapter: 6, title: 'Lápides submersas',
+    record: 'Sob a água, lápides iguais às do nosso Memorial. Os nomes são de outras ilhas.',
+    line: 'Tem tanta gente aqui embaixo...',
+    veteran: 'Honrar o Memorial é o que impede a ilha de virar este pântano.',
+  },
+  {
+    floor: 35, chapter: 6, title: 'O Reflexo Distorcido',
+    record: 'O Reflexo era a soma dos ecos: tudo o que os Mestres perderam, voltado contra eles.',
+    line: 'Ele tinha o rosto de todos nós.',
+    veteran: 'Vencer o próprio reflexo. Era isso que o pântano queria testar.',
+    reveal: 'O Reflexo se parte como vidro. Nos cacos, cada herói do seu Memorial aparece por um instante e acena. A água fica limpa pela primeira vez.',
+  },
+  // ---------------------------------------------------------- Capítulo 8
+  {
+    floor: 36, chapter: 7, title: 'Uma ilha familiar',
+    record: 'Fogueira, Biblioteca, Cozinha, Forja: tudo igual à nossa ilha, só que em ruínas e de cabeça para baixo.',
+    line: 'É a nossa ilha... quebrada.',
+    veteran: 'Forja de Almas nº 7. Isto deve ser uma das seis anteriores.',
+  },
+  {
+    floor: 37, chapter: 7, title: 'Heróis abandonados',
+    record: 'Os habitantes são heróis de Mestres inativos. Sem missões, sem vontade, só restou raiva.',
+    line: 'Eles eram como a gente.',
+    veteran: 'Sem missões cumpridas, a ilha não alimenta ninguém. Viraram isto.',
+  },
+  {
+    floor: 38, chapter: 7, title: 'O Quadro vazio',
+    record: 'Um quadro de missões igual ao do Jarvis, sem nenhuma missão concluída há anos.',
+    line: 'Ninguém cumpriu nada aqui por anos...',
+    veteran: 'O Jarvis deles se apagou junto com o Mestre.',
+  },
+  {
+    floor: 39, chapter: 7, title: 'Ordens sem dono',
+    record: 'O Comandante continuou dando ordens depois que o Mestre sumiu: "Subam a Torre." Mas ninguém voltava.',
+    line: 'Ele tentou fazer o papel do Mestre sozinho.',
+    veteran: 'Um herói não substitui um Mestre. A vontade vem de fora.',
+  },
+  {
+    floor: 40, chapter: 7, title: 'O Comandante Renegado',
+    record: 'O Comandante foi o herói mais leal de um Mestre que desistiu. A lealdade virou rancor.',
+    line: 'Ele só queria que alguém voltasse.',
+    veteran: 'A ilha dele não caiu por monstros, mas por abandono.',
+    reveal: 'O Comandante larga a espada. "Diga ao seu Mestre... para não parar." A cidade invertida se apaga em silêncio, e o caminho para cima se abre.',
+  },
+  // ---------------------------------------------------------- Capítulo 9
+  {
+    floor: 41, chapter: 8, title: 'Estrelas forjadas',
+    record: 'O Altar registra a origem dos heróis 5★ ou mais: não foram criados, foram resgatados.',
+    line: 'Resgatados... de onde?',
+    veteran: 'Os heróis de alta estrela não nasceram na nossa ilha.',
+  },
+  {
+    floor: 42, chapter: 8, title: 'Sobreviventes de outras torres',
+    record: 'Heróis de ilhas que se apagaram e sobreviveram foram trazidos ao Altar, sem memória, para recomeçar.',
+    line: 'Eu não lembro de nada antes da roleta...',
+    veteran: 'Os heróis abandonados da Cidade Invertida. Alguns conseguiram fugir.',
+  },
+  {
+    floor: 43, chapter: 8, title: 'O preço da ascensão',
+    record: 'Cada estrela a mais apaga mais memórias antigas. A Síntese não fortalece apenas: ela reescreve.',
+    line: 'Subir de estrela tem um custo que ninguém conta.',
+    veteran: 'Toda vez que a Síntese brilha, um passado some. Faz sentido.',
+  },
+  {
+    floor: 44, chapter: 8, title: 'Asas quebradas',
+    record: 'A Valquíria guardava o Altar e escolhia quem ascendia. Ela própria veio de uma torre esquecida.',
+    line: 'Ela decidia o destino dos outros sem lembrar o próprio.',
+    veteran: 'Os heróis 7★ são os mais antigos de todos, então.',
+  },
+  {
+    floor: 45, chapter: 8, title: 'A Valquíria Esquecida',
+    record: 'Derrotada, a Valquíria lembra o próprio nome pela primeira vez em séculos.',
+    line: 'Ela lembrou... dá para recuperar a memória.',
+    veteran: 'Os heróis de alta estrela são sobreviventes. Nós também podemos ser.',
+    reveal: 'Uma pena dourada cai no Altar e acende uma lembrança: uma ilha antiga, um Mestre sorrindo, um Jarvis com outra voz. A Valquíria chora e se desfaz em luz.',
+  },
+  // ---------------------------------------------------------- Capítulo 10
+  {
+    floor: 46, chapter: 9, title: 'Regras escritas',
+    record: 'As paredes mostram as regras da Torre como código: "morte permanente", "raridade", "dificuldade".',
+    line: 'A Torre tem... regras escritas por alguém.',
+    veteran: 'Tudo o que nos mata ou nos fortalece foi escrito aqui.',
+  },
+  {
+    floor: 47, chapter: 9, title: 'O primeiro Mestre',
+    record: 'O Arquiteto foi o primeiro Mestre. Criou a Torre para testar se alguém manteria a disciplina sem desistir.',
+    line: 'Tudo isso era um teste de disciplina?',
+    veteran: 'Seis ilhas apagadas. Seis Mestres que pararam. Ele queria saber se alguém não pararia.',
+  },
+  {
+    floor: 48, chapter: 9, title: 'A Praga original',
+    record: 'A Praga Cinzenta foi o primeiro protótipo do Arquiteto: uma forma de medir a vontade drenando-a.',
+    line: 'A Praga do porto... saiu daqui.',
+    veteran: 'Do porto silencioso até o núcleo. Foi tudo obra dele.',
+  },
+  {
+    floor: 49, chapter: 9, title: 'O Mestre Externo, de novo',
+    record: 'Uma última nota: "Se um Mestre chegar ao Núcleo cumprindo as missões, a Torre passa a obedecê-lo."',
+    line: 'Ela vai obedecer você, Mestre.',
+    veteran: 'O Rei te esperava. O Arquiteto também. Agora é a sua vez de escrever.',
+  },
+  {
+    floor: 50, chapter: 9, title: 'O Arquiteto do Abismo',
+    record: 'O Arquiteto não queria vencer. Queria um sucessor que provasse que disciplina vale mais que talento.',
+    line: 'Acabou... e quem escreve as regras agora é você.',
+    veteran: 'Do porto ao Núcleo. A disciplina do Mestre foi a nossa arma o tempo todo.',
+    reveal: 'O código das paredes se reorganiza e forma uma única linha: "Mestre atual: você." O Arquiteto se curva. "A Torre é sua. Continue cumprindo as missões, e ela nunca mais vai se apagar."',
+  },
 ];
 
 export const CONNECTIONS: Connection[] = [
@@ -259,9 +447,35 @@ export const CONNECTIONS: Connection[] = [
     hint: 'Por quem o selo estava esperando?',
     text: 'O Rei sacrificou a própria humanidade para manter o selo ativo até a chegada de um Mestre de fora da Torre. Esse Mestre é você.',
   },
+  {
+    id: 'forja_almas', title: 'A ilha é uma forja de almas', floors: [27, 28, 29, 30], unlockAt: 30,
+    hint: 'Do que os heróis da ilha são feitos?',
+    text: 'A ilha converte a vontade das missões reais em heróis. Seis Mestres anteriores pararam, e suas ilhas se apagaram. A sua é a nº 7.',
+  },
+  {
+    id: 'ecos', title: 'Os mortos viram ecos', floors: [31, 32, 34, 35], unlockAt: 35,
+    hint: 'Por que os monstros do pântano lutam como heróis?',
+    text: 'Quem morre na Torre vira eco no pântano e passa a copiar suas habilidades contra os vivos. O Memorial é o que mantém a ilha longe desse destino.',
+  },
+  {
+    id: 'abandono', title: 'Ilhas abandonadas', floors: [29, 36, 37, 40], unlockAt: 40,
+    hint: 'O que acontece com os heróis quando o Mestre desiste?',
+    text: 'Sem missões cumpridas, a ilha deixa de alimentar os heróis. Eles viram renegados numa cópia invertida da própria casa.',
+  },
+  {
+    id: 'ascensao', title: 'Mistério Desvendado: a origem das estrelas', floors: [41, 42, 43, 45], unlockAt: 45,
+    hint: 'De onde vêm os heróis de alta estrela?',
+    text: 'Heróis de alta estrela são sobreviventes de outras torres, trazidos sem memória. Cada estrela a mais apaga um pouco do passado.',
+  },
+  {
+    id: 'arquiteto', title: 'O autor da Torre', floors: [1, 47, 48, 50], unlockAt: 50,
+    hint: 'Quem escreveu as regras da Torre, e por quê?',
+    text: 'O primeiro Mestre criou a Torre e a Praga para encontrar alguém que não desistisse. Ao vencer o Núcleo, as regras passam a ser suas.',
+  },
 ];
 
-export const LORE_MAX_FLOOR = 25;
+export const LORE_MAX_FLOOR = 50;
+export const ARC_BREAK = 25;
 
 export const chapterIndexOf = (floor: number) => Math.floor((Math.max(1, floor) - 1) / 5) % CHAPTERS.length;
 export const chapterOf = (floor: number): Chapter => CHAPTERS[chapterIndexOf(floor)];

@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import type { Appearance, HeroClass } from '../../types';
 import { heroSprite, type Gear } from '../../render/heroSprite';
+import { auraColor } from '../../render/aura';
+import type { Rarity } from '../../types';
 
 interface Props {
   appearance: Appearance;
@@ -13,10 +15,12 @@ interface Props {
   className?: string;
   /** Equipamento forjado (muda a arma e a roupa no sprite). */
   gear?: Gear;
+  /** 6★ e 7★ ganham aura animada. */
+  rarity?: Rarity;
 }
 
 /** Retrato 16x16 ampliado. Animado: respira (bob de 1 px) e pisca. */
-export function HeroAvatar({ appearance, heroClass, scale = 4, animated = false, gray = false, glow, className = '', gear }: Props) {
+export function HeroAvatar({ appearance, heroClass, scale = 4, animated = false, gray = false, glow, className = '', gear, rarity }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -27,10 +31,12 @@ export function HeroAvatar({ appearance, heroClass, scale = 4, animated = false,
     const draw = (t: number) => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.imageSmoothingEnabled = false;
-      if (glow) {
+      const aura = !gray && rarity ? auraColor(rarity, t / 1000) : null;
+      const glowColor = aura ?? glow;
+      if (glowColor) {
         const g = ctx.createRadialGradient(canvas.width / 2, canvas.height * 0.6, 2, canvas.width / 2, canvas.height * 0.6, canvas.width / 2);
-        g.addColorStop(0, glow + '66');
-        g.addColorStop(1, glow + '00');
+        g.addColorStop(0, glowColor + (aura ? '99' : '66'));
+        g.addColorStop(1, glowColor + '00');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
       }
@@ -41,11 +47,11 @@ export function HeroAvatar({ appearance, heroClass, scale = 4, animated = false,
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.fillRect(4 * scale, 16 * scale, 8 * scale, scale);
       ctx.drawImage(spr, 0, bob * scale, 16 * scale, 16 * scale);
-      if (animated) raf = requestAnimationFrame(draw);
+      if (animated || aura) raf = requestAnimationFrame(draw);
     };
     draw(performance.now());
     return () => cancelAnimationFrame(raf);
-  }, [appearance, heroClass, scale, animated, gray, glow, gear?.weapon, gear?.armor]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [appearance, heroClass, scale, animated, gray, glow, gear?.weapon, gear?.armor, rarity]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <canvas ref={ref} width={16 * scale} height={17 * scale} className={`pixel ${className}`} />;
 }

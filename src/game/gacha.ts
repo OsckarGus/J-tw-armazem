@@ -1,5 +1,5 @@
 import type { GameState, Hero, Rarity, SummonSource } from '../types';
-import { generateHero } from './heroes';
+import { generateHero, lookKey } from './heroes';
 import { addLog, jarvis } from './jarvis';
 import type { Rng } from './rng';
 
@@ -7,9 +7,10 @@ export const SUMMON_COST: Record<SummonSource, number> = { gold: 300, gems: 30 }
 export const PITY_LIMIT = 10;
 
 /** Probabilidades por raridade (1★..5★), em porcentagem. */
+/** 6★ e 7★ são raríssimos na roleta: o caminho normal é a promoção na Síntese. */
 export const RATES: Record<SummonSource, number[]> = {
-  gold: [50, 30, 15, 4.5, 0.5],
-  gems: [20, 35, 30, 12, 3],
+  gold: [50, 30, 15, 4.4, 0.55, 0.04, 0.01],
+  gems: [20, 34, 30, 12, 3.4, 0.5, 0.1],
 };
 
 export function rollRarity(source: SummonSource, pityGem: number, rng: Rng): Rarity {
@@ -37,8 +38,10 @@ export function canSummon(state: GameState, source: SummonSource): boolean {
 export function prepareSummon(state: GameState, source: SummonSource, rng: Rng, now = Date.now()): Hero | null {
   if (!canSummon(state, source)) return null;
   const rarity = rollRarity(source, state.gacha.pityGem, rng);
-  const taken = new Set(state.heroes.filter((h) => h.alive).map((h) => h.name));
-  return generateHero(rng, rarity, taken, now);
+  // Zero repetidos: compara com todos os heróis do save, vivos, mortos e do Memorial.
+  const names = new Set([...state.heroes.map((h) => h.name), ...state.memorial.map((m) => m.name)]);
+  const looks = new Set([...state.heroes, ...state.memorial].map((h) => lookKey(h.appearance, h.heroClass)));
+  return generateHero(rng, rarity, names, now, undefined, looks);
 }
 
 export function summon(state: GameState, source: SummonSource, rng: Rng, now = Date.now()): { state: GameState; hero: Hero | null } {

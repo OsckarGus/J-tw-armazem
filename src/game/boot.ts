@@ -1,10 +1,11 @@
 import type { GameState } from '../types';
 import { advanceTime } from './simulation';
-import { ensureDailyMissions } from './missions';
+import { worldTick } from './worldTick';
+import { resolveInterruptedDefense } from './invasion/invasion';
 import { addLog } from './jarvis';
 import { resolveExpedition } from './tower';
 import { simulateBattle } from './battle/engine';
-import { partneredInParty } from './bonds';
+import { battleOptionsFor } from './battleOptions';
 import { createInitialState, normalizeState } from './state';
 
 function formatAway(min: number) {
@@ -16,6 +17,14 @@ function formatAway(min: number) {
 /** Prepara um save carregado: progresso offline, missões do dia e batalhas interrompidas. */
 export function bootState(raw: Partial<GameState> | null, now = Date.now()): GameState {
   let s = raw ? normalizeState(raw) : createInitialState(now);
+  if (raw && (raw.version ?? 1) < 4) {
+    s = addLog(
+      s,
+      'Atualização 3.0 instalada: dificuldade Inferno Manhwa ativada (mude na aba Torre), heróis até 7★, Arco 2 da Torre (Andares 26–50), invasões no Portal, aba Disciplina e Árvore de Maestria.',
+      'system',
+      now,
+    );
+  }
 
   const { state, summary } = advanceTime(s, now);
   s = state;
@@ -31,10 +40,11 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
 
   if (s.expedition?.phase === 'battle') {
     const party = s.heroes.filter((h) => s.expedition!.heroIds.includes(h.id));
-    const r = simulateBattle(party, s.expedition.floor, s.expedition.seed, { partnered: partneredInParty(s, s.expedition.heroIds) });
+    const r = simulateBattle(party, s.expedition.floor, s.expedition.seed, battleOptionsFor(s, s.expedition.heroIds));
     const outcome = r.phase === 'victory' ? 'victory' : r.phase === 'defeat' ? 'defeat' : 'fled';
     s = resolveExpedition(s, outcome, r.deadIds, true, now);
   }
 
-  return ensureDailyMissions(s, now);
+  s = resolveInterruptedDefense(s, now);
+  return worldTick(s, now);
 }

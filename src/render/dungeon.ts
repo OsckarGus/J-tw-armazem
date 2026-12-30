@@ -1,5 +1,6 @@
 import type { BattleEngine, BattleEvent, Unit } from '../game/battle/engine';
 import { gearOf, heroSprite, type Pose } from './heroSprite';
+import { drawAura } from './aura';
 import { monsterSprite } from './monsterSprite';
 import { Particles } from './particles';
 import { ARENA_H, ARENA_W, BiomeScenery } from './biomes';
@@ -267,16 +268,30 @@ export class DungeonRenderer {
       spr = heroSprite(u.hero.appearance, u.hero.heroClass, { size: 12, pose, gray: u.dead && u.deathT > 0.15, gear: gearOf(u.hero) });
       w = 12;
       h = 12;
+    } else if (u.echo) {
+      spr = heroSprite(u.echo.appearance, u.echo.heroClass, { size: 12, pose: u.attackT > 0 ? 'attack' : 'stand', gray: true });
+      w = 12;
+      h = 12;
     } else {
       spr = monsterSprite(u.monster!, this.eng.cfg.chapter, u.hurtT > 0.1 || (u.dead && u.deathT < 0.15));
       w = spr.width;
       h = spr.height;
     }
 
+    if (u.hero && !u.dead) drawAura(ctx, u.hero.rarity, sx, sy, this.t, scale);
     // aura de conjuração
     if (u.castT > 0 && !u.dead) {
       ctx.fillStyle = 'rgba(192,132,252,0.25)';
       ctx.fillRect(sx - 8 * (scale / 2) - 2, sy - h * scale, 16 * (scale / 2) + 4, h * scale);
+    }
+    // eco: brilho fantasmagórico; reflexo: espelho
+    if (u.echo && !u.dead) {
+      ctx.fillStyle = `rgba(167,139,250,${0.18 + 0.1 * Math.sin(this.t * 5 + u.x)})`;
+      ctx.fillRect(sx - 12, sy - 24, 24, 25);
+    }
+    if (u.reflect > 0 && !u.dead) {
+      ctx.strokeStyle = 'rgba(165,180,252,0.8)';
+      ctx.strokeRect(sx - w * scale * 0.5 - 3, sy - h * scale - 3, w * scale + 6, h * scale + 5);
     }
     // escudo
     if (u.shield > 1 && !u.dead) {

@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { Hero } from '../../types';
 import { CLASS_INFO, RARITY_INFO } from '../../data/heroData';
-import { MAX_FODDER, essenceOf, opCost, synthError, totalEssence, type SynthOp } from '../../game/synthesis';
+import { MAX_FODDER, essenceFromBank, essenceOf, opCost, synthError, totalEssence, transferChance, type SynthOp } from '../../game/synthesis';
+import { baseLevelCap } from '../../game/heroes';
 import { gearOf } from '../../render/heroSprite';
 import { useGame } from '../../store/GameProvider';
 import { HeroAvatar } from '../heroes/HeroAvatar';
@@ -13,9 +14,8 @@ import { Icon } from '../ui/Icon';
 
 type Kind = SynthOp['kind'];
 const OPS: { kind: Kind; label: string; desc: string; color: string }[] = [
-  { kind: 'promote', label: 'Promover ★', desc: 'Sobe 1 estrela: atributos crescem e o nível máximo sobe +5.', color: '#f59e0b' },
-  { kind: 'limit', label: 'Elevar nível máx.', desc: 'Cada 4 de essência = +5 no nível máximo (até 60).', color: '#22d3ee' },
-  { kind: 'transfer', label: 'Transferir', desc: 'Herda uma habilidade ou um traço de 1 sacrifício.', color: '#a855f7' },
+  { kind: 'promote', label: 'Promover Estrela', desc: 'No nível máximo da estrela atual, sobe 1★ (até 7★). Usa Ouro + Essência (sacrifícios e/ou Essência de Estrela).', color: '#f59e0b' },
+  { kind: 'transfer', label: 'Transferir Habilidade', desc: 'Sacrifica 1 doador para passar uma magia ou traço ao receptor. Pode falhar: a chance aparece antes.', color: '#a855f7' },
 ];
 
 /** Sala de Síntese: escolhe herói principal, operação e sacrifícios; toca o ritual e aplica. */
@@ -49,8 +49,9 @@ export function SynthesisRoom({ onClose }: { onClose: () => void }) {
 
   const finish = () => {
     if (!ritual) return;
-    dispatch({ type: 'SYNTHESIZE', mainId: ritual.main.id, fodderIds: ritual.fodder.map((f) => f.id), op });
-    setResult(`${ritual.main.name} absorveu ${ritual.fodder.length} herói(s).`);
+    const before = ritual.main;
+    dispatch({ type: 'SYNTHESIZE', mainId: before.id, fodderIds: ritual.fodder.map((f) => f.id), op, roll: Math.random() });
+    setResult(kind === 'promote' ? `${before.name} ascendeu!` : 'Ritual concluído. Veja o resultado no terminal do Jarvis e na ficha.');
     setRitual(null);
     setFodderIds([]);
     setChoice({});
@@ -88,7 +89,7 @@ export function SynthesisRoom({ onClose }: { onClose: () => void }) {
             </div>
             {main && (
               <div className="flex items-center gap-3 rounded-lg border p-2" style={{ borderColor: RARITY_INFO[main.rarity].color + '88' }}>
-                <HeroAvatar appearance={main.appearance} heroClass={main.heroClass} gear={gearOf(main)} scale={4} animated glow={RARITY_INFO[main.rarity].color} />
+                <HeroAvatar appearance={main.appearance} heroClass={main.heroClass} gear={gearOf(main)} rarity={main.rarity} scale={4} animated glow={RARITY_INFO[main.rarity].color} />
                 <div className="text-xs">
                   <div className="font-semibold">{main.name}</div>
                   <Stars rarity={main.rarity} />
@@ -107,13 +108,15 @@ export function SynthesisRoom({ onClose }: { onClose: () => void }) {
           </div>
 
           <div className="space-y-3">
-            <div className="label">Sacrifícios {kind === 'transfer' ? '(escolha 1)' : `(até ${MAX_FODDER})`} · essência = raridade, +1 se for da mesma classe</div>
+            <div className="label">
+              {kind === 'transfer' ? 'Doador (escolha 1)' : `Sacrifícios opcionais (até ${MAX_FODDER}) · essência = estrelas, +1 se mesma classe · banco: ✧${state.currency.essence}`}
+            </div>
             <div className="grid max-h-64 grid-cols-2 gap-1.5 overflow-y-auto sm:grid-cols-3">
               {alive.filter((h) => h.id !== mainId).map((h) => {
                 const sel = fodderIds.includes(h.id);
                 return (
                   <button key={h.id} onClick={() => toggle(h.id)} className={`flex items-center gap-2 rounded-md border p-1.5 text-left text-xs transition ${sel ? 'border-fuchsia-500 bg-fuchsia-500/10' : 'border-ink-700 bg-ink-900 hover:border-ink-600'}`}>
-                    <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} scale={2} />
+                    <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} rarity={h.rarity} scale={2} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{h.name}</span>
                       <span className="text-slate-500">{h.rarity}★ Nv.{h.level}{main ? ` · ✧${essenceOf(h, main)}` : ''}</span>
@@ -126,9 +129,22 @@ export function SynthesisRoom({ onClose }: { onClose: () => void }) {
 
             {kind === 'transfer' && main && fodder[0] && <TransferPicker main={main} fodder={fodder[0]} value={choice} onChange={setChoice} />}
 
+            {main && kind === 'promote' && (
+              <p className={`text-xs ${main.level >= baseLevelCap(main.rarity) ? 'text-emerald-300' : 'text-amber-300'}`}>
+                Requisito: Nv.{baseLevelCap(main.rarity)} (máximo de {main.rarity}★). {main.name} está no Nv.{main.level}.
+                {main.rarity < 7 && ` Promovido, o teto vai para Nv.${baseLevelCap(main.rarity + 1)}.`}
+              </p>
+            )}
             {main && cost && (
               <div className="flex flex-wrap items-center gap-2 rounded-lg border border-ink-700 bg-ink-950 p-3 font-mono text-xs">
-                {cost.essence > 0 && <span className={totalEssence(fodder, main) >= cost.essence ? 'text-emerald-300' : 'text-red-300'}>✧ {totalEssence(fodder, main)}/{cost.essence} essência</span>}
+                {kind === 'promote' && (
+                  <span className={totalEssence(fodder, main) + state.currency.essence >= cost.essence ? 'text-emerald-300' : 'text-red-300'}>
+                    ✧ {totalEssence(fodder, main)} dos sacrifícios + {essenceFromBank(state, main, fodder)} do banco / {cost.essence}
+                  </span>
+                )}
+                {kind === 'transfer' && fodder[0] && (choice.skill || choice.trait) && (
+                  <span className="text-fuchsia-300">Chance de sucesso: {transferChance(main, fodder[0], op)}%</span>
+                )}
                 <span className={state.currency.gold >= cost.gold ? 'text-amber-300' : 'text-red-300'}>● {cost.gold} Ouro</span>
                 <span className="ml-auto" />
                 <button className="btn btn-primary" disabled={!!error} onClick={() => setRitual({ main, fodder })}>Iniciar ritual ▸</button>

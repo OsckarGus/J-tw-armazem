@@ -1,14 +1,17 @@
 import type { Rarity } from '../../types';
-import { RARITY_INFO } from '../../data/heroData';
+import { PRISM, RARITY_INFO } from '../../data/heroData';
 import { Icon } from './Icon';
 
+/** Estrelas preenchidas (1 a 7). Até 5★ mostra as vagas apagadas; 7★ usa as cores do prisma. */
 export function Stars({ rarity, size = 10, className = '' }: { rarity: Rarity; size?: number; className?: string }) {
   const color = RARITY_INFO[rarity].color;
+  const slots = Math.max(5, rarity);
   return (
     <span className={`inline-flex items-center gap-px ${className}`} title={`${rarity}★ ${RARITY_INFO[rarity].label}`}>
-      {Array.from({ length: 5 }, (_, i) => (
-        <Icon key={i} name="star" size={size} color={i < rarity ? color : '#2a3550'} detail={i < rarity ? color : '#2a3550'} />
-      ))}
+      {Array.from({ length: slots }, (_, i) => {
+        const c = i >= rarity ? '#2a3550' : rarity === 7 ? PRISM[i % PRISM.length] : color;
+        return <Icon key={i} name="star" size={size} color={c} detail={c} />;
+      })}
     </span>
   );
 }
