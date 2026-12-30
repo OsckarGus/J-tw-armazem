@@ -3,6 +3,7 @@ import { MAX_RARITY, RARITY_INFO, TRAITS } from '../data/heroData';
 import { SKILLS } from '../data/skills';
 import { baseLevelCap } from './heroes';
 import { addLog } from './jarvis';
+import { awayText, isAway } from './availability';
 
 /** V3.0: duas operações. Promover estrela (no nível máximo) e Transferir (com chance). */
 export type SynthOp = { kind: 'promote' } | { kind: 'transfer'; skill?: string; trait?: TraitId; replace?: 0 | 1 };
@@ -40,13 +41,12 @@ export function transferChance(main: Hero, donor: Hero, op: SynthOp): number {
 }
 
 export function synthError(state: GameState, mainId: string, fodderIds: string[], op: SynthOp): string | null {
-  const away = new Set(state.expedition?.heroIds ?? []);
   const main = state.heroes.find((h) => h.id === mainId);
   if (!main || !main.alive) return 'Escolha um herói principal vivo.';
-  if (away.has(mainId)) return 'O herói principal está na Torre.';
+  if (isAway(state, mainId)) return awayText(state, main);
   const fodder = fodderIds.map((id) => state.heroes.find((h) => h.id === id));
   if (fodder.length > MAX_FODDER) return `No máximo ${MAX_FODDER} sacrifícios por ritual.`;
-  if (fodder.some((f) => !f || !f.alive || f.id === mainId || away.has(f.id))) return 'Sacrifícios precisam estar vivos e na ilha.';
+  if (fodder.some((f) => !f || !f.alive || f.id === mainId || isAway(state, f.id))) return 'Sacrifícios precisam estar vivos e na ilha.';
   const list = fodder as Hero[];
   const cost = opCost(op, main);
   if (state.currency.gold < cost.gold) return `Ouro insuficiente (${cost.gold}).`;

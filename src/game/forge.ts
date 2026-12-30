@@ -1,6 +1,7 @@
 import type { EquipItem, GameState, Hero, ItemQuality, Relic } from '../types';
 import { FORGE_UNLOCK_FLOOR, RECIPES, recipeById, type Recipe } from '../data/forge';
 import { addLog } from './jarvis';
+import { awayText } from './availability';
 import { uid } from './rng';
 import { QUALITIES, QUALITY_NAME, applyQuality, qualityFromStrikes, qualityRank, stripQuality, type StrikeResult } from './forgeQuality';
 
@@ -102,7 +103,8 @@ export function upgradeError(state: GameState, itemId: string): string | null {
   const { item, hero } = found;
   if (item.quality === 'lendaria') return 'Já é Lendária.';
   if ((item.upgrades ?? 0) >= MAX_UPGRADES) return `Limite de ${MAX_UPGRADES} aprimoramentos.`;
-  if (hero && state.expedition?.heroIds.includes(hero.id)) return `${hero.name} está na Torre.`;
+  const away = hero && awayText(state, hero);
+  if (away) return away;
   const cost = upgradeCost(item);
   const c = state.currency;
   if (c.ferro < cost.ferro || c.cristal < cost.cristal || c.gold < cost.gold) return 'Faltam materiais.';

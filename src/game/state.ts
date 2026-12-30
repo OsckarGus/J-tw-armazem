@@ -49,6 +49,7 @@ export function createInitialState(now = Date.now()): GameState {
     powers: { lastUsed: {} },
     invasion: { pending: null, lastAt: now, milestone: 0, defended: 0, damaged: {}, lastResult: null },
     discipline: { log: {}, names: {}, lastClosedDay: null, monthsClosed: [] },
+    operations: { active: [], reports: [] },
     expedition: null,
     lastResult: null,
   };
@@ -126,6 +127,7 @@ export function normalizeState(raw: Partial<GameState>): GameState {
       damaged: { ...raw.invasion?.damaged },
     },
     discipline: { ...base.discipline, ...raw.discipline },
+    operations: { active: raw.operations?.active ?? [], reports: raw.operations?.reports ?? [] },
     memorial: raw.memorial ?? [],
     expedition: raw.expedition ?? null,
     lastResult: raw.lastResult ?? null,

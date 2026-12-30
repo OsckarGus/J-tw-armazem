@@ -1,5 +1,6 @@
 import type { GameState, PowerId } from '../types';
 import { addLog } from './jarvis';
+import { awayText, onIsland } from './availability';
 import { clamp } from './rng';
 
 export type { PowerId };
@@ -8,11 +9,6 @@ export type { PowerId };
 export const POWERS: Record<PowerId, { name: string; cost: number; cooldownMs: number; desc: string }> = {
   bencao: { name: 'Bênção de Energia', cost: 1, cooldownMs: 0, desc: '+40 energia em 1 herói' },
   chuva: { name: 'Chuva Revigorante', cost: 2, cooldownMs: 6 * 3600_000, desc: '+15 energia e +10 saciedade em todos na ilha' },
-};
-
-const onIsland = (state: GameState) => {
-  const away = new Set(state.expedition?.heroIds ?? []);
-  return state.heroes.filter((h) => h.alive && !away.has(h.id));
 };
 
 /** Milissegundos até o poder voltar (0 = pronto). */
@@ -30,7 +26,8 @@ export function powerError(state: GameState, id: PowerId, targetId: string | nul
   if (id === 'chuva') return onIsland(state).length ? null : 'Não há heróis na ilha.';
   const hero = state.heroes.find((h) => h.id === targetId);
   if (!hero || !hero.alive) return 'Escolha um herói da ilha.';
-  if (state.expedition?.heroIds.includes(hero.id)) return `${hero.name} está na Torre.`;
+  const away = awayText(state, hero);
+  if (away) return away;
   if (hero.energy >= 100) return `${hero.name} já está com a energia cheia.`;
   return null;
 }

@@ -1,11 +1,12 @@
 import { useGame } from '../../store/GameProvider';
 import { CLASS_INFO } from '../../data/heroData';
+import { onIsland } from '../../game/availability';
 import { bonusText } from '../forge/ForgePanel';
 
 /** Cofre das Relíquias do Caído ainda não equipadas, com atalho para equipar. */
 export function RelicVault() {
   const { state, dispatch } = useGame();
-  const alive = state.heroes.filter((h) => h.alive && !state.expedition?.heroIds.includes(h.id));
+  const alive = onIsland(state);
   const carried = state.heroes.filter((h) => h.alive && h.equipment.relic);
   if (!state.relics.length && !carried.length) return null;
 

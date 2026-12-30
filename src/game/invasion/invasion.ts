@@ -1,5 +1,6 @@
 import type { BuildingId, GameState } from '../../types';
 import { addLog } from '../jarvis';
+import { onIsland } from '../availability';
 import { DIFFICULTIES } from '../../data/difficulty';
 import { simulateDefense, type DefenseOptions } from './defense';
 import { masteryBonus } from '../mastery';
@@ -15,11 +16,8 @@ export const isDamaged = (state: GameState, b: BuildingId) => !!state.invasion.d
 
 export const repairCost = (level: number) => ({ gold: 200 + 60 * level, ms: (20 + 4 * level) * 60_000 });
 
-/** Heróis que defendem: vivos, na ilha (fora da Torre). */
-export const defenders = (state: GameState) => {
-  const away = new Set(state.expedition?.heroIds ?? []);
-  return state.heroes.filter((h) => h.alive && !away.has(h.id));
-};
+/** Heróis que defendem: vivos e na ilha (fora da Torre e de Operações). */
+export const defenders = onIsland;
 
 export function defenseOptions(state: GameState, level: number): DefenseOptions {
   return {

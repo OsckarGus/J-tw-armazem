@@ -8,6 +8,7 @@ import { clamp, mulberry32, pick, randInt } from './rng';
 import { addLog } from './jarvis';
 import { gainHeroXp } from './heroes';
 import { recordFloor } from './codex';
+import { awayReason } from './availability';
 
 export const MAX_PARTY = 5;
 export const MIN_ENERGY = 25;
@@ -68,6 +69,7 @@ export const upgradeTarget = (floor: number): BuildingId => (['training', 'libra
 
 export function canJoin(hero: Hero, state: GameState): string | null {
   if (!hero.alive) return 'Morto';
+  if (awayReason(state, hero.id) === 'operacao') return 'Em operação';
   if (hero.task) return 'Ocupado';
   if (state.expedition) return 'Expedição ativa';
   if (hero.energy < MIN_ENERGY) return 'Sem energia';

@@ -105,7 +105,7 @@ export class IslandScene {
     if (this.balloon && (this.balloon.t += dt) > 1.8) this.balloon = null;
     this.water.update(dt, this.t);
     this.forgeOpen = forgeUnlocked(state);
-    this.agents.sync(state.heroes, state.expedition);
+    this.agents.sync(state);
     const byId = new Map<string, Hero>(state.heroes.map((h) => [h.id, h]));
     this.agents.update(dt, byId);
     if (this.heldId && this.heldPos) {

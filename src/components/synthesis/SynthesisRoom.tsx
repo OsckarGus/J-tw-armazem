@@ -3,6 +3,7 @@ import type { Hero } from '../../types';
 import { CLASS_INFO, RARITY_INFO } from '../../data/heroData';
 import { MAX_FODDER, essenceFromBank, essenceOf, opCost, synthError, totalEssence, transferChance, type SynthOp } from '../../game/synthesis';
 import { baseLevelCap } from '../../game/heroes';
+import { onIsland } from '../../game/availability';
 import { gearOf } from '../../render/heroSprite';
 import { useGame } from '../../store/GameProvider';
 import { HeroAvatar } from '../heroes/HeroAvatar';
@@ -21,8 +22,7 @@ const OPS: { kind: Kind; label: string; desc: string; color: string }[] = [
 /** Sala de Síntese: escolhe herói principal, operação e sacrifícios; toca o ritual e aplica. */
 export function SynthesisRoom({ onClose }: { onClose: () => void }) {
   const { state, dispatch } = useGame();
-  const away = new Set(state.expedition?.heroIds ?? []);
-  const alive = useMemo(() => state.heroes.filter((h) => h.alive && !away.has(h.id)).sort((a, b) => b.rarity - a.rarity || b.level - a.level), [state.heroes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const alive = useMemo(() => onIsland(state).sort((a, b) => b.rarity - a.rarity || b.level - a.level), [state.heroes, state.operations]); // eslint-disable-line react-hooks/exhaustive-deps
   const [mainId, setMainId] = useState(alive[0]?.id ?? '');
   const [kind, setKind] = useState<Kind>('promote');
   const [fodderIds, setFodderIds] = useState<string[]>([]);

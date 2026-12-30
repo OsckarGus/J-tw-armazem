@@ -2,6 +2,7 @@ import { useGame } from '../../store/GameProvider';
 import { CLASS_INFO, RARITY_INFO, TRAITS } from '../../data/heroData';
 import { SKILLS } from '../../data/skills';
 import { effectiveStats, heroStatus, heroXpToNext, nextSpell } from '../../game/heroes';
+import { awayReason } from '../../game/availability';
 import { Modal } from '../ui/Modal';
 import { Bar } from '../ui/Bar';
 import { Stars } from '../ui/Stars';
@@ -23,7 +24,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
   const r = RARITY_INFO[hero.rarity];
   const cls = CLASS_INFO[hero.heroClass];
   const st = effectiveStats(hero);
-  const away = !!state.expedition?.heroIds.includes(hero.id);
+  const away = awayReason(state, hero.id);
   const spell = nextSpell(hero);
   const memorial = state.memorial.find((m) => m.heroId === hero.id);
 

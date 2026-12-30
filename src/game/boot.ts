@@ -3,6 +3,7 @@ import { advanceTime } from './simulation';
 import { worldTick } from './worldTick';
 import { resolveInterruptedDefense } from './invasion/invasion';
 import { addLog } from './jarvis';
+import { awayReason } from './availability';
 import { resolveExpedition } from './tower';
 import { simulateBattle } from './battle/engine';
 import { battleOptionsFor } from './battleOptions';
@@ -48,7 +49,7 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
   }
 
   if (s.expedition?.phase === 'battle') {
-    const party = s.heroes.filter((h) => s.expedition!.heroIds.includes(h.id));
+    const party = s.heroes.filter((h) => awayReason(s, h.id) === 'torre');
     const r = simulateBattle(party, s.expedition.floor, s.expedition.seed, battleOptionsFor(s, s.expedition.heroIds));
     const outcome = r.phase === 'victory' ? 'victory' : r.phase === 'defeat' ? 'defeat' : 'fled';
     s = resolveExpedition(s, outcome, r.deadIds, true, now);

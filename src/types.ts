@@ -225,6 +225,40 @@ export interface CodexEntry {
   recovered?: boolean;
 }
 
+/** Atributos de um herói congelados na partida de uma Operação. */
+export interface OperationSnapshot extends Stats {
+  heroId: string;
+  name: string;
+}
+
+/** Operação longa em andamento (V5.0). */
+export interface Operation {
+  id: string;
+  templateId: string;
+  heroIds: string[];
+  startedAt: number;
+  endsAt: number;
+  seed: number;
+  /** Dificuldade e capítulo no início: mudar depois não altera a operação em andamento. */
+  difficulty: Difficulty;
+  chapter: number;
+  /** Atributos congelados no início (treinar na ilha não muda a operação em andamento). */
+  snapshot: OperationSnapshot[];
+  supplies: { at: number }[];
+}
+
+export interface OperationReport {
+  id: string;
+  templateId: string;
+  at: number;
+  survivorIds: string[];
+  deadIds: string[];
+  woundedIds: string[];
+  rewards: { gold: number; ferro: number; cristal: number; essence: number; xp: number };
+  /** O jogador já viu o relatório. */
+  seen: boolean;
+}
+
 export interface GameState {
   version: number;
   createdAt: number;
@@ -263,6 +297,8 @@ export interface GameState {
     lastClosedDay: string | null;
     monthsClosed: string[];
   };
+  /** Operações longas fora da ilha (V5.0). */
+  operations: { active: Operation[]; reports: OperationReport[] };
   expedition: Expedition | null;
   lastResult: ExpeditionResult | null;
 }
