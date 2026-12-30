@@ -1,7 +1,8 @@
-import type { EquipItem, GameState, Hero, Relic } from '../types';
+import type { EquipItem, GameState, Hero, ItemQuality, Relic } from '../types';
 import { FORGE_UNLOCK_FLOOR, RECIPES, recipeById, type Recipe } from '../data/forge';
 import { addLog } from './jarvis';
 import { uid } from './rng';
+import { QUALITIES, QUALITY_NAME, applyQuality, qualityFromStrikes, qualityRank, stripQuality, type StrikeResult } from './forgeQuality';
 
 export const forgeUnlocked = (state: GameState) => state.tower.bestCleared >= FORGE_UNLOCK_FLOOR;
 
@@ -12,18 +13,21 @@ export function canAfford(state: GameState, r: Recipe): boolean {
 
 export const canUse = (hero: Hero, item: { classes?: string[] }) => !item.classes?.length || item.classes.includes(hero.heroClass);
 
-/** Encomenda um item: paga os materiais agora; o ferreiro trabalha na Forja até concluir. */
-export function startForgeJob(state: GameState, recipeId: string, forHeroId: string | null = null, now = Date.now()): GameState {
+/**
+ * Encomenda um item: paga os materiais agora; o ferreiro trabalha na Forja até concluir.
+ * A qualidade vem pronta do minigame (UI), como o `roll` da Síntese: aqui nada é sorteado.
+ */
+export function startForgeJob(state: GameState, recipeId: string, forHeroId: string | null = null, quality: ItemQuality = 'comum', now = Date.now()): GameState {
   const r = recipeById(recipeId);
   if (!r || state.forge.job || !forgeUnlocked(state) || !canAfford(state, r)) return state;
   const c = state.currency;
   const s: GameState = {
     ...state,
     currency: { ...c, ferro: c.ferro - r.cost.ferro, cristal: c.cristal - r.cost.cristal, gold: c.gold - r.cost.gold },
-    forge: { ...state.forge, job: { recipeId, progress: 0, forHeroId } },
+    forge: { ...state.forge, job: { recipeId, progress: 0, forHeroId, quality } },
   };
   const hasSmith = state.heroes.some((h) => h.alive && h.task?.building === 'forge');
-  return addLog(s, `Encomenda na Forja: ${r.name}.${hasSmith ? '' : ' Designe um herói para a Forja para começar.'}`, 'info', now);
+  return addLog(s, `Encomenda na Forja: ${r.name} (${QUALITY_NAME[quality]}).${hasSmith ? '' : ' Designe um herói para a Forja para começar.'}`, 'info', now);
 }
 
 /** Cancela devolvendo metade dos materiais (o resto se perdeu na fornalha). */
@@ -39,8 +43,8 @@ export function cancelForgeJob(state: GameState): GameState {
   };
 }
 
-function makeItem(r: Recipe): EquipItem {
-  return { id: uid('it'), name: r.name, bonus: r.bonus, style: r.style, slot: r.slot, classes: r.classes };
+export function makeItem(r: Recipe, quality: ItemQuality = 'comum'): EquipItem {
+  return { id: uid('it'), name: r.name, bonus: applyQuality(r.bonus, quality), style: r.style, slot: r.slot, classes: r.classes, quality, upgrades: 0 };
 }
 
 /** Chamado pela simulação com os minutos de trabalho do(s) ferreiro(s). */
@@ -52,9 +56,9 @@ export function advanceForge(state: GameState, work: number, now: number): GameS
   const progress = job.progress + work;
   if (progress < r.work) return { ...state, forge: { ...state.forge, job: { ...job, progress } } };
 
-  const item = makeItem(r);
+  const item = makeItem(r, job.quality);
   let s: GameState = { ...state, forge: { job: null, crafted: state.forge.crafted + 1 }, items: [...state.items, item] };
-  s = addLog(s, `A Forja terminou: ${r.name}!`, 'success', now);
+  s = addLog(s, `A Forja terminou: ${r.name} (${QUALITY_NAME[item.quality!]})!`, 'success', now);
   const target = s.heroes.find((h) => h.id === job.forHeroId && h.alive);
   if (target && canUse(target, item)) s = equipItem(s, target.id, item.id!, now);
   return s;
@@ -74,6 +78,65 @@ export function equipItem(state: GameState, heroId: string, itemId: string, now 
     heroes: state.heroes.map((h) => (h.id === heroId ? { ...h, equipment: { ...h.equipment, [item.slot!]: item } } : h)),
   };
   return addLog(s, `${hero.name} equipou ${item.name}.`, 'info', now);
+}
+
+export const MAX_UPGRADES = 3;
+
+export const upgradeCost = (item: EquipItem) => {
+  const n = item.upgrades ?? 0;
+  return { ferro: 4 + 2 * n, cristal: 2 * n, gold: 300 * (n + 1) };
+};
+
+/** Itens forjados que existem: no inventário e nos heróis vivos. */
+export function forgedItems(state: GameState): { item: EquipItem; hero: Hero | null }[] {
+  return [
+    ...state.heroes.filter((h) => h.alive).flatMap((hero) => [hero.equipment.weapon, hero.equipment.armor].filter((i) => i.id).map((item) => ({ item, hero }))),
+    ...state.items.map((item) => ({ item, hero: null })),
+  ];
+}
+
+/** Motivo pelo qual o item não pode ser aprimorado, ou null. */
+export function upgradeError(state: GameState, itemId: string): string | null {
+  const found = forgedItems(state).find((f) => f.item.id === itemId);
+  if (!found) return 'Item não encontrado.';
+  const { item, hero } = found;
+  if (item.quality === 'lendaria') return 'Já é Lendária.';
+  if ((item.upgrades ?? 0) >= MAX_UPGRADES) return `Limite de ${MAX_UPGRADES} aprimoramentos.`;
+  if (hero && state.expedition?.heroIds.includes(hero.id)) return `${hero.name} está na Torre.`;
+  const cost = upgradeCost(item);
+  const c = state.currency;
+  if (c.ferro < cost.ferro || c.cristal < cost.cristal || c.gold < cost.gold) return 'Faltam materiais.';
+  return null;
+}
+
+/** Qualidade depois do aprimoramento: nunca piora e sobe no máximo um nível. */
+export const upgradedQuality = (from: ItemQuality | undefined, rolled: ItemQuality): ItemQuality =>
+  QUALITIES[Math.min(qualityRank(from) + 1, Math.max(qualityRank(from), qualityRank(rolled)))];
+
+/** Reaquece um item forjado: paga, bate de novo e talvez suba a qualidade. */
+export function upgradeItem(state: GameState, itemId: string, strikes: StrikeResult[], now = Date.now()): GameState {
+  if (upgradeError(state, itemId)) return state;
+  const old = forgedItems(state).find((f) => f.item.id === itemId)!.item;
+  const from = old.quality ?? 'comum';
+  const quality = upgradedQuality(from, qualityFromStrikes(strikes));
+  const base = RECIPES.find((r) => r.name === old.name && r.slot === old.slot)?.bonus ?? stripQuality(old.bonus, from);
+  const item: EquipItem = { ...old, quality, upgrades: (old.upgrades ?? 0) + 1, bonus: quality === from ? old.bonus : applyQuality(base, quality) };
+  const cost = upgradeCost(old);
+  const c = state.currency;
+  const swap = (i: EquipItem) => (i.id === itemId ? item : i);
+  const s: GameState = {
+    ...state,
+    currency: { ...c, ferro: c.ferro - cost.ferro, cristal: c.cristal - cost.cristal, gold: c.gold - cost.gold },
+    items: state.items.map(swap),
+    heroes: state.heroes.map((h) =>
+      h.equipment.weapon.id === itemId || h.equipment.armor.id === itemId
+        ? { ...h, equipment: { ...h.equipment, weapon: swap(h.equipment.weapon), armor: swap(h.equipment.armor) } }
+        : h,
+    ),
+  };
+  return quality === from
+    ? addLog(s, `${item.name} voltou da fornalha sem melhorar: segue ${QUALITY_NAME[quality]}.`, 'warn', now)
+    : addLog(s, `${item.name} aprimorada para ${QUALITY_NAME[quality]}!`, 'success', now);
 }
 
 /** Relíquia do Caído: um slot extra, uma relíquia por herói. */

@@ -1,6 +1,6 @@
 import type { BuildingId, GameState, Hero } from '../../types';
 import { RARITY_INFO } from '../../data/heroData';
-import { attackFrame, gearOf, heroSprite, type Anim } from '../heroSprite';
+import { attackFrame, drawWeaponQuality, gearOf, heroSprite, type Anim } from '../heroSprite';
 import { drawAura } from '../aura';
 import { Particles } from '../particles';
 import { AgentSystem, type Agent } from './agents';
@@ -340,6 +340,7 @@ export class IslandScene {
     if (held) ctx.rotate(Math.sin(this.t * 5) * 0.22);
     if (a.facing < 0) ctx.scale(-1, 1);
     ctx.drawImage(spr, -8, 0);
+    drawWeaponQuality(ctx, spr, h.equipment.weapon.quality, -8, 0, this.t + a.slot);
     ctx.restore();
     // marcador de raridade alta
     if (h.rarity >= 4 && !held) px(ctx, a.x, a.y - 18, 1, 1, RARITY_INFO[h.rarity].color);
@@ -360,6 +361,7 @@ export class IslandScene {
     if ((u.side === 'enemy' ? -u.facing : u.facing) < 0) ctx.scale(-1, 1);
     const h = spr.height - (wading ? 4 : 0);
     ctx.drawImage(spr, 0, 0, spr.width, h, Math.round(-spr.width / 2), wading ? 3 : 0, spr.width, h);
+    if (hero && !u.down) drawWeaponQuality(ctx, spr, hero.equipment.weapon.quality, -8, wading ? 3 : 0, this.t);
     ctx.restore();
     if (wading) px(ctx, u.x - 6 - (Math.sin(this.t * 8) > 0 ? 1 : 0), u.y, 13, 1, '#dbeefe');
     if (!u.down) {

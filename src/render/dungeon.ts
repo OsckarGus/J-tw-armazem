@@ -1,5 +1,5 @@
 import type { BattleEngine, BattleEvent, Unit } from '../game/battle/engine';
-import { attackFrame, castFrame, gearOf, heroSprite, trailColor, type Anim } from './heroSprite';
+import { attackFrame, castFrame, drawWeaponQuality, gearOf, heroSprite, trailColor, type Anim } from './heroSprite';
 import { drawAura } from './aura';
 import { monsterSprite } from './monsterSprite';
 import { Particles } from './particles';
@@ -82,6 +82,7 @@ export class DungeonRenderer {
       const r = casting ? 34 : u.boss ? 40 : 20;
       L.add({ x: u.x - cam, y: u.y - (u.boss ? 22 : 11), r, color: u.boss ? torch : '#000000', intensity: casting ? 0.8 : 0.55 }, this.t);
     }
+    for (const h of alive) if (h.hero?.equipment.weapon.quality === 'lendaria') L.add({ x: h.x + 6 - cam, y: h.y - 10, r: 24, color: '#fde047', intensity: 0.6, flicker: 0.06 }, this.t);
     for (const p of this.eng.projectiles) if (p.magic) L.add({ x: p.x - cam, y: p.y, r: 20, color: p.color, intensity: 0.9 }, this.t);
     for (const f of this.flashes) {
       f.t += dt;
@@ -369,6 +370,7 @@ export class DungeonRenderer {
     if (u.fleeing) ctx.scale(-1, 1);
     if (u.attackT > 0 && !u.dead && (u.hero || u.echo)) this.drawTrail(ctx, u);
     ctx.drawImage(spr, (-w * scale) / 2, -h * scale + 1, w * scale, h * scale);
+    if (u.hero && !u.dead) drawWeaponQuality(ctx, spr, u.hero.equipment.weapon.quality, -w / 2, -h + 1, this.t + u.formX);
     ctx.restore();
     ctx.globalAlpha = 1;
 

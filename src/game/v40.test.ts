@@ -8,6 +8,10 @@ import { DEFENSE_MAP, simulateDefense } from './invasion/defense';
 import * as islandMap from './islandMap';
 import { BONFIRE, BRIDGES, BUILDINGS, HILL, ISLAND_H, ISLAND_W, PATHS, PORTAL, RIVER, bridgeRoute, crossesRiver, riverX, type Point } from './islandMap';
 import { Ground, getIslandMap, groundAt, isWalkable, randomWalkPoint } from '../render/island/layout';
+import { RECIPES } from '../data/forge';
+import { MAX_UPGRADES, advanceForge, makeItem, startForgeJob, upgradeCost, upgradeError, upgradeItem } from './forge';
+import { QUALITIES, applyQuality, qualityFromStrikes, stripQuality, type StrikeResult } from './forgeQuality';
+import { TemperRun } from '../render/forgeMinigame';
 import { nightLevel } from '../render/island/nature';
 
 const party = (n: number): Hero[] => {
@@ -125,5 +129,114 @@ describe('poderes do Mestre', () => {
     expect(powerError(s, 'chuva', null, 0)).toContain('Energia do Mestre');
     expect(usePower(s, 'chuva', null, 0)).toBe(s);
     expect(powerError(base(2, 0), 'bencao', 'h0', 0)).toContain('Energia do Mestre');
+  });
+});
+
+const MISS: StrikeResult = { hit: false, perfect: false };
+const HIT: StrikeResult = { hit: true, perfect: false };
+const PERFECT: StrikeResult = { hit: true, perfect: true };
+
+describe('forja com qualidade', () => {
+  const rich = (s: GameState): GameState => ({ ...s, currency: { ...s.currency, ferro: 100, cristal: 100, gold: 10000 } });
+
+  it('as marteladas definem a qualidade em todas as combinações', () => {
+    const kinds = [MISS, HIT, PERFECT];
+    for (const a of kinds) for (const b of kinds) for (const c of kinds) {
+      const s = [a, b, c];
+      const hits = s.filter((x) => x.hit).length;
+      const want = hits < 2 ? 'comum' : hits === 2 ? 'refinada' : s.every((x) => x.perfect) ? 'lendaria' : 'obra_prima';
+      expect(qualityFromStrikes(s)).toBe(want);
+    }
+    expect(qualityFromStrikes([])).toBe('comum');
+  });
+
+  it('cada qualidade supera a anterior; comum = V3 e lendária fica perto de 1,75x', () => {
+    for (const r of RECIPES) {
+      expect(makeItem(r).bonus).toEqual(r.bonus);
+      const made = QUALITIES.map((q) => makeItem(r, q));
+      for (let i = 1; i < made.length; i++) {
+        for (const k of Object.keys(r.bonus) as (keyof typeof r.bonus)[]) expect(made[i].bonus[k]!).toBeGreaterThanOrEqual(made[i - 1].bonus[k]!);
+        expect(made[i].bonus).not.toEqual(made[i - 1].bonus);
+        expect(stripQuality(made[i].bonus, QUALITIES[i])).toEqual(r.bonus);
+      }
+    }
+    expect(applyQuality({ atk: 12 }, 'lendaria').atk).toBe(21);
+  });
+
+  it('a encomenda guarda a qualidade do minigame até o item ficar pronto', () => {
+    let s = startForgeJob(rich(base(1)), 'espada_aco', null, 'obra_prima', 0);
+    expect(s.forge.job?.quality).toBe('obra_prima');
+    s = advanceForge(s, 999, 0);
+    expect(s.items[0]).toMatchObject({ quality: 'obra_prima', upgrades: 0, bonus: applyQuality({ atk: 12, agi: 2 }, 'obra_prima') });
+  });
+
+  it('aprimorar cobra materiais, sobe no máximo 1 nível e para em 3', () => {
+    const item = makeItem(RECIPES[0]);
+    let s: GameState = { ...rich(base(1)), items: [item] };
+    expect(upgradeCost(item)).toEqual({ ferro: 4, cristal: 0, gold: 300 });
+    s = upgradeItem(s, item.id!, [PERFECT, PERFECT, PERFECT], 0);
+    expect(s.items[0]).toMatchObject({ quality: 'refinada', upgrades: 1, bonus: applyQuality(RECIPES[0].bonus, 'refinada') });
+    expect(s.currency).toMatchObject({ ferro: 96, cristal: 100, gold: 9700 });
+    s = upgradeItem(s, item.id!, [MISS, MISS, MISS], 0); // falhou: paga, mas não piora
+    expect(s.items[0]).toMatchObject({ quality: 'refinada', upgrades: 2 });
+    expect(s.currency).toMatchObject({ ferro: 90, cristal: 98, gold: 9100 });
+    s = upgradeItem(s, item.id!, [HIT, HIT, HIT], 0);
+    expect(s.items[0]).toMatchObject({ quality: 'obra_prima', upgrades: MAX_UPGRADES });
+    expect(upgradeError(s, item.id!)).toContain('Limite');
+    expect(upgradeItem(s, item.id!, [PERFECT, PERFECT, PERFECT], 0)).toBe(s);
+  });
+
+  it('aprimora item equipado; recusa sem materiais, lendária e herói na Torre', () => {
+    const item = makeItem(RECIPES[4], 'obra_prima');
+    const eq = (s: GameState): GameState => ({ ...s, heroes: s.heroes.map((h) => ({ ...h, equipment: { ...h.equipment, armor: item } })) });
+    const s = upgradeItem(eq(rich(base(1))), item.id!, [PERFECT, PERFECT, PERFECT], 0);
+    expect(s.heroes[0].equipment.armor.quality).toBe('lendaria');
+    expect(upgradeError(s, item.id!)).toContain('Lendária');
+    const poor = eq(base(1));
+    expect(upgradeError(poor, item.id!)).toContain('materiais');
+    expect(upgradeItem(poor, item.id!, [HIT, HIT, HIT], 0)).toBe(poor);
+    const away: GameState = { ...eq(rich(base(1))), expedition: { floor: 1, heroIds: ['h0'], seed: 1, startedAt: 0, phase: 'battle' } };
+    expect(upgradeError(away, item.id!)).toContain('Torre');
+  });
+});
+
+describe('minigame de têmpera', () => {
+  it('golpe no centro é perfeito, na zona é acerto e fora dela é erro', () => {
+    const at = (off: number) => {
+      const r = new TemperRun(30, 4);
+      r.pos = r.center + off * r.half;
+      return r.strike();
+    };
+    expect(at(0)).toEqual(PERFECT);
+    expect(at(0.8)).toEqual(HIT);
+    expect(at(-0.8)).toEqual(HIT);
+    expect(at(1.2)).toEqual(MISS);
+  });
+
+  it('cursor não sai da barra, acelera a cada golpe e termina no terceiro', () => {
+    const r = new TemperRun(40, 9);
+    const speeds: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      speeds.push(r.speed);
+      for (let k = 0; k < 200; k++) {
+        r.update(0.016);
+        expect(r.pos >= 0 && r.pos <= 1).toBe(true);
+      }
+      r.strike();
+      r.strike(); // durante a pausa não conta
+      expect(r.strikes).toHaveLength(i + 1);
+    }
+    expect(speeds[2]).toBeGreaterThan(speeds[1]);
+    expect(speeds[1]).toBeGreaterThan(speeds[0]);
+    expect(r.done).toBe(true);
+  });
+
+  it('receita mais trabalhosa tem zona menor; desistir conta como erro', () => {
+    expect(new TemperRun(50).half).toBeLessThan(new TemperRun(30).half);
+    const r = new TemperRun(30);
+    r.pos = r.center;
+    r.strike();
+    expect(qualityFromStrikes(r.giveUp())).toBe('comum');
+    expect(r.strikes).toHaveLength(3);
   });
 });

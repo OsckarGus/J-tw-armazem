@@ -21,7 +21,11 @@ export interface SpriteOpts {
 }
 
 /** Visual do equipamento atual do herói (itens forjados). */
-export const gearOf = (h: Pick<Hero, 'equipment'>): Gear => ({ weapon: h.equipment.weapon.style, armor: h.equipment.armor.style });
+export const gearOf = (h: Pick<Hero, 'equipment'>): Gear => ({
+  weapon: h.equipment.weapon.style,
+  armor: h.equipment.armor.style,
+  quality: h.equipment.weapon.quality,
+});
 
 const STYLE_COLORS: Partial<Record<WeaponStyle, { w: string; g: string; k: string }>> = {
   aco: { w: '#bfdbfe', g: '#475569', k: '#3f2a1d' },
@@ -54,7 +58,11 @@ function colorsFor(a: Appearance, isGray: boolean, gear?: Gear): Record<string, 
     L: '#5c3d2e', B: '#3b2a20', W: '#d6dbe3', V: '#94a3b8', G: '#fbbf24', K: '#8b5a2b', P: '#d1d5db', O: '#0b0b12',
   };
   const st = gear?.weapon && STYLE_COLORS[gear.weapon];
-  if (st) Object.assign(map, st, { v: shade(st.w, -0.3) });
+  if (st) {
+    // Lendária: lâmina banhada em ouro
+    const w = gear?.quality === 'lendaria' ? mix(st.w, '#fde047', 0.55) : st.w;
+    Object.assign(map, st, { w, v: shade(w, -0.3) });
+  }
   if (isGray) for (const k of Object.keys(map)) if (k !== 'O') map[k] = gray(map[k]);
   return map;
 }
@@ -65,6 +73,8 @@ export const attackFrame = (attackT: number) => (attackT > 0.19 ? 0 : attackT > 
 export const castFrame = (castT: number) => (castT > 0.33 ? 0 : castT > 0.18 ? 1 : 2);
 
 const cache = new Map<string, HTMLCanvasElement>();
+/** Pixels da lâmina de cada sprite com arma forjada (para os brilhos de qualidade). */
+const blades = new WeakMap<HTMLCanvasElement, { x: number; y: number }[]>();
 
 /** Sprite do herói (canvas em cache, 1 px = 1 pixel lógico). */
 export function heroSprite(a: Appearance, cls: HeroClass, o: SpriteOpts): HTMLCanvasElement {
@@ -76,8 +86,42 @@ export function heroSprite(a: Appearance, cls: HeroClass, o: SpriteOpts): HTMLCa
   ].join('|');
   let c = cache.get(key);
   if (!c) {
-    c = paint(outline(buildHeroGrid(a, cls, { size: o.size, anim, frame, blink: o.blink, gear: o.gear })), colorsFor(a, !!o.gray, o.gear));
+    const grid = buildHeroGrid(a, cls, { size: o.size, anim, frame, blink: o.blink, gear: o.gear });
+    c = paint(outline(grid), colorsFor(a, !!o.gray, o.gear));
+    if (o.gear?.quality === 'obra_prima' || o.gear?.quality === 'lendaria') {
+      blades.set(c, grid.flatMap((row, y) => row.flatMap((ch, x) => (ch === 'w' ? [{ x, y }] : []))));
+    }
     cache.set(key, c);
   }
   return c;
+}
+
+/**
+ * Brilho da arma por cima do sprite já desenhado em (x, y), na mesma transformação.
+ * Obra-Prima: 1 pixel piscando que corre pela lâmina. Lendária: brilho dourado e 2 faíscas em órbita.
+ */
+export function drawWeaponQuality(ctx: CanvasRenderingContext2D, spr: HTMLCanvasElement, quality: ItemQuality | undefined, x: number, y: number, t: number, scale = 1) {
+  const cells = blades.get(spr);
+  if (!cells?.length) return;
+  const dot = (cx: number, cy: number, c: string, s = 1) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(x + Math.round(cx) * scale, y + Math.round(cy) * scale, s * scale, s * scale);
+  };
+  const beat = t * 1.6;
+  const lit = cells[Math.abs(Math.floor(beat) * 7) % cells.length];
+  if (beat - Math.floor(beat) < 0.35) dot(lit.x, lit.y, '#ffffff');
+  if (quality !== 'lendaria') return;
+  // halo de 1 px que acompanha o contorno da lâmina
+  const own = new Set(cells.map((c) => c.y * 64 + c.x));
+  const halo = new Set<number>();
+  for (const c of cells) for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const k = (c.y + dy) * 64 + c.x + dx;
+    if (!own.has(k)) halo.add(k);
+  }
+  const glow = `rgba(253,224,71,${0.34 + 0.16 * Math.sin(t * 4)})`;
+  for (const k of halo) dot(((k % 64) + 64) % 64, Math.floor(k / 64), glow);
+  const cx = cells.reduce((s, c) => s + c.x, 0) / cells.length;
+  const cy = cells.reduce((s, c) => s + c.y, 0) / cells.length;
+  const r = spr.width * 0.26;
+  for (const o of [0, Math.PI]) dot(cx + Math.cos(t * 4 + o) * r, cy + Math.sin(t * 4 + o) * r * 0.8, o ? '#fffbeb' : '#fde047', spr.width > 16 ? 2 : 1);
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { Appearance, HeroClass } from '../../types';
-import { FRAME_COUNT, heroSprite, type Gear } from '../../render/heroSprite';
+import { FRAME_COUNT, drawWeaponQuality, heroSprite, type Gear } from '../../render/heroSprite';
 import { auraColor } from '../../render/aura';
 import type { Rarity } from '../../types';
 
@@ -47,6 +47,7 @@ export function HeroAvatar({ appearance, heroClass, scale = 2, animated = false,
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.fillRect(8 * scale, 31 * scale, 16 * scale, 2 * scale);
       ctx.drawImage(spr, 0, 0, 32 * scale, 32 * scale);
+      if (animated && !gray) drawWeaponQuality(ctx, spr, gear?.quality, 0, 0, t / 1000, scale);
       if (animated || aura) raf = requestAnimationFrame(draw);
     };
     draw(performance.now());

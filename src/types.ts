@@ -40,6 +40,10 @@ export interface EquipItem {
   style?: WeaponStyle;
   slot?: 'weapon' | 'armor';
   classes?: HeroClass[];
+  /** Qualidade da têmpera (V4.0). Itens iniciais não têm. */
+  quality?: ItemQuality;
+  /** Quantas vezes já foi aprimorado. */
+  upgrades?: number;
 }
 
 export interface Relic {
@@ -183,6 +187,8 @@ export interface ForgeJob {
   progress: number;
   /** Herói que vai receber o item ao terminar (opcional). */
   forHeroId: string | null;
+  /** Decidida no minigame de têmpera, antes de pagar. */
+  quality: ItemQuality;
 }
 
 export interface MasterState {
