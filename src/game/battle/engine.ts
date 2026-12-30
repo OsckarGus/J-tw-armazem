@@ -1,4 +1,4 @@
-import type { Hero } from '../../types';
+import type { Hero, TacticResult } from '../../types';
 import { CLASS_INFO } from '../../data/heroData';
 import { BOSSES, CHAPTER_BOSS_MULT, ELITE_MULT, MONSTERS, type BossKind, type MonsterKind } from '../../data/monsters';
 import { SKILLS, type SkillDef } from '../../data/skills';
@@ -93,6 +93,8 @@ export interface BattleOptions {
   echoes?: { name: string; heroClass: Hero['heroClass']; appearance: Hero['appearance'] }[];
   /** Recarga das Ordens do Mestre (Tática reduz). */
   orderCooldown?: number;
+  /** Preparação Tática feita antes do chefe. */
+  tactic?: TacticResult;
 }
 
 export interface Projectile {
@@ -168,7 +170,7 @@ export class BattleEngine {
       st.def *= 1 + PARTNER_BONUS;
     }
     const info = CLASS_INFO[h.heroClass];
-    const start = st.hp * (0.6 + 0.4 * (h.energy / 100));
+    const start = st.hp * (0.6 + 0.4 * (h.energy / 100)) * (this.opts.tactic?.startHp?.[h.id] ?? 1);
     return {
       id: `u${this.nextId++}`, side: 'hero', name: h.name, hero: h, boss: false,
       x: formX, y: LANES[i % LANES.length],
@@ -235,6 +237,9 @@ export class BattleEngine {
   private spawnNextWave() {
     this.waveIndex++;
     const total = this.cfg.waves.length;
+    const tactic = this.opts.tactic;
+    // ondas já repelidas no Cerco
+    if (this.waveIndex === 0 && tactic?.skipWaves) this.waveIndex = Math.min(total, tactic.skipWaves);
     const right = this.camX + 340;
     if (this.waveIndex < total) {
       const echoes = this.cfg.chapter === 6 ? this.opts.echoes ?? [] : [];
@@ -260,6 +265,11 @@ export class BattleEngine {
       if (boss && CHAPTER_BOSS_KINDS.has(kind)) {
         u.hp = u.maxHp = u.maxHp * CHAPTER_BOSS_MULT.hp;
         u.atk *= CHAPTER_BOSS_MULT.atk;
+      }
+      if (boss && tactic) {
+        u.hp = u.maxHp = u.maxHp * (tactic.bossHpMult ?? 1);
+        u.atk *= tactic.bossAtkMult ?? 1;
+        if (tactic.firstStrike) for (const h of this.heroes) h.cd = 0;
       }
       this.units.push(u);
       this.events.push({ type: 'wave', index: this.waveIndex, total, boss, elite: !boss });

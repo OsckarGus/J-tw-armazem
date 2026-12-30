@@ -12,7 +12,12 @@ import {
 import { hashString, mulberry32 } from './rng';
 import { advanceTime, assignTask } from './simulation';
 import { createInitialState } from './state';
-import { canJoin, resolveExpedition } from './tower';
+import { simulateBattle, BattleEngine } from './battle/engine';
+import { battleOptionsFor } from './battleOptions';
+import { siegeSnapshot, simulateSiege, type SiegeRole } from './tactics/siege';
+import { MAX_ALERT, RUSH_ALERT, START_ALERT, stealthChance, stealthResult, stealthStep, startStealth, type StealthRun } from './tactics/stealth';
+import { beginTactic, finishTactic, tacticError, tacticFor } from './tactics/tactics';
+import { canJoin, floorConfig, resolveExpedition, startExpedition } from './tower';
 
 const CLS = ['escudeiro', 'guerreiro', 'arqueiro', 'mago', 'assassino'] as const;
 const HOUR = 3600_000;
@@ -221,5 +226,123 @@ describe('a Torre não mudou com a morte centralizada', () => {
     const r = resolveExpedition(s, outcome, ['h1'], false, 1000);
     expect(r.lastResult!.relicIds).toHaveLength(1);
     expect(hashString(project(r))).toBe(print);
+  });
+});
+
+describe('Reconhecimento Furtivo', () => {
+  const heroes = squad(5, 15, 3, 4);
+  const play = (seed: number, c: 'sombras' | 'distracao' | 'avancar') => {
+    let r = startStealth(heroes, 5, seed);
+    while (!r.done) r = stealthStep(r, c);
+    return r;
+  };
+  it('é determinístico e a chance cresce com AGI e INT', () => {
+    expect(play(7, 'sombras')).toEqual(play(7, 'sombras'));
+    const base = startStealth(heroes, 5, 1);
+    expect(stealthChance({ ...base, agi: 80 }, 'sombras')).toBeGreaterThan(stealthChance({ ...base, agi: 10 }, 'sombras'));
+    expect(stealthChance({ ...base, int: 80 }, 'distracao')).toBeGreaterThan(stealthChance({ ...base, int: 10 }, 'distracao'));
+    expect(stealthChance({ ...base, agi: 1e6 }, 'sombras')).toBe(0.92);
+  });
+  it('cinco sucessos dão a vantagem', () => {
+    let run: StealthRun | undefined;
+    for (let s = 1; s < 60 && !run; s++) {
+      const r = play(s, 'distracao');
+      if (r.steps.every((x) => x.success)) run = r;
+    }
+    expect(run!.steps).toHaveLength(5);
+    expect(run!.steps.every((x) => x.alert >= 5 && x.alert <= 10)).toBe(true);
+    expect(stealthResult(run!)).toEqual({ kind: 'furtivo', bossHpMult: 0.85, firstStrike: true });
+  });
+  it('alerta 100 é detecção e encerra', () => {
+    const r = stealthStep({ ...startStealth(heroes, 5, 1), alert: 95 }, 'avancar');
+    expect(r).toMatchObject({ alert: MAX_ALERT, detected: true, done: true });
+    expect(stealthResult(r)).toEqual({ kind: 'furtivo', bossAtkMult: 1.1 });
+    expect(stealthStep(r, 'sombras')).toBe(r);
+  });
+  it('avançar soma sempre 18, e só correr não basta', () => {
+    for (let s = 0; s < 10; s++) expect(stealthStep(startStealth(heroes, 5, s), 'avancar').alert).toBe(START_ALERT + RUSH_ALERT);
+    expect(play(1, 'avancar').detected).toBe(true);
+  });
+});
+
+describe('Cerco de Ondas', () => {
+  const snap = siegeSnapshot(squad(5, 15, 3, 4));
+  const good: Record<string, SiegeRole> = { h0: 'defesa', h1: 'defesa', h2: 'area', h3: 'area', h4: 'suporte' };
+  const loss = (r: { hpLoss: Record<string, number> }) => Object.values(r.hpLoss).reduce((a, b) => a + b, 0);
+  it('sem defesa perde tudo; bem distribuído repele as 3', () => {
+    const none = Object.fromEntries(snap.map((h) => [h.heroId, 'area' as const]));
+    for (let s = 0; s < 8; s++) {
+      expect(simulateSiege(none, snap, 5, s).repelled).toBe(0);
+      expect(simulateSiege(good, snap, 5, s).repelled).toBe(3);
+    }
+  });
+  it('suporte reduz a perda e ninguém morre', () => {
+    expect(loss(simulateSiege(good, snap, 5, 3))).toBeLessThan(loss(simulateSiege({ ...good, h4: 'area' }, snap, 5, 3)));
+    for (const v of Object.values(simulateSiege(good, snap, 50, 3).hpLoss)) expect(v).toBeLessThan(1);
+  });
+});
+
+describe('Táticas na batalha', () => {
+  const heroes = squad(5, 22, 3, 11);
+  const boss = (eng: BattleEngine) => {
+    while (!eng.finalSpawned && !eng.done) eng.update(1 / 30);
+    return eng.boss!;
+  };
+  it('o chefe nasce com 85% do HP e o grupo ataca primeiro', () => {
+    const base = boss(new BattleEngine(heroes, 5, 7));
+    const eng = new BattleEngine(heroes, 5, 7, { tactic: { kind: 'furtivo', bossHpMult: 0.85, firstStrike: true } });
+    expect(boss(eng).maxHp).toBeCloseTo(base.maxHp * 0.85, 6);
+    expect(eng.heroes.filter((h) => !h.dead).every((h) => h.cd === 0)).toBe(true);
+    expect(boss(new BattleEngine(heroes, 5, 7, { tactic: { kind: 'furtivo', bossAtkMult: 1.1 } })).atk).toBeCloseTo(base.atk * 1.1, 6);
+  });
+  it('pula as ondas repelidas e entra com a vida que sobrou', () => {
+    const eng = new BattleEngine(heroes, 5, 7, { tactic: { kind: 'cerco', skipWaves: 2, startHp: { h0: 0.5 } } });
+    const full = new BattleEngine(heroes, 5, 7);
+    const hp = (e: BattleEngine) => e.heroes.find((u) => u.hero!.id === 'h0')!.hp;
+    expect(hp(eng)).toBeCloseTo(hp(full) * 0.5, 6);
+    let waves = 0;
+    while (!eng.finalSpawned && !eng.done) {
+      eng.update(1 / 30);
+      waves += eng.events.filter((e) => e.type === 'wave' && !e.boss).length;
+      eng.events.length = 0;
+    }
+    expect(waves).toBe(floorConfig(5).waves.length - 2);
+  });
+  // [heróis, nível, estrelas, andar, semente] → [desfecho, mortos, tempo em ms], medidos na V4.0
+  it.each([
+    [[5, 22, 3, 5, 11], ['victory', '', 36333]],
+    [[5, 30, 4, 10, 22], ['victory', '', 45367]],
+    [[4, 8, 2, 3, 33], ['victory', '', 37367]],
+    [[5, 45, 5, 20, 44], ['victory', 'h0,h1,h4', 54233]],
+    [[5, 80, 7, 50, 55], ['victory', '', 51500]],
+  ] as const)('sem tática, idêntica à V4.0: %j', ([n, lv, r, floor, sd], expected) => {
+    const b = simulateBattle(squad(n, lv, r, sd), floor, sd * 101, { difficulty: 'inferno' });
+    expect([b.phase, b.deadIds.join(), Math.round(b.time * 1000)]).toEqual(expected);
+  });
+});
+
+describe('Preparação antes do chefe', () => {
+  const s0 = withHeroes(squad(5, 22, 3, 11));
+  const s: GameState = { ...s0, tower: { ...s0.tower, unlocked: 6 } };
+  const ids = ['h0', 'h1', 'h2'];
+  const win = { kind: 'furtivo', bossHpMult: 0.85, firstStrike: true } as const;
+  it('só em andar de chefe, uma por expedição, e abandonar conta como detecção', () => {
+    expect(tacticError(s, 6, ids)).toMatch(/chefe/);
+    const open = beginTactic(s, 5, ids, null);
+    expect(tacticFor(open, 5, ids)).toEqual({ kind: 'furtivo', bossAtkMult: 1.1 });
+    expect(beginTactic(open, 5, ids, win)).toBe(open);
+    const done = finishTactic(open, win);
+    expect(tacticFor(done, 5, ids)).toEqual(win);
+    expect(finishTactic(done, { kind: 'furtivo', bossAtkMult: 1.1 })).toBe(done);
+    // outro grupo não aproveita
+    expect(tacticFor(done, 5, ['h0', 'h1'])).toBeUndefined();
+  });
+  it('vai junto na expedição e chega ao motor', () => {
+    const done = beginTactic(s, 5, ids, win);
+    const exp = startExpedition(done, 5, ids, tacticFor(done, 5, ids), 1000);
+    expect(exp.expedition!.tactic).toEqual(win);
+    expect(exp.tactic).toBeNull();
+    expect(battleOptionsFor(exp, ids).tactic).toEqual(win);
+    expect('tactic' in startExpedition(s, 5, ids, undefined, 1000).expedition!).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import type { BuildingId, ExpeditionResult, GameState, Hero } from '../types';
+import type { BuildingId, ExpeditionResult, GameState, Hero, TacticResult } from '../types';
 import { killHeroes } from './death';
 import { DIFFICULTIES, type Difficulty } from '../data/difficulty';
 import { BOSSES, CHAPTER_ELITE, CHAPTER_MONSTERS, MONSTERS, type BossKind, type MonsterKind } from '../data/monsters';
@@ -75,7 +75,7 @@ export function canJoin(hero: Hero, state: GameState): string | null {
   return null;
 }
 
-export function startExpedition(state: GameState, floor: number, heroIds: string[], now = Date.now()): GameState {
+export function startExpedition(state: GameState, floor: number, heroIds: string[], tactic?: TacticResult, now = Date.now()): GameState {
   if (state.expedition || floor > state.tower.unlocked || floor < 1) return state;
   const ids = heroIds.filter((id) => {
     const h = state.heroes.find((x) => x.id === id);
@@ -84,7 +84,8 @@ export function startExpedition(state: GameState, floor: number, heroIds: string
   if (!ids.length) return state;
   const s: GameState = {
     ...state,
-    expedition: { floor, heroIds: ids, seed: (now ^ (floor * 2654435761)) >>> 0, startedAt: now, phase: 'marching' },
+    expedition: { floor, heroIds: ids, seed: (now ^ (floor * 2654435761)) >>> 0, startedAt: now, phase: 'marching', ...(tactic ? { tactic } : {}) },
+    tactic: null, // a próxima expedição pode preparar de novo
     lastResult: null,
   };
   return addLog(s, `Expedição ao Andar ${floor} iniciada com ${ids.length} herói(s). Sigam até o Portal.`, 'warn', now);

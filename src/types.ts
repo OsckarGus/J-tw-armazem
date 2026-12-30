@@ -153,12 +153,34 @@ export interface MemorialEntry {
   place?: string;
 }
 
+/** Preparação Tática antes do chefe (V5.0): vira modificador da batalha. */
+export interface TacticResult {
+  kind: 'furtivo' | 'cerco';
+  bossHpMult?: number;
+  bossAtkMult?: number;
+  /** Os heróis atacam assim que o chefe aparece. */
+  firstStrike?: boolean;
+  skipWaves?: number;
+  /** Vida inicial de cada herói (fração). */
+  startHp?: Record<string, number>;
+}
+
+/** Tentativa já feita, à espera da expedição (só vale para este andar e grupo). */
+export interface PendingTactic {
+  floor: number;
+  heroIds: string[];
+  result: TacticResult;
+  /** Reconhecimento ainda em curso: abandonar conta como detecção. */
+  open: boolean;
+}
+
 export interface Expedition {
   floor: number;
   heroIds: string[];
   seed: number;
   startedAt: number;
   phase: 'marching' | 'battle';
+  tactic?: TacticResult;
 }
 
 export interface ExpeditionResult {
@@ -302,6 +324,7 @@ export interface GameState {
     monthsClosed: string[];
   };
   /** Operações longas fora da ilha (V5.0). */
+  tactic: PendingTactic | null;
   operations: { active: Operation[]; reports: OperationReport[] };
   expedition: Expedition | null;
   lastResult: ExpeditionResult | null;
