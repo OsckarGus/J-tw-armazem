@@ -10,6 +10,7 @@ import { Modal } from '../ui/Modal';
 import { Bar } from '../ui/Bar';
 import { Stars } from '../ui/Stars';
 import { FeatsTimeline, ScarList } from './FeatsTimeline';
+import { HeroBody } from './HeroBody';
 import { HeroPortrait } from './HeroPortrait';
 import { TaskButtons } from './TaskButtons';
 import { EquipmentSection } from './EquipmentSection';
@@ -50,7 +51,10 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
               className={`relative w-full rounded-xl border-2 bg-[radial-gradient(circle_at_50%_60%,#1d2536,#07090f)] p-2 ${hero.alive && hero.rarity >= 7 ? 'prism-border' : hero.alive && hero.rarity >= 4 ? 'glow-pulse' : ''}`}
               style={{ borderColor: hero.alive ? r.color : '#3f3f46' }}
             >
-              <HeroPortrait hero={hero} />
+              <HeroBody hero={hero} />
+              <div className="pointer-events-none absolute top-3 right-3 w-[68px] overflow-hidden rounded-full border-2 bg-ink-950" style={{ borderColor: r.color }}>
+                <HeroPortrait hero={hero} />
+              </div>
               <div className="absolute top-3 left-3 chip bg-ink-950/80" style={{ color: r.color }}>{r.label}</div>
               {!hero.alive && <div className="absolute inset-x-0 bottom-3 text-center font-mono text-sm font-bold tracking-[0.3em] text-red-400">✝ MORTO</div>}
             </div>

@@ -15,9 +15,13 @@ const TIER_TINT = ['#000000', '#67e8f9', '#f97316', '#38bdf8', '#a855f7', '#d6d3
 
 const cache = new Map<string, HTMLCanvasElement>();
 
-/** Sprite de monstro (24×24) ou chefe (32×32), virado para a direita, em cache. */
+/** Frame do golpe conforme `attackT`: recua no preparo e bate. */
+export const monsterAttackFrame = (attackT: number) => (attackT > 0.17 ? 0 : 1);
+
+/** Sprite de monstro (32×32) ou chefe (48×48), virado para a direita, em cache. */
 export function monsterSprite(kind: MonsterKind | BossKind, tier: number, flash = false, anim: MonsterAnim = 'idle', frame = 0): HTMLCanvasElement {
-  const f = frame % MONSTER_FRAMES[anim];
+  const n = MONSTER_FRAMES[anim];
+  const f = ((frame % n) + n) % n;
   const key = `${kind}|${tier}|${flash ? 1 : 0}|${anim}|${f}`;
   let c = cache.get(key);
   if (c) return c;
@@ -31,7 +35,7 @@ export function monsterSprite(kind: MonsterKind | BossKind, tier: number, flash 
   if (kind === 'skeleton') colors.W = mix('#e7e5e4', TIER_TINT[tier % TIER_TINT.length], tier ? 0.2 : 0);
   if (kind === 'skeleton') colors.w = shade(colors.W, -0.3);
   if (flash) for (const k of Object.keys(colors)) if (k !== 'O') colors[k] = '#ffffff';
-  c = paint(outline(buildMonsterGrid(kind, anim, f)), colors);
+  c = paint(outline(buildMonsterGrid(kind, anim, f, 'heroic')), colors);
   cache.set(key, c);
   return c;
 }

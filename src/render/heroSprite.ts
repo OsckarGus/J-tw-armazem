@@ -1,4 +1,5 @@
 import type { Appearance, Hero, HeroClass, ItemQuality, ScarKind, WeaponStyle } from '../types';
+import { prefersReducedMotion } from './lighting';
 import { HAIRS, OUTFITS, SKINS, gray, mix, shade } from './palette';
 import { outline, paint } from './pixel';
 import { FRAME_COUNT, buildHeroGrid, isForgedLook, type Anim, type SpriteSize } from './sprites/heroGrid';
@@ -57,12 +58,16 @@ function colorsFor(a: Appearance, isGray: boolean, gear?: Gear): Record<string, 
   if (gear?.armor === 'placas') outfit = mix(outfit, '#9ca3af', 0.6);
   else if (gear?.armor === 'manto') outfit = mix(outfit, '#67e8f9', 0.45);
   const accent = shade(OUTFITS[a.accent % OUTFITS.length], 0.35);
+  const cloak = shade(OUTFITS[a.accent % OUTFITS.length], -0.12);
   const map: Record<string, string> = {
     S: skin, s: shade(skin, -0.22), E: '#14141f', e: '#ffffff', H: hair, h: shade(hair, 0.3),
     C: outfit, c: shade(outfit, 0.25), D: shade(outfit, -0.35), d: shade(outfit, -0.55), A: accent,
     L: '#5c3d2e', B: '#3b2a20', W: '#d6dbe3', V: '#94a3b8', G: '#fbbf24', K: '#8b5a2b', P: '#d1d5db', O: '#0b0b12',
     r: mix(skin, '#fff1f2', 0.6), q: '#1c1917', Q: mix(skin, '#b91c1c', 0.42), z: '#f5f5f4',
-    // só no retrato: pele clara, cabelo escuro, íris e boca
+    // capa: detalhe da roupa escurecido, para não brigar com o tronco
+    X: cloak, x: shade(cloak, 0.25), y: shade(cloak, -0.4),
+    l: '#8a6248', a: shade(accent, 0.3), u: shade(accent, -0.35),
+    // pele clara, cabelo escuro, íris (só no retrato) e boca
     i: shade(skin, 0.2), j: shade(hair, -0.35), I: mix(accent, '#1e293b', 0.3), m: mix(skin, '#7f1d1d', 0.5),
   };
   const st = gear?.weapon && STYLE_COLORS[gear.weapon];
@@ -75,10 +80,10 @@ function colorsFor(a: Appearance, isGray: boolean, gear?: Gear): Record<string, 
   return map;
 }
 
-/** Frame do golpe conforme `attackT` do motor (vai de 0,25 s a 0): preparo, golpe, recuperação. */
-export const attackFrame = (attackT: number) => (attackT > 0.19 ? 0 : attackT > 0.08 ? 1 : 2);
+/** Frame do golpe conforme `attackT` do motor (vai de 0,25 s a 0): preparo, golpe, acompanhamento, recuperação. */
+export const attackFrame = (attackT: number) => (attackT > 0.19 ? 0 : attackT > 0.1 ? 1 : attackT > 0.045 ? 2 : 3);
 /** Frame da conjuração conforme `castT` (0,45 s nos heróis). */
-export const castFrame = (castT: number) => (castT > 0.33 ? 0 : castT > 0.18 ? 1 : 2);
+export const castFrame = (castT: number) => (castT > 0.34 ? 0 : castT > 0.2 ? 1 : castT > 0.08 ? 2 : 3);
 
 const portraits = new Map<string, HTMLCanvasElement>();
 /** Busto 48×48 em cache; `frame` vem de `portraitFrame`. */
@@ -100,14 +105,17 @@ const blades = new WeakMap<HTMLCanvasElement, { x: number; y: number }[]>();
 /** Sprite do herói (canvas em cache, 1 px = 1 pixel lógico). */
 export function heroSprite(a: Appearance, cls: HeroClass, o: SpriteOpts): HTMLCanvasElement {
   const anim = o.anim ?? 'idle';
-  const frame = (o.frame ?? 0) % FRAME_COUNT[anim];
+  // o primeiro quadro da tela pode vir com tempo um pouco negativo: o resto nunca pode sair negativo
+  const n = FRAME_COUNT[anim];
+  const frame = (((o.frame ?? 0) % n) + n) % n;
+  const calm = prefersReducedMotion();
   const key = [
     a.skin, a.hairStyle, a.hairColor, a.outfit, a.accent, cls, o.size, anim, frame, o.blink ? 1 : 0, o.gray ? 1 : 0,
-    o.gear?.weapon ?? '', o.gear?.armor ?? '', o.gear?.quality ?? '', o.gear?.scars ?? '',
+    o.gear?.weapon ?? '', o.gear?.armor ?? '', o.gear?.quality ?? '', o.gear?.scars ?? '', calm ? 1 : 0,
   ].join('|');
   let c = cache.get(key);
   if (!c) {
-    const grid = buildHeroGrid(a, cls, { size: o.size, anim, frame, blink: o.blink, gear: o.gear });
+    const grid = buildHeroGrid(a, cls, { size: o.size, anim, frame, blink: o.blink, gear: o.gear, calm });
     c = paint(outline(grid), colorsFor(a, !!o.gray, o.gear));
     if (o.gear?.quality === 'obra_prima' || o.gear?.quality === 'lendaria') {
       blades.set(c, grid.flatMap((row, y) => row.flatMap((ch, x) => (ch === 'w' ? [{ x, y }] : []))));
@@ -145,4 +153,27 @@ export function drawWeaponQuality(ctx: CanvasRenderingContext2D, spr: HTMLCanvas
   const cy = cells.reduce((s, c) => s + c.y, 0) / cells.length;
   const r = spr.width * 0.26;
   for (const o of [0, Math.PI]) dot(cx + Math.cos(t * 4 + o) * r, cy + Math.sin(t * 4 + o) * r * 0.8, o ? '#fffbeb' : '#fde047', spr.width > 16 ? 2 : 1);
+}
+
+/** Escala lógica do sprite heroico num canvas 3×: cada pixel do sprite vira 2 px reais, sem borrar. */
+export const HEROIC_SCALE = 2 / 3;
+/** Linha do chão dentro do sprite (medida de baixo para cima): 1,5 px de folga para o contorno da bota. */
+export const FOOT = 1.5;
+
+const dark = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+/** Silhueta preta do sprite, para escurecer quem está ao fundo sem usar `ctx.filter` (lento no celular). */
+export function silhouette(spr: HTMLCanvasElement): HTMLCanvasElement {
+  let c = dark.get(spr);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = spr.width;
+    c.height = spr.height;
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(spr, 0, 0);
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.fillStyle = '#05060f';
+    ctx.fillRect(0, 0, c.width, c.height);
+    dark.set(spr, c);
+  }
+  return c;
 }

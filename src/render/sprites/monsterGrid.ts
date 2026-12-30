@@ -3,11 +3,12 @@ import type { Grid } from '../pixel';
 import { set } from '../pixel';
 
 /**
- * Monstros (24×24) e chefes (32×32) como grades de letras, sem DOM. Cada criatura é montada com
- * formas sombreadas e olha para a direita; `idle` tem 2 frames e `attack` tem 1.
+ * Monstros e chefes como grades de letras, sem DOM. Cada criatura é montada com formas sombreadas e olha
+ * para a direita. O desenho é descrito em 24×24 (chefes, 32×32); o pincel redesenha as mesmas formas em
+ * 32×32 (chefes, 48×48) com curvas e brilhos na resolução nova, não uma ampliação de pixels.
  */
-export type MonsterAnim = 'idle' | 'attack';
-export const MONSTER_FRAMES: Record<MonsterAnim, number> = { idle: 2, attack: 1 };
+export type MonsterAnim = 'idle' | 'attack' | 'hurt';
+export const MONSTER_FRAMES: Record<MonsterAnim, number> = { idle: 2, attack: 2, hurt: 1 };
 
 /**
  * M/l/m/n corpo (normal, claro, escuro, muito escuro), W/w branco, G/g dourado, C/c cristal, R/r vermelho,
@@ -19,49 +20,93 @@ export const CHAPTER_BOSSES = ['sentinela', 'capataz', 'vane', 'arcebispo', 'sob
 type ChapterBoss = (typeof CHAPTER_BOSSES)[number];
 type OldBoss = Exclude<BossKind, ChapterBoss>;
 
-/** Pincel com formas sombreadas (luz vindo de cima e da esquerda). */
+/** Dobra a resolução suavizando as diagonais (EPX): serve para os templates desenhados à mão. */
+function epx(rows: string[]): string[] {
+  const at = (x: number, y: number) => rows[y]?.[x] ?? '.';
+  const w = Math.max(...rows.map((r) => r.length));
+  return rows.flatMap((_, y) => {
+    let a = '';
+    let b = '';
+    for (let x = 0; x < w; x++) {
+      const [p, up, dn, lf, rt] = [at(x, y), at(x, y - 1), at(x, y + 1), at(x - 1, y), at(x + 1, y)];
+      a += (lf === up && lf !== dn && up !== rt ? up : p) + (up === rt && up !== lf && rt !== dn ? rt : p);
+      b += (dn === lf && dn !== rt && lf !== up ? lf : p) + (rt === dn && rt !== up && dn !== lf ? dn : p);
+    }
+    return [a, b];
+  });
+}
+
+/** Pincel com formas sombreadas (luz vindo de cima e da esquerda). `k` = pixels por unidade do desenho. */
 class Brush {
   readonly g: Grid;
-  constructor(readonly size: number) {
+  constructor(size: number, private k = 1) {
     this.g = Array.from({ length: size }, () => Array<string>(size).fill('.'));
   }
+  /** Borda, em pixels, da unidade `v`. */
+  private px(v: number) {
+    return Math.floor(v * this.k + 1e-6);
+  }
+  private mid(v: number) {
+    return (v + 0.5) * this.k - 0.5;
+  }
+  private fill(x0: number, y0: number, x1: number, y1: number, c: string) {
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) set(this.g, x, y, c);
+  }
   dot(x: number, y: number, c: string) {
-    set(this.g, Math.round(x), Math.round(y), c);
+    this.rect(x, y, 1, 1, c);
   }
   rect(x: number, y: number, w: number, h: number, c: string) {
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.dot(x + i, y + j, c);
+    const [X, Y, W, H] = [Math.round(x), Math.round(y), Math.ceil(w), Math.ceil(h)];
+    this.fill(this.px(X), this.px(Y), this.px(X + W), this.px(Y + H), c);
   }
   /** Bloco com luz na esquerda/topo e sombra na direita/base. */
   box(x: number, y: number, w: number, h: number, [c, hi, lo]: string) {
     this.rect(x, y, w, h, c);
-    this.rect(x, y, w, 1, hi);
-    this.rect(x, y, 1, h, hi);
-    this.rect(x + w - 1, y + 1, 1, h - 1, lo);
-    this.rect(x + 1, y + h - 1, w - 1, 1, lo);
+    const [x0, y0, x1, y1] = [this.px(Math.round(x)), this.px(Math.round(y)), this.px(Math.round(x) + Math.ceil(w)), this.px(Math.round(y) + Math.ceil(h))];
+    this.fill(x0, y0, x1, y0 + 1, hi);
+    this.fill(x0, y0, x0 + 1, y1, hi);
+    this.fill(x1 - 1, y0 + 1, x1, y1, lo);
+    this.fill(x0 + 1, y1 - 1, x1 - 1, y1, lo);
   }
   /** Elipse sombreada: `pal` = normal, claro, escuro. */
-  ell(cx: number, cy: number, rx: number, ry: number, [c, hi, lo]: string) {
+  ell(ux: number, uy: number, urx: number, ury: number, [c, hi, lo]: string) {
+    const [cx, cy, rx, ry] = [this.mid(ux), this.mid(uy), urx * this.k, ury * this.k];
     for (let y = Math.floor(cy - ry); y <= cy + ry; y++) {
       for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
         const nx = (x - cx) / (rx + 0.3);
         const ny = (y - cy) / (ry + 0.3);
         if (nx * nx + ny * ny > 1) continue;
         const s = nx * 0.55 + ny * 0.85;
-        this.dot(x, y, s > 0.5 ? lo : s < -0.62 ? hi : c);
+        set(this.g, x, y, s > 0.5 ? lo : s < -0.62 ? hi : c);
       }
     }
   }
-  line(x0: number, y0: number, x1: number, y1: number, c: string, thick = 1) {
+  line(ux0: number, uy0: number, ux1: number, uy1: number, c: string, units = 1) {
+    // começa no primeiro pixel da unidade, para linhas grossas crescerem sempre para o mesmo lado
+    const at = (v: number) => (this.k === 1 ? v : this.mid(v) - (units > 1 ? (this.k - 1) / 2 : 0));
+    const [x0, y0, x1, y1] = [at(ux0), at(uy0), at(ux1), at(uy1)];
+    const thick = Math.max(1, Math.round(units * this.k));
     const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
     const steep = Math.abs(y1 - y0) >= Math.abs(x1 - x0);
     for (let i = 0; i <= n; i++) {
-      const x = x0 + ((x1 - x0) * i) / n;
-      const y = y0 + ((y1 - y0) * i) / n;
-      for (let k = 0; k < thick; k++) this.dot(steep ? x + k : x, steep ? y : y + k, c);
+      const x = Math.round(x0 + ((x1 - x0) * i) / n);
+      const y = Math.round(y0 + ((y1 - y0) * i) / n);
+      for (let j = 0; j < thick; j++) set(this.g, steep ? x + j : x, steep ? y : y + j, c);
     }
   }
-  art(x: number, y: number, rows: string[]) {
-    rows.forEach((r, j) => [...r].forEach((ch, i) => ch !== '.' && this.dot(x + i, y + j, ch)));
+  /** Template desenhado à mão, com `size` unidades por letra. */
+  art(x: number, y: number, rows: string[], size = 1) {
+    const [x0, y0] = [this.px(Math.round(x)), this.px(Math.round(y))];
+    const k = this.k * size;
+    if (k === 1) return rows.forEach((r, j) => [...r].forEach((ch, i) => ch !== '.' && set(this.g, x0 + i, y0 + j, ch)));
+    const fine = epx(epx(rows));
+    for (let j = 0; j < Math.round(rows.length * k); j++) {
+      const row = fine[Math.floor(((j + 0.5) * 4) / k)];
+      for (let i = 0; row && i < Math.round((row.length / 4) * k); i++) {
+        const ch = row[Math.floor(((i + 0.5) * 4) / k)];
+        if (ch && ch !== '.') set(this.g, x0 + i, y0 + j, ch);
+      }
+    }
   }
 }
 
@@ -623,18 +668,33 @@ function buildOld(kind: OldBoss, f: number, atk: boolean): Grid {
 
 export const isChapterBoss = (k: string): k is ChapterBoss => (CHAPTER_BOSSES as readonly string[]).includes(k);
 
-export function buildMonsterGrid(kind: MonsterKind | BossKind, anim: MonsterAnim = 'idle', frame = 0): Grid {
-  const atk = anim === 'attack';
-  const f = atk ? 0 : frame % MONSTER_FRAMES.idle;
+/** Inclina o corpo: os pés ficam, a cabeça anda `px` (negativo = para trás). */
+const lean = (g: Grid, px: number): Grid =>
+  g.map((row, y) => {
+    const d = Math.round(px * (1 - y / (g.length - 1)));
+    return row.map((_, x) => row[x - d] ?? '.');
+  });
+
+/** `classic` = 24×24 / 32×32 (V4); `heroic` = 32×32 / 48×48, com preparo do golpe e quadro de dano. */
+export function buildMonsterGrid(kind: MonsterKind | BossKind, anim: MonsterAnim = 'idle', frame = 0, size: 'classic' | 'heroic' = 'classic'): Grid {
+  const big = size === 'heroic';
+  const atk = anim === 'attack' && (!big || frame % MONSTER_FRAMES.attack === 1);
+  const f = anim === 'idle' ? frame % MONSTER_FRAMES.idle : 0;
+  let g: Grid;
   if (kind in MONSTER_DRAW) {
-    const b = new Brush(24);
+    const b = new Brush(big ? 32 : 24, big ? 32 / 24 : 1);
     MONSTER_DRAW[kind as MonsterKind](b, f, atk);
-    return b.g;
-  }
-  if (isChapterBoss(kind)) {
-    const b = new Brush(32);
+    g = b.g;
+  } else if (isChapterBoss(kind)) {
+    const b = new Brush(big ? 48 : 32, big ? 1.5 : 1);
     BOSS_DRAW[kind](b, f, atk);
-    return b.g;
-  }
-  return buildOld(kind as OldBoss, f, atk);
+    g = b.g;
+  } else if (big) {
+    const b = new Brush(48, 1.5);
+    b.art(0, 31 - OLD[kind as OldBoss].length * 2 + f, OLD[kind as OldBoss], 2);
+    g = atk ? lean(b.g, 3) : b.g;
+  } else return buildOld(kind as OldBoss, f, atk);
+  if (!big || atk || anim === 'idle') return g;
+  // preparo do golpe: recua; dano: joga o corpo para trás
+  return lean(g, (anim === 'hurt' ? -5 : -3) * (g.length / 32));
 }

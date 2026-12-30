@@ -4,7 +4,7 @@ import { operationById, type OperationBiome } from '../data/operations';
 import { ACTION_MS, BLOCK_MS, SCROLL_BLOCKS, WOUNDED_AT, actionMs, type OpEvent, type OpEventKind } from '../game/operations/operations';
 import { mulberry32 } from '../game/rng';
 import { LightLayer, type GraphicsQuality } from './lighting';
-import { attackFrame, drawWeaponQuality, gearOf, heroSprite, type Anim } from './heroSprite';
+import { FOOT, HEROIC_SCALE, attackFrame, drawWeaponQuality, gearOf, heroSprite, type Anim } from './heroSprite';
 import { clockHour, dayPhase, nightLevel } from './island/nature';
 import { monsterSprite } from './monsterSprite';
 import { mix, rgba, shade } from './palette';
@@ -12,7 +12,7 @@ import { Particles } from './particles';
 
 export const SCENE_W = 320;
 export const SCENE_H = 180;
-export const SCENE_SCALE = 2;
+export const SCENE_SCALE = 3;
 
 type Ctx = CanvasRenderingContext2D;
 export type SceneKind = Exclude<OpEventKind, 'suprimento' | 'ferido'>;
@@ -277,29 +277,30 @@ export class OperationScene {
     const hurt = hp < WOUNDED_AT;
     // mancando: passo mais lento e corpo que afunda num dos pés
     const limp = hurt && anim === 'walk' ? Math.max(0, Math.sin(this.t * 5 + i)) * 2 : 0;
-    const f = frame ?? Math.floor((this.t + i * 0.13) / (anim === 'walk' ? (hurt ? 0.2 : 0.13) : 0.35));
-    const spr = heroSprite(h.appearance, h.heroClass, { size: 24, anim, frame: f, blink: (this.t + i) % 3.7 < 0.12, gear: gearOf(h) });
+    const f = frame ?? Math.floor((this.t + i * 0.13) / (anim === 'walk' ? (hurt ? 0.17 : 0.11) : 0.35));
+    const spr = heroSprite(h.appearance, h.heroClass, { size: 'heroic', anim, frame: f, blink: (this.t + i) % 3.7 < 0.12, gear: gearOf(h) });
     const X = Math.round(x);
     const Y = Math.round(y + limp);
     this.pos.set(h.id, { x: X, y: Y });
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.fillRect(X - 9, Math.round(y) - 1, 18, 3);
     ctx.save();
-    ctx.translate(X, Y - 23);
-    ctx.scale(face, 1);
-    ctx.drawImage(spr, -12, 0);
-    drawWeaponQuality(ctx, spr, h.equipment.weapon.quality, -12, 0, this.t + i);
+    ctx.translate(X, Y);
+    ctx.scale(face * HEROIC_SCALE, HEROIC_SCALE);
+    ctx.drawImage(spr, -16, FOOT - 48);
+    drawWeaponQuality(ctx, spr, h.equipment.weapon.quality, -16, FOOT - 48, this.t + i);
     if (hurt) {
       // bandagem na testa e no braço, com mancha
-      px(ctx, -5, 5, 10, 2, '#f5f0e1');
-      px(ctx, 1, 5, 2, 1, '#dc2626');
-      px(ctx, -7, 14, 3, 3, '#f5f0e1');
+      const down = anim === 'sit' ? 9 : 0;
+      px(ctx, -6, down - 37, 11, 2, '#f5f0e1');
+      px(ctx, 1, down - 37, 2, 1, '#dc2626');
+      px(ctx, -10, down - 24, 4, 3, '#f5f0e1');
     }
     ctx.restore();
-    if (this.guarded) this.shield(ctx, X, Y - 12, i);
-    px(ctx, X - 10, Y - 29, 20, 4, '#0b0b12');
-    px(ctx, X - 9, Y - 28, 18, 2, '#3f1d1d');
-    px(ctx, X - 9, Y - 28, Math.ceil(18 * hp), 2, hp > 0.5 ? '#22c55e' : hp > WOUNDED_AT ? '#facc15' : '#ef4444');
+    if (this.guarded) this.shield(ctx, X, Y - 15, i);
+    px(ctx, X - 10, Y - 37, 20, 4, '#0b0b12');
+    px(ctx, X - 9, Y - 36, 18, 2, '#3f1d1d');
+    px(ctx, X - 9, Y - 36, Math.ceil(18 * hp), 2, hp > 0.5 ? '#22c55e' : hp > WOUNDED_AT ? '#facc15' : '#ef4444');
   }
 
   private camp(ctx: Ctx, alive: Hero[], hp: Record<string, number>, glow: { x: number; y: number; r: number; color: string; a: number }[]) {
@@ -331,7 +332,7 @@ export class OperationScene {
       const k = ((this.t + i * 0.3) % beat) / beat;
       const hit = k > 0.55 && k < 0.68;
       const lunge = k < 0.25 ? Math.sin((k / 0.25) * Math.PI) * 12 : 0;
-      const spr = monsterSprite(kinds[(this.op.seed + (elite ? 0 : i)) % kinds.length], this.op.chapter, hit, lunge > 3 ? 'attack' : 'idle', Math.floor(this.t * 4 + i));
+      const spr = monsterSprite(kinds[(this.op.seed + (elite ? 0 : i)) % kinds.length], this.op.chapter, hit, k < 0.25 ? 'attack' : hit ? 'hurt' : 'idle', k < 0.25 ? Number(k > 0.06) : Math.floor(this.t * 4 + i));
       const x = 192 + i * 28 - lunge + (hit ? 3 : 0);
       const y = GROUND + 26 + (i % 2) * 9;
       if (elite) {
@@ -345,9 +346,9 @@ export class OperationScene {
       ctx.fillStyle = 'rgba(0,0,0,0.3)';
       ctx.fillRect(Math.round(x) - 9, y - 1, 18, 3);
       ctx.save();
-      ctx.translate(Math.round(x), y - 23);
-      ctx.scale(-1, 1);
-      ctx.drawImage(spr, -12, 0);
+      ctx.translate(Math.round(x), y);
+      ctx.scale(-HEROIC_SCALE, HEROIC_SCALE);
+      ctx.drawImage(spr, -16, FOOT - 32);
       ctx.restore();
       if (hit && Math.random() < dt * 30) this.particles.emit(x - 8, y - 12, 5, ['#ffffff', '#fde68a', '#f97316'], { speed: 55, life: 0.35 });
     }
@@ -355,7 +356,7 @@ export class OperationScene {
       const k = (this.t + i * 0.22 + 0.45) % beat;
       const left = 0.25 - k;
       const swing = left > 0;
-      this.hero(ctx, h, 152 - i * 26 + (swing ? 7 : 0), GROUND + 24 + (i % 2) * 9, swing ? 'attack' : 'idle', hp[h.id] ?? 1, i, 1, swing ? attackFrame(left) : undefined);
+      this.hero(ctx, h, 152 - i * 26 + (swing ? 7 : 0), GROUND + 24 + (i % 2) * 9, swing ? 'attack' : 'guard', hp[h.id] ?? 1, i, 1, swing ? attackFrame(left) : undefined);
     });
   }
 
@@ -404,7 +405,7 @@ export class OperationScene {
     ctx.fillStyle = `rgba(96,165,250,${a * 0.3})`;
     ctx.strokeStyle = `rgba(147,197,253,${a})`;
     ctx.beginPath();
-    ctx.ellipse(x, y, 14, 16, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y, 14, 20, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
   }
@@ -416,7 +417,7 @@ export class OperationScene {
     this.dropT += dt;
     if (this.gift === 'pocao') {
       const p = (this.target && this.pos.get(this.target)) || { x: 140, y: GROUND + 24 };
-      const y = p.y - 34 - (1 - Math.min(1, this.dropT / 1.4)) * 120;
+      const y = p.y - 42 - (1 - Math.min(1, this.dropT / 1.4)) * 120;
       if (this.dropT < 1.4) {
         px(ctx, p.x - 2, y - 9, 4, 3, '#d6b48a');
         px(ctx, p.x - 2, y - 6, 4, 3, '#e2e8f0');

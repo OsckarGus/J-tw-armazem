@@ -252,8 +252,8 @@ export class IslandScene {
       const h = heroes.get(a.id);
       if (!h || a.mode === 'gone' || a.mode === 'door' || a.mode === 'held' || bankDistance(a.x, a.y) > REFLECT_DIST) continue;
       const walk = a.mode === 'walk';
-      const sprite = heroSprite(h.appearance, h.heroClass, { size: 16, anim: walk ? 'walk' : 'idle', frame: Math.floor(walk ? a.walkT / 0.13 : a.actT / 0.35), gear: gearOf(h) });
-      list.push({ x: a.x, y: a.y, foot: 16, sprite, flip: a.facing < 0 });
+      const sprite = heroSprite(h.appearance, h.heroClass, { size: 'heroic-mini', anim: walk ? 'walk' : 'idle', frame: Math.floor(walk ? a.walkT / 0.1 : a.actT / 0.35), gear: gearOf(h) });
+      list.push({ x: a.x, y: a.y, foot: 24, sprite, flip: a.facing < 0 });
     }
     return list;
   }
@@ -328,7 +328,7 @@ export class IslandScene {
     let frame = Math.floor(a.actT / 0.35);
     if (a.mode === 'walk' || a.mode === 'enter' || a.mode === 'held') {
       anim = 'walk';
-      frame = Math.floor((a.mode === 'held' ? this.t * 0.7 : a.walkT) / 0.13);
+      frame = Math.floor((a.mode === 'held' ? this.t * 0.7 : a.walkT) / 0.1);
     } else if (a.mode === 'rest' || (a.mode === 'work' && a.work === 'library')) anim = 'sit';
     else if (a.mode === 'work') {
       // golpe em três tempos; no Treino o frame 1 coincide com a batida no boneco (AgentSystem.hit)
@@ -341,16 +341,16 @@ export class IslandScene {
 
     const held = a.mode === 'held';
     const blink = (a.actT + a.x * 0.1) % 4 < 0.12;
-    const spr = heroSprite(h.appearance, h.heroClass, { size: 16, anim, frame, blink, gear: gearOf(h) });
+    const spr = heroSprite(h.appearance, h.heroClass, { size: 'heroic-mini', anim, frame, blink, gear: gearOf(h) });
     const lift = held ? 6 : 0;
     shadow(ctx, a.x, a.y, held ? 6 : 10);
-    drawAura(ctx, h.rarity, a.x, a.y - lift, this.t);
+    drawAura(ctx, h.rarity, a.x, a.y - lift, this.t, 18);
     ctx.save();
     if (a.mode === 'enter') {
       const d = Math.hypot(a.x - PORTAL.x, a.y - (PORTAL.y + 4));
       ctx.globalAlpha = Math.min(1, d / 14);
     }
-    ctx.translate(Math.round(a.x), Math.round(a.y - 15 - lift));
+    ctx.translate(Math.round(a.x), Math.round(a.y - 23 - lift));
     // pendurado pela gola: balança em torno do topo
     if (held) ctx.rotate(Math.sin(this.t * 5) * 0.22);
     if (a.facing < 0) ctx.scale(-1, 1);
@@ -358,7 +358,7 @@ export class IslandScene {
     drawWeaponQuality(ctx, spr, h.equipment.weapon.quality, -8, 0, this.t + a.slot);
     ctx.restore();
     // marcador de raridade alta
-    if (h.rarity >= 4 && !held) px(ctx, a.x, a.y - 18, 1, 1, RARITY_INFO[h.rarity].color);
+    if (h.rarity >= 4 && !held) px(ctx, a.x, a.y - 26, 1, 1, RARITY_INFO[h.rarity].color);
   }
 
   private label(ctx: CanvasRenderingContext2D, x: number, y: number, text: string, color: string) {

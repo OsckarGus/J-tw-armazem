@@ -1,7 +1,8 @@
+import type { HeroClass } from '../types';
 import type { BattleEngine, BattleEvent, Unit } from '../game/battle/engine';
-import { attackFrame, castFrame, drawWeaponQuality, gearOf, heroSprite, trailColor, type Anim } from './heroSprite';
+import { FOOT, HEROIC_SCALE, attackFrame, castFrame, drawWeaponQuality, gearOf, heroSprite, silhouette, trailColor, type Anim } from './heroSprite';
 import { drawAura } from './aura';
-import { monsterSprite } from './monsterSprite';
+import { monsterAttackFrame, monsterSprite } from './monsterSprite';
 import { Particles } from './particles';
 import { ARENA_H, ARENA_W, BiomeScenery } from './biomes';
 import { CHAPTERS } from '../game/towerLore';
@@ -11,8 +12,12 @@ import { ELEMENT_FX, elementOf, type Element } from './elements';
 import { LightLayer, prefersReducedMotion, type GraphicsQuality } from './lighting';
 
 export { ARENA_W, ARENA_H };
-/** O canvas tem o dobro da resolução lógica: chefes em escala 1,5 continuam nítidos. */
-export const ARENA_SCALE = 2;
+/** O canvas tem o triplo da resolução lógica: heróis 32×48 em escala real 2 e chefes 48×48 em escala 3. */
+export const ARENA_SCALE = 3;
+/** Altura lógica de cada tipo de unidade, para barras, miras e textos. */
+const tall = (u: Unit) => (u.boss ? 48 : u.hero || u.echo ? 32 : 22);
+/** Ponta da arma no frame do golpe (px do sprite, a partir do pé). */
+const TIP: Record<HeroClass, [number, number]> = { guerreiro: [16, -20], assassino: [16, -20], mago: [15, -22], escudeiro: [16, -18], arqueiro: [12, -21] };
 
 
 interface Floater {
@@ -111,8 +116,8 @@ export class DungeonRenderer {
     for (const u of this.eng.units) {
       if (u.dead) continue;
       const casting = u.castT > 0;
-      const r = casting ? 34 : u.boss ? 40 : 20;
-      L.add({ x: u.x - cam, y: u.y - (u.boss ? 22 : 11), r, color: u.boss ? torch : '#000000', intensity: casting ? 0.8 : 0.55 }, this.t);
+      const r = casting ? 38 : u.boss ? 40 : 24;
+      L.add({ x: u.x - cam, y: u.y - tall(u) * 0.45, r, color: u.boss ? torch : '#000000', intensity: casting ? 0.8 : 0.55 }, this.t);
     }
     for (const h of alive) if (h.hero?.equipment.weapon.quality === 'lendaria') L.add({ x: h.x + 6 - cam, y: h.y - 10, r: 24, color: '#fde047', intensity: 0.6, flicker: 0.06 }, this.t);
     for (const p of this.eng.projectiles) if (p.magic) L.add({ x: p.x - cam, y: p.y, r: 20, color: p.color, intensity: 0.9 }, this.t);
@@ -265,7 +270,7 @@ export class DungeonRenderer {
       const f = this.eng.focusTarget();
       if (f) {
         const fx = Math.round(f.x - cam);
-        const fy = Math.round(f.y - (f.boss ? 52 : 30));
+        const fy = Math.round(f.y - tall(f) - 6);
         const pulse = Math.floor(this.t * 6) % 2;
         ctx.fillStyle = '#f97316';
         ctx.fillRect(fx - 4 - pulse, fy, 3, 1);
@@ -276,7 +281,7 @@ export class DungeonRenderer {
     }
     if (this.eng.defendT > 0) {
       ctx.fillStyle = `rgba(96,165,250,${0.12 + 0.06 * Math.sin(this.t * 8)})`;
-      for (const h of this.eng.heroes) if (!h.dead) ctx.fillRect(Math.round(h.x - cam) - 10, Math.round(h.y) - 26, 20, 27);
+      for (const h of this.eng.heroes) if (!h.dead) ctx.fillRect(Math.round(h.x - cam) - 11, Math.round(h.y) - 33, 22, 34);
     }
 
     // projéteis
@@ -338,7 +343,7 @@ export class DungeonRenderer {
       ctx.globalAlpha = Math.max(0, 1 - c.t / 0.9);
       ctx.font = '6px monospace';
       ctx.fillStyle = c.color;
-      ctx.fillText(c.name, Math.round(c.unit.x - cam), Math.round(c.unit.y - 34 - c.t * 6));
+      ctx.fillText(c.name, Math.round(c.unit.x - cam), Math.round(c.unit.y - tall(c.unit) - 6 - c.t * 6));
     }
     ctx.globalAlpha = 1;
     this.casts = this.casts.filter((c) => c.t < 0.9);
@@ -355,16 +360,18 @@ export class DungeonRenderer {
 
     if (u.dead) {
       if (u.side === 'enemy') {
-        if (u.deathT > 0.5) return;
+        // com a luta encerrada o motor para: o corpo some em vez de congelar no clarão
+        if (u.deathT > 0.5 || this.eng.done) return;
         ctx.globalAlpha = 1 - u.deathT / 0.5;
       } else if (u.deathT > 1.6 && !this.graves.some((g) => g.name === u.name)) {
         this.graves.push({ x: u.x, y: u.y, name: u.name });
       }
     }
 
-    // profundidade: quem está ao fundo aparece menor (só no desenho; o motor não sabe disso)
-    const scale = snapScale((u.boss ? 1.5 : 1) * depthScale(u.y));
-    this.drawShadow(ctx, sx, sy, Math.round(24 * scale) - (u.boss ? 0 : 4));
+    // profundidade: sombra menor e tom mais escuro ao fundo; o sprite fica em escala inteira para não borrar
+    const scale = u.boss ? 1 : HEROIC_SCALE;
+    const depth = depthScale(u.y);
+    this.drawShadow(ctx, sx, sy, Math.round((u.boss ? 38 : 20) * snapScale(depth)));
     if (u.elite && !u.dead) this.drawEliteRing(ctx, sx, sy);
 
     let spr: HTMLCanvasElement;
@@ -373,18 +380,20 @@ export class DungeonRenderer {
     const { anim, frame } = this.animOf(u, walking);
     if (u.hero) {
       const blink = !u.dead && (this.t + u.formX) % 3.7 < 0.12;
-      spr = heroSprite(u.hero.appearance, u.hero.heroClass, { size: 24, anim, frame, blink, gray: u.dead && u.deathT > 0.15, gear: gearOf(u.hero) });
+      spr = heroSprite(u.hero.appearance, u.hero.heroClass, { size: 'heroic', anim, frame, blink, gray: u.dead && u.deathT > 0.15, gear: gearOf(u.hero) });
     } else if (u.echo) {
-      spr = heroSprite(u.echo.appearance, u.echo.heroClass, { size: 24, anim, frame, gray: true });
+      spr = heroSprite(u.echo.appearance, u.echo.heroClass, { size: 'heroic', anim, frame, gray: true });
     } else {
       const strike = !u.dead && (u.attackT > 0 || u.castT > 0);
       const beat = Math.floor((this.t + u.x * 0.01) / (walking ? 0.16 : 0.35));
-      spr = monsterSprite(u.monster!, this.eng.cfg.chapter, u.hurtT > (u.boss ? 0.15 : 0.1) || (u.dead && u.deathT < 0.15), strike ? 'attack' : 'idle', beat);
+      const hurt = u.hurtT > 0 || u.dead;
+      const flash = u.hurtT > (u.boss ? 0.15 : 0.1) || (u.dead && u.deathT < 0.15);
+      spr = monsterSprite(u.monster!, this.eng.cfg.chapter, flash, strike ? 'attack' : hurt ? 'hurt' : 'idle', strike ? monsterAttackFrame(u.castT > 0 ? u.castT / 2 : u.attackT) : hurt ? 0 : beat);
     }
     const w = spr.width;
     const h = spr.height;
 
-    if (u.hero && !u.dead) drawAura(ctx, u.hero.rarity, sx, sy, this.t, Math.round(24 * scale));
+    if (u.hero && !u.dead) drawAura(ctx, u.hero.rarity, sx, sy, this.t, 26);
     // aura de conjuração
     if (u.castT > 0 && !u.dead) {
       // círculo de runas girando no chão
@@ -398,7 +407,7 @@ export class DungeonRenderer {
     // eco: brilho fantasmagórico; reflexo: espelho
     if (u.echo && !u.dead) {
       ctx.fillStyle = `rgba(167,139,250,${0.18 + 0.1 * Math.sin(this.t * 5 + u.x)})`;
-      ctx.fillRect(sx - 12, sy - 24, 24, 25);
+      ctx.fillRect(sx - 11, sy - 32, 22, 33);
     }
     if (u.reflect > 0 && !u.dead) {
       ctx.strokeStyle = 'rgba(165,180,252,0.8)';
@@ -421,12 +430,19 @@ export class DungeonRenderer {
       if (u.deathT > 1.6) ctx.globalAlpha = Math.max(0, 1 - (u.deathT - 1.6));
     }
     if (u.side === 'enemy') ctx.scale(-1, 1);
-    if (u.hero && u.hurtT > 0) ctx.globalAlpha = 0.55;
+    if (u.hero && u.hurtT > 0) ctx.globalAlpha = 0.75;
     if (u.fleeing) ctx.scale(-1, 1);
     ctx.scale(scale, scale);
     if (u.attackT > 0 && !u.dead && (u.hero || u.echo)) this.drawTrail(ctx, u);
-    ctx.drawImage(spr, -w / 2, -h + 1, w, h);
-    if (u.hero && !u.dead) drawWeaponQuality(ctx, spr, u.hero.equipment.weapon.quality, -w / 2, -h + 1, this.t + u.formX);
+    const top = -h + (u.boss ? 1 : FOOT);
+    ctx.drawImage(spr, -w / 2, top, w, h);
+    if (depth < 1 && !u.boss) {
+      const a = ctx.globalAlpha;
+      ctx.globalAlpha = a * (1 - depth) * 1.6;
+      ctx.drawImage(silhouette(spr), -w / 2, top, w, h);
+      ctx.globalAlpha = a;
+    }
+    if (u.hero && !u.dead) drawWeaponQuality(ctx, spr, u.hero.equipment.weapon.quality, -w / 2, top, this.t + u.formX);
     ctx.restore();
     ctx.globalAlpha = 1;
 
@@ -434,7 +450,7 @@ export class DungeonRenderer {
     if (u.dead && u.side === 'hero' && u.deathT > 0.4 && u.deathT < 2.4) {
       const k = (u.deathT - 0.4) / 2;
       ctx.globalAlpha = 1 - k;
-      const ay = sy - 18 - k * 50;
+      const ay = sy - 24 - k * 50;
       ctx.fillStyle = '#e0f2fe';
       ctx.fillRect(sx - 2, ay, 5, 5);
       ctx.fillRect(sx - 1, ay + 5, 3, 2);
@@ -452,7 +468,7 @@ export class DungeonRenderer {
     const sx = Math.round(u.x - cam);
     if (sx < -60 || sx > ARENA_W + 60) return;
     const bw = u.hero ? 18 : 16;
-    const by = Math.round(u.y - 29 * depthScale(u.y));
+    const by = Math.round(u.y - tall(u) - 4);
     ctx.fillStyle = '#0b0b12';
     ctx.fillRect(sx - bw / 2 - 1, by - 1, bw + 2, 4);
     ctx.fillStyle = '#3f1d1d';
@@ -494,7 +510,9 @@ export class DungeonRenderer {
     if (u.dead) return { anim: 'idle', frame: 0 };
     if (u.castT > 0) return { anim: 'cast', frame: castFrame(u.castT) };
     if (u.attackT > 0) return { anim: 'attack', frame: attackFrame(u.attackT) };
-    if (walking) return { anim: 'walk', frame: Math.floor(u.walkT / 0.12) };
+    if (u.hurtT > 0) return { anim: 'hit', frame: 0 };
+    if (walking) return { anim: 'walk', frame: Math.floor(u.walkT / 0.1) };
+    if (this.eng.phase === 'fight') return { anim: 'guard', frame: Math.floor((this.t + u.formX * 0.03) / 0.4) };
     return { anim: 'idle', frame: Math.floor((this.t + u.formX * 0.03) / 0.3) };
   }
 
@@ -504,24 +522,26 @@ export class DungeonRenderer {
     const k = Math.min(1, 1 - u.attackT / 0.25);
     const base = ctx.globalAlpha;
     ctx.fillStyle = trailColor(cls, u.hero && gearOf(u.hero));
-    if (cls === 'arqueiro') {
-      // arco não corta: risco da flecha saindo
+    if (cls === 'arqueiro' || cls === 'mago') {
+      // arco e cajado não cortam: risco do disparo saindo da ponta
       for (let i = 0; i < 12; i++) {
         ctx.globalAlpha = base * (1 - k) * (i / 12) * 0.8;
-        ctx.fillRect(6 + i, -12, 1, 1);
+        ctx.fillRect(TIP[cls][0] + i * 1.5, TIP[cls][1], 1.5, 1.5);
       }
     } else {
-      // arco de 4 px de largura, de trás da cabeça até a frente dos pés
-      const sweep = -2.2 + Math.min(1, k * 1.8) * 2.7;
-      const steps = 26;
+      // arco de trás da cabeça até a ponta da arma no frame do golpe, e dali segue com o acompanhamento
+      const [tx, ty] = TIP[cls];
+      const [cx, cy, rx, ry] = [-3, ty - 1, tx + 3, 20];
+      const sweep = -2.3 + Math.min(1, k * 1.7) * 3.1;
+      const steps = 34;
       for (let i = 0; i < steps; i++) {
         const back = i / steps;
         const a = sweep - back * 1.9;
-        if (a < -2.2) break;
-        const width = Math.max(1, Math.round(4 * (1 - back)));
+        if (a < -2.3) break;
+        const width = Math.max(1, Math.round(5 * (1 - back)));
         for (let r = 0; r < width; r++) {
           ctx.globalAlpha = base * (1 - back) * (1 - k * 0.5) * (r === 0 ? 1 : 0.7);
-          ctx.fillRect(Math.round(1 + Math.cos(a) * (15 - r)), Math.round(-10 + Math.sin(a) * (13 - r)), 1, 1);
+          ctx.fillRect(Math.round(cx + Math.cos(a) * (rx - r)), Math.round(cy + Math.sin(a) * (ry - r)), 2, 2);
         }
       }
     }

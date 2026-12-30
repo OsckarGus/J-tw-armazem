@@ -19,7 +19,7 @@ interface Props {
   rarity?: Rarity;
 }
 
-/** Retrato 32x32 ampliado. Animado: respira (4 frames) e pisca. */
+/** Corpo inteiro 32×48, ampliado `scale` vezes. Animado: respira (4 frames) e pisca. */
 export function HeroAvatar({ appearance, heroClass, scale = 2, animated = false, gray = false, glow, className = '', gear, rarity }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
 
@@ -34,7 +34,7 @@ export function HeroAvatar({ appearance, heroClass, scale = 2, animated = false,
       const aura = !gray && rarity ? auraColor(rarity, t / 1000) : null;
       const glowColor = aura ?? glow;
       if (glowColor) {
-        const g = ctx.createRadialGradient(canvas.width / 2, canvas.height * 0.6, 2, canvas.width / 2, canvas.height * 0.6, canvas.width / 2);
+        const g = ctx.createRadialGradient(canvas.width / 2, canvas.height * 0.6, 2, canvas.width / 2, canvas.height * 0.6, canvas.width * 0.6);
         g.addColorStop(0, glowColor + (aura ? '99' : '66'));
         g.addColorStop(1, glowColor + '00');
         ctx.fillStyle = g;
@@ -42,11 +42,11 @@ export function HeroAvatar({ appearance, heroClass, scale = 2, animated = false,
       }
       const frame = animated ? Math.floor(t / 320) % FRAME_COUNT.idle : 0;
       const blink = animated && t % 3400 < 140;
-      const spr = heroSprite(appearance, heroClass, { size: 32, anim: 'idle', frame, blink, gray, gear });
+      const spr = heroSprite(appearance, heroClass, { size: 'heroic', anim: 'idle', frame, blink, gray, gear });
       // sombra
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      ctx.fillRect(8 * scale, 31 * scale, 16 * scale, 2 * scale);
-      ctx.drawImage(spr, 0, 0, 32 * scale, 32 * scale);
+      ctx.fillRect(6 * scale, 46 * scale, 20 * scale, 3 * scale);
+      ctx.drawImage(spr, 0, 0, 32 * scale, 48 * scale);
       if (animated && !gray) drawWeaponQuality(ctx, spr, gear?.quality, 0, 0, t / 1000, scale);
       if (animated || aura) raf = requestAnimationFrame(draw);
     };
@@ -54,5 +54,5 @@ export function HeroAvatar({ appearance, heroClass, scale = 2, animated = false,
     return () => cancelAnimationFrame(raf);
   }, [appearance, heroClass, scale, animated, gray, glow, gear?.weapon, gear?.armor, gear?.quality, gear?.scars, rarity]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <canvas ref={ref} width={32 * scale} height={33 * scale} className={`pixel ${className}`} />;
+  return <canvas ref={ref} width={32 * scale} height={49 * scale} className={`pixel ${className}`} />;
 }
