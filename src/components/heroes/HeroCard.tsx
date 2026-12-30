@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { PromotionChamber } from '../chambers/PromotionChamber';
+import { readyToPromote } from '../../game/promotion';
 import { useGame } from '../../store/GameProvider';
 import { CLASS_INFO, RARITY_INFO, TRAITS } from '../../data/heroData';
 import { SKILLS } from '../../data/skills';
@@ -21,7 +24,9 @@ const STAT_LABEL: Record<keyof Stats, string> = { hp: 'HP', atk: 'ATQ', def: 'DE
 export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => void }) {
   const { state, dispatch } = useGame();
   const hero = state.heroes.find((h) => h.id === heroId);
+  const [promoting, setPromoting] = useState(false);
   if (!hero) return null;
+  if (promoting) return <PromotionChamber heroId={hero.id} onClose={() => setPromoting(false)} />;
 
   const r = RARITY_INFO[hero.rarity];
   const cls = CLASS_INFO[hero.heroClass];
@@ -126,6 +131,9 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
 
             {hero.alive && !away && (
               <section className="space-y-2 border-t border-ink-700 pt-3">
+                {readyToPromote(hero) && (
+                  <button className="btn btn-gold min-h-10 w-full text-sm" onClick={() => setPromoting(true)}><Icon name="star" /> Promover para {hero.rarity + 1}★</button>
+                )}
                 <TaskButtons hero={hero} />
                 <div className="flex gap-2">
                   <button className="btn flex-1 text-xs" disabled={!itemCount(state, 'livro_habilidade')} onClick={() => dispatch({ type: 'USE_TOME', heroId: hero.id })}>

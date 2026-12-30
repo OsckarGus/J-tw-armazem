@@ -7,7 +7,7 @@ import { PARTNER_MIN, accrueBonds, bondKey } from './bonds';
 import { MAX_FEATS, addFeat, addScar } from './feats';
 import { equipItem, makeItem } from './forge';
 import { applySummon } from './gacha';
-import { synthesize } from './synthesis';
+import { promote } from './promotion';
 import { RECIPES } from '../data/forge';
 import { gainHeroXp, generateHero, heroXpToNext } from './heroes';
 import {
@@ -425,7 +425,7 @@ describe('Feitos e cicatrizes', () => {
     expect(kinds(applySummon(rich, 'gold', extra, 5).heroes[2])).toEqual(['invocado']);
 
     const ready: GameState = { ...rich, heroes: rich.heroes.map((h) => ({ ...h, level: 80 })) };
-    const up = synthesize(ready, 'h0', [], { kind: 'promote' }, 5).heroes[0];
+    const up = promote(ready, 'h0', 5).heroes[0];
     expect(up.rarity).toBe(5);
     expect(up.feats).toEqual([{ at: 5, kind: 'promovido', text: 'Ascendeu para 5★.' }]);
 

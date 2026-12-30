@@ -1,4 +1,5 @@
 import type { BuildingId, ExpeditionResult, GameState, Hero, ItemQuality, Pillar, PowerId, SummonSource, TacticResult } from '../types';
+import { promote } from '../game/promotion';
 import { synthesize, type SynthOp } from '../game/synthesis';
 import { resolveBattle, startDungeon } from '../game/dungeons';
 import type { DungeonId } from '../data/dungeons';
@@ -37,6 +38,7 @@ export type Action =
   | { type: 'EXPEDITION_BATTLE' }
   | { type: 'RESOLVE_EXPEDITION'; outcome: ExpeditionResult['outcome']; deadIds: string[]; lowHpIds: string[] }
   | { type: 'CLEAR_RESULT' }
+  | { type: 'PROMOTE'; heroId: string }
   | { type: 'SYNTHESIZE'; mainId: string; fodderIds: string[]; op: SynthOp; roll: number }
   | { type: 'FORGE_START'; recipeId: string; forHeroId: string | null; quality: ItemQuality }
   | { type: 'FORGE_UPGRADE'; itemId: string; strikes: StrikeResult[] }
@@ -103,6 +105,8 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
       return resolveBattle(state, action.outcome, action.deadIds, false, now, action.lowHpIds);
     case 'CLEAR_RESULT':
       return { ...state, lastResult: null };
+    case 'PROMOTE':
+      return promote(state, action.heroId, now);
     case 'SYNTHESIZE':
       return synthesize(state, action.mainId, action.fodderIds, action.op, now, action.roll);
     case 'FORGE_START':

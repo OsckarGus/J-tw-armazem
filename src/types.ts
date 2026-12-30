@@ -123,11 +123,13 @@ export interface Hero {
   equipment: Equipment;
   floorsSurvived: FloorRecord[];
   task: HeroTask | null;
-  /** Nível máximo (sobe na Síntese). */
+  /** Nível máximo (sobe na Câmara de Promoção). */
   levelCap: number;
   marks: HeroMark[];
   scars: Scar[];
   feats: Feat[];
+  /** Doadores já absorvidos na Câmara de Síntese. */
+  infusions: number;
   createdAt: number;
   diedAt?: number;
 }

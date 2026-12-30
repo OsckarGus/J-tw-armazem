@@ -5,7 +5,8 @@ import { baseLevelCap, gainHeroXp, generateHero, heroXpToNext, lookKey } from '.
 import { RATES, summon } from './gacha';
 import { mulberry32 } from './rng';
 import { BattleEngine, simulateBattle } from './battle/engine';
-import { PROMOTE_ESSENCE, synthError, synthesize, transferChance } from './synthesis';
+import { synthesize, transferChance } from './synthesis';
+import { PROMOTE_STONES, promote, promoteError } from './promotion';
 import { CHAPTERS, CONNECTIONS, FLOOR_LORE, chapterOf } from './towerLore';
 import { floorConfig, floorRewards } from './tower';
 import { assignTask, advanceTime } from './simulation';
@@ -105,22 +106,22 @@ describe('síntese V3', () => {
   it('promover exige o nível máximo da estrela e aceita Essência do banco', () => {
     const [main] = party(1, 5, 1, false);
     let s = rich([{ ...main, levelCap: baseLevelCap(1) }], 10);
-    expect(synthError(s, main.id, [], { kind: 'promote' })).toMatch(/Nv\.10/);
+    expect(promoteError(s, main.id)).toMatch(/Nv\.10/);
     const maxed = { ...gainHeroXp({ ...main, levelCap: baseLevelCap(1) }, 1e7).hero };
     expect(maxed.level).toBe(10);
     s = rich([maxed], 10);
-    s = synthesize(s, main.id, [], { kind: 'promote' });
+    s = promote(s, main.id);
     expect(s.heroes[0].rarity).toBe(2);
     expect(s.heroes[0].levelCap).toBe(20);
-    expect(s.inventory.pedra_promocao).toBe(10 - PROMOTE_ESSENCE[1]);
+    expect(s.inventory.pedra_promocao).toBe(10 - PROMOTE_STONES[1]);
   });
 
   it('chega até 7★', () => {
     let [h] = party(1, 80, 6, false);
     h = { ...h, level: 65 };
-    const s = synthesize(rich([h], 100), h.id, [], { kind: 'promote' });
+    const s = promote(rich([h], 100), h.id);
     expect(s.heroes[0].rarity).toBe(7);
-    expect(synthError(s, h.id, [], { kind: 'promote' })).toMatch(/7★/);
+    expect(promoteError(s, h.id)).toMatch(/7★/);
   });
 
   it('transferência mostra a chance e pode falhar consumindo o doador', () => {

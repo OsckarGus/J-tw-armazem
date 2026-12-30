@@ -21,7 +21,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   pedra_promocao: {
     id: 'pedra_promocao', name: 'Pedra de Promoção', category: 'promocao', icon: 'stone', color: '#fcd34d',
     desc: 'Pedra morna que guarda a luz de uma estrela.',
-    uses: 'Promover heróis para a próxima estrela.',
+    uses: 'Câmara de Promoção: sobe o herói para a próxima estrela.',
     sources: 'Câmara da Ascensão, chefes da Torre, operações longas e o mês fechado com 85% de Disciplina.',
   },
   livro_habilidade: {

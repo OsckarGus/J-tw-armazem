@@ -102,6 +102,7 @@ export function generateHero(
     marks: [],
     scars: [],
     feats: [],
+    infusions: 0,
     createdAt: now,
   };
 }

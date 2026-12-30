@@ -9,9 +9,11 @@ import { battleOptionsFor } from './battleOptions';
 import { simulateBattle } from './battle/engine';
 import { bootState } from './boot';
 import { dungeonConfig, dungeonError, dungeonRewards, dungeonRuns, resolveDungeon, startDungeon } from './dungeons';
-import { gainHeroXp, generateHero, heroXpToNext } from './heroes';
+import { baseLevelCap, gainHeroXp, generateHero, heroXpToNext } from './heroes';
 import { startOperation } from './operations/operations';
+import { PROMOTE_STONES, promote, promoteError, promoteGold } from './promotion';
 import { mulberry32 } from './rng';
+import { MAX_INFUSIONS, synthError, synthesize } from './synthesis';
 import { worldTick } from './worldTick';
 
 describe('inventário', () => {
@@ -211,5 +213,67 @@ describe('ilha Santuário', () => {
     const s = worldTick(withHeroes(squad(2, 10, 2)), NOW + 30 * 24 * HOUR);
     expect(s).not.toHaveProperty('invasion');
     expect(s.log.some((l) => /Fenda/.test(l.text))).toBe(false);
+  });
+});
+
+describe('Câmara de Promoção', () => {
+  const ready = (rarity: number, stones: number, gold = 1e6) => {
+    const s = withHeroes(squad(3, baseLevelCap(rarity), rarity));
+    return addItems({ ...s, currency: { gold, gems: 0 } }, { pedra_promocao: stones });
+  };
+
+  it('exige nível máximo, Pedras e Ouro; recusar não muda nada', () => {
+    const low = addItems(withHeroes(squad(1, 5, 2)), { pedra_promocao: 99 });
+    expect(promoteError(low, 'h0')).toMatch(/Nv\.20/);
+    expect(promote(low, 'h0')).toBe(low);
+    expect(promoteError(ready(3, 5), 'h0')).toMatch(/precisa de 6/);
+    expect(promoteError(ready(3, 6, 10), 'h0')).toMatch(/Ouro/);
+  });
+
+  it('gasta Pedras e Ouro, sobe atributos e teto e não consome ninguém', () => {
+    const s = ready(3, 10);
+    const r = promote(s, 'h0', 7);
+    expect(r.heroes).toHaveLength(3);
+    expect(r.heroes.slice(1)).toEqual(s.heroes.slice(1));
+    expect(r.heroes[0]).toMatchObject({ rarity: 4, level: s.heroes[0].level });
+    expect(r.heroes[0].stats.atk).toBeGreaterThan(s.heroes[0].stats.atk);
+    expect(r.heroes[0].feats.at(-1)).toMatchObject({ at: 7, kind: 'promovido' });
+    expect(r.inventory.pedra_promocao).toBe(10 - PROMOTE_STONES[3]);
+    expect(r.currency.gold).toBe(1e6 - promoteGold(3));
+  });
+
+  it('6★ → 7★ funciona e 7★ recusa', () => {
+    const r = promote(ready(6, 20), 'h0');
+    expect(r.heroes[0].rarity).toBe(7);
+    expect(promoteError(addItems(r, { pedra_promocao: 99 }), 'h0')).toMatch(/7★/);
+  });
+});
+
+describe('Câmara de Síntese: infundir', () => {
+  const infuse = { kind: 'infuse' } as const;
+  const start = () => ({ ...withHeroes(squad(5, 10, 3)), currency: { gold: 5000, gems: 0 } });
+
+  it('soma 2% × raridade dos atributos base, remove doadores e devolve o que eles usavam', () => {
+    const s = start();
+    s.heroes[1].equipment.weapon = { id: 'it1', name: 'Espada de Aço', bonus: { atk: 12 }, slot: 'weapon', classes: [] };
+    const r = synthesize(s, 'h0', ['h1', 'h2'], infuse, 5);
+    for (const k of ['hp', 'atk', 'def', 'agi', 'int'] as const) {
+      expect(r.heroes[0].stats[k]).toBeCloseTo(s.heroes[0].stats[k] + 0.06 * (s.heroes[1].stats[k] + s.heroes[2].stats[k]), 6);
+    }
+    expect(r.heroes.map((h) => h.id)).toEqual(['h0', 'h3', 'h4']);
+    expect(r.heroes[0].infusions).toBe(2);
+    expect(r.items.map((i) => i.id)).toEqual(['it1']);
+    expect(r.memorial).toEqual([]);
+    expect(r.currency.gold).toBe(4600);
+  });
+
+  it('respeita o limite por herói e exige ao menos 1 doador', () => {
+    const s = start();
+    expect(synthError(s, 'h0', [], infuse)).toMatch(/doador/);
+    s.heroes[0].infusions = MAX_INFUSIONS - 1;
+    expect(synthError(s, 'h0', ['h1', 'h2'], infuse)).toMatch(/mais 1/);
+    const r = synthesize(s, 'h0', ['h1'], infuse);
+    expect(r.heroes[0].infusions).toBe(MAX_INFUSIONS);
+    expect(synthError(r, 'h0', ['h2'], infuse)).toMatch(/já recebeu/);
   });
 });

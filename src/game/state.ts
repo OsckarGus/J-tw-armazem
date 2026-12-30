@@ -116,6 +116,7 @@ export function normalizeState(raw: Partial<GameState>): GameState {
       floorsSurvived: h.floorsSurvived ?? [],
       skills: h.skills ?? [],
       marks: h.marks ?? [],
+      infusions: h.infusions ?? 0,
       scars: h.scars ?? [],
       feats: h.feats ?? featsFromHistory(h),
       // Saves antigos: o teto nunca fica abaixo do nível já alcançado.
