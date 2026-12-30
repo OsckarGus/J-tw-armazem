@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameState, Hero } from '../types';
-import { createInitialState } from './state';
+import { SAVE_VERSION, createInitialState, normalizeState } from './state';
+import { bootState } from './boot';
 import { generateHero } from './heroes';
 import { mulberry32 } from './rng';
 import { POWERS, powerCooldown, powerError, usePower } from './powers';
@@ -238,5 +239,53 @@ describe('minigame de têmpera', () => {
     r.strike();
     expect(qualityFromStrikes(r.giveUp())).toBe('comum');
     expect(r.strikes).toHaveLength(3);
+  });
+});
+
+describe('migração v4 → v5', () => {
+  /** Save da V3.0: sem poderes, sem gráficos e com itens forjados sem qualidade. */
+  const v4 = () => {
+    const s = createInitialState(1000);
+    const forged = (id: string, slot: 'weapon' | 'armor') => ({ id, name: 'Espada de Aço', bonus: { atk: 12, agi: 2 }, style: 'aco', slot, classes: [] });
+    const [a, b] = party(2);
+    const old = JSON.parse(JSON.stringify({
+      ...s,
+      currency: { ...s.currency, gold: 777, gems: 12, ferro: 5 },
+      heroes: [{ ...a, level: 14, equipment: { ...a.equipment, weapon: forged('w1', 'weapon') } }, b],
+      items: [forged('i1', 'weapon')],
+      forge: { job: { recipeId: 'placas', progress: 10, forHeroId: null }, crafted: 2 },
+      settings: { difficulty: 'normal' },
+      version: 4,
+    }));
+    delete old.powers;
+    return old as Partial<GameState>;
+  };
+
+  it('preenche os campos novos e mantém heróis e moedas', () => {
+    const raw = v4();
+    const s = normalizeState(raw);
+    expect(SAVE_VERSION).toBe(5);
+    expect(s.version).toBe(5);
+    expect(s.settings).toEqual({ difficulty: 'normal', graphics: 'alto' });
+    expect(s.powers).toEqual({ lastUsed: {} });
+    expect(s.items[0]).toMatchObject({ id: 'i1', quality: 'comum', upgrades: 0, bonus: { atk: 12, agi: 2 } });
+    expect(s.heroes[0].equipment.weapon).toMatchObject({ id: 'w1', quality: 'comum', upgrades: 0 });
+    expect(s.heroes[0].equipment.armor).not.toHaveProperty('quality'); // item inicial
+    expect(s.forge).toEqual({ job: { recipeId: 'placas', progress: 10, forHeroId: null, quality: 'comum' }, crafted: 2 });
+    expect(s.currency).toEqual(raw.currency);
+    expect(s.heroes.map((h) => [h.id, h.level, h.stats])).toEqual(raw.heroes!.map((h) => [h.id, h.level, h.stats]));
+  });
+
+  it('não mexe em save já na versão 5 e avisa no Jarvis só uma vez', () => {
+    const now = 2000;
+    const first = bootState(v4(), now);
+    const notices = (s: GameState) => s.log.filter((l) => l.text.includes('Atualização 4.0')).length;
+    expect(notices(first)).toBe(1);
+    const done: GameState = { ...first, items: [makeItem(RECIPES[0], 'lendaria')], settings: { ...first.settings, graphics: 'baixo' }, powers: { lastUsed: { chuva: 5 } } };
+    const again = bootState(JSON.parse(JSON.stringify(done)), now);
+    expect(notices(again)).toBe(1);
+    expect(again.items).toEqual(done.items);
+    expect(again.settings.graphics).toBe('baixo');
+    expect(again.powers).toEqual({ lastUsed: { chuva: 5 } });
   });
 });
