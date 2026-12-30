@@ -83,18 +83,20 @@ export class RitualScene {
       if (alpha <= 0) return;
       const { x, y } = this.seat(i);
       ctx.globalAlpha = alpha;
-      const spr = heroSprite(f.appearance, f.heroClass, { size: 12, gray: this.t > start, gear: gearOf(f) });
-      ctx.drawImage(spr, Math.round(x - 12), Math.round(y - 24), 24, 24);
+      const spr = heroSprite(f.appearance, f.heroClass, { size: 16, frame: Math.floor(this.t * 3 + i), gray: this.t > start, gear: gearOf(f) });
+      ctx.drawImage(spr, Math.round(x - 16), Math.round(y - 30), 32, 32);
     });
     ctx.globalAlpha = 1;
 
     // herói principal ao centro, flutuando
     const bob = Math.round(Math.sin(this.t * 3) * 2);
-    const scale = this.flashed ? 4 : 3;
-    const spr = heroSprite(this.main.appearance, this.main.heroClass, { size: 16, gear: gearOf(this.main), blink: this.t % 2 < 0.1 });
+    const scale = this.flashed ? 3 : 2;
+    const spr = heroSprite(this.main.appearance, this.main.heroClass, {
+      size: 32, anim: this.flashed ? 'cast' : 'idle', frame: this.flashed ? 2 : Math.floor(this.t * 3), gear: gearOf(this.main), blink: this.t % 2 < 0.1,
+    });
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.fillRect(CX - 16, CY + 18, 32, 3);
-    ctx.drawImage(spr, CX - 8 * scale, CY + 18 - 16 * scale + bob, 16 * scale, 16 * scale);
+    ctx.drawImage(spr, CX - 16 * scale, CY + 18 - 32 * scale + bob, 32 * scale, 32 * scale);
 
     this.p.draw(ctx);
     if (this.flash > 0) {

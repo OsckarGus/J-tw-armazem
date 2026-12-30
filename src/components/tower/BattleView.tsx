@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
 import { BattleEngine, ORDERS, type OrderKind } from '../../game/battle/engine';
 import { battleOptionsFor } from '../../game/battleOptions';
-import { ARENA_H, ARENA_W, DungeonRenderer } from '../../render/dungeon';
+import { ARENA_H, ARENA_SCALE, ARENA_W, DungeonRenderer } from '../../render/dungeon';
 import { RARITY_INFO } from '../../data/heroData';
 import { HeroAvatar } from '../heroes/HeroAvatar';
 import { gearOf } from '../../render/heroSprite';
@@ -115,7 +115,7 @@ export function BattleView() {
       </div>
 
       <div className="flex min-h-0 flex-1 items-center justify-center p-2">
-        <canvas ref={canvasRef} width={ARENA_W} height={ARENA_H} className="pixel max-h-full w-full max-w-[1100px] rounded-lg border border-ink-700 object-contain" style={{ aspectRatio: `${ARENA_W}/${ARENA_H}` }} />
+        <canvas ref={canvasRef} width={ARENA_W * ARENA_SCALE} height={ARENA_H * ARENA_SCALE} className="pixel max-h-full w-full max-w-[1100px] rounded-lg border border-ink-700 object-contain" style={{ aspectRatio: `${ARENA_W}/${ARENA_H}` }} />
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-ink-700 bg-ink-900 px-3 py-2">
@@ -142,7 +142,7 @@ export function BattleView() {
           const pct = (u.hp / u.max) * 100;
           return (
             <div key={u.id} className={`flex min-w-[140px] flex-1 items-center gap-2 rounded-lg border bg-ink-900 px-2 py-1 ${u.dead ? 'border-red-900 opacity-60' : 'border-ink-700'}`}>
-              <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} scale={2} gray={u.dead} />
+              <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} scale={1} gray={u.dead} />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-xs" style={{ color: u.dead ? '#f87171' : RARITY_INFO[h.rarity].color }}>
                   {u.dead ? '✝ ' : ''}{u.name}

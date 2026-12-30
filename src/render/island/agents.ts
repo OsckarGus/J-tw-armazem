@@ -354,7 +354,7 @@ export class AgentSystem {
     let best: Agent | null = null;
     for (const a of this.agents.values()) {
       if (a.mode === 'gone') continue;
-      if (x >= a.x - 8 && x <= a.x + 8 && y >= a.y - 15 && y <= a.y + 3 && (!best || a.y > best.y)) best = a;
+      if (x >= a.x - 9 && x <= a.x + 9 && y >= a.y - 18 && y <= a.y + 3 && (!best || a.y > best.y)) best = a;
     }
     return best;
   }

@@ -1,6 +1,6 @@
 import type { BuildingId, GameState, Hero } from '../../types';
 import { RARITY_INFO } from '../../data/heroData';
-import { gearOf, heroSprite, type Pose } from '../heroSprite';
+import { attackFrame, gearOf, heroSprite, type Anim } from '../heroSprite';
 import { drawAura } from '../aura';
 import { Particles } from '../particles';
 import { AgentSystem, type Agent } from './agents';
@@ -165,14 +165,14 @@ export class IslandScene {
       if (this.defense) break;
       if (a.mode === 'gone') continue;
       const lift = a.mode === 'held' ? 6 : 0;
-      if (a.work === 'library' && a.mode === 'work') drawBook(ctx, a.x, a.y - 11 - lift, this.t + a.actT);
-      else if (a.emote) drawEmote(ctx, a.x, a.y - 12 - lift, a.emote.kind, a.emote.t);
+      if (a.work === 'library' && a.mode === 'work') drawBook(ctx, a.x, a.y - 15 - lift, this.t + a.actT);
+      else if (a.emote) drawEmote(ctx, a.x, a.y - 16 - lift, a.emote.kind, a.emote.t);
     }
 
     if (this.hoverId) {
       const a = this.agents.agents.get(this.hoverId);
       const h = heroes.get(this.hoverId);
-      if (a && h && a.mode !== 'gone') this.label(ctx, a.x, a.y - 24, h.name, RARITY_INFO[h.rarity].color);
+      if (a && h && a.mode !== 'gone') this.label(ctx, a.x, a.y - 28, h.name, RARITY_INFO[h.rarity].color);
     }
 
     if (this.portalFlash > 0) {
@@ -182,44 +182,47 @@ export class IslandScene {
   }
 
   private drawAgent(ctx: CanvasRenderingContext2D, a: Agent, h: Hero) {
-    let pose: Pose = 'stand';
-    let dy = 0;
-    if (a.mode === 'walk' || a.mode === 'enter') pose = Math.floor(a.walkT / 0.16) % 2 ? 'walk' : 'stand';
-    else if (a.mode === 'rest' || (a.mode === 'work' && a.work === 'library')) {
-      pose = 'sit';
-      dy = 1;
-    } else if (a.mode === 'work' && a.work === 'training') pose = Math.floor(a.actT / 0.32) % 2 ? 'attack' : 'stand';
-    else if (a.mode === 'work' && a.work === 'forge') pose = Math.floor(a.actT / 0.4) % 2 ? 'attack' : 'stand';
-    else if (a.mode === 'work' && a.work === 'kitchen') {
-      pose = Math.floor(a.actT / 0.45) % 2 ? 'attack' : 'stand';
+    let anim: Anim = 'idle';
+    let frame = Math.floor(a.actT / 0.35);
+    if (a.mode === 'walk' || a.mode === 'enter' || a.mode === 'held') {
+      anim = 'walk';
+      frame = Math.floor((a.mode === 'held' ? this.t : a.walkT) / 0.13);
+    } else if (a.mode === 'rest' || (a.mode === 'work' && a.work === 'library')) anim = 'sit';
+    else if (a.mode === 'work') {
+      // golpe em três tempos; no Treino o frame 1 coincide com a batida no boneco (AgentSystem.hit)
+      const beat = a.work === 'training' ? 0.32 : a.work === 'forge' ? 0.4 : 0.45;
+      const k = (a.actT / beat) % 2;
+      if (k < 0.5) [anim, frame] = ['attack', 1];
+      else if (k < 1) [anim, frame] = ['attack', 2];
+      else if (k > 1.6) [anim, frame] = ['attack', 0];
     }
 
     const held = a.mode === 'held';
     const blink = (a.actT + a.x * 0.1) % 4 < 0.12;
-    const spr = heroSprite(h.appearance, h.heroClass, { size: 12, pose, blink, gear: gearOf(h) });
+    const spr = heroSprite(h.appearance, h.heroClass, { size: 16, anim, frame, blink, gear: gearOf(h) });
     const lift = held ? 6 + Math.round(Math.sin(this.t * 14)) : 0;
-    shadow(ctx, a.x, a.y, held ? 6 : 8);
+    shadow(ctx, a.x, a.y, held ? 6 : 10);
     drawAura(ctx, h.rarity, a.x, a.y - lift, this.t);
     ctx.save();
     if (a.mode === 'enter') {
       const d = Math.hypot(a.x - PORTAL.x, a.y - (PORTAL.y + 4));
       ctx.globalAlpha = Math.min(1, d / 14);
     }
-    ctx.translate(Math.round(a.x), Math.round(a.y - 11 + dy - lift));
+    ctx.translate(Math.round(a.x), Math.round(a.y - 15 - lift));
     if (a.facing < 0) ctx.scale(-1, 1);
-    ctx.drawImage(spr, -6, 0);
+    ctx.drawImage(spr, -8, 0);
     ctx.restore();
     // marcador de raridade alta
-    if (h.rarity >= 4 && !held) px(ctx, a.x, a.y - 14 + dy, 1, 1, RARITY_INFO[h.rarity].color);
+    if (h.rarity >= 4 && !held) px(ctx, a.x, a.y - 18, 1, 1, RARITY_INFO[h.rarity].color);
   }
 
   private drawDefenseUnit(ctx: CanvasRenderingContext2D, u: DUnit, heroes: Map<string, Hero>) {
     const hero = u.heroId ? heroes.get(u.heroId) : undefined;
     const spr = hero
-      ? heroSprite(hero.appearance, hero.heroClass, { size: 12, pose: u.attackT > 0 ? 'attack' : 'stand', gray: u.down, gear: gearOf(hero) })
-      : monsterSprite(u.kind!, chapterIndexOf(Math.max(1, this.defense!.opts.level)), u.hurtT > 0);
+      ? heroSprite(hero.appearance, hero.heroClass, { size: 16, anim: u.attackT > 0 ? 'attack' : 'idle', frame: u.attackT > 0 ? attackFrame(u.attackT) : Math.floor(this.t * 3 + u.x), gray: u.down, gear: gearOf(hero) })
+      : monsterSprite(u.kind!, chapterIndexOf(Math.max(1, this.defense!.opts.level)), u.hurtT > 0, u.attackT > 0 ? 'attack' : 'idle', Math.floor(this.t * 3 + u.x));
     if (u.down && u.side === 'enemy') return;
-    shadow(ctx, u.x, u.y, 8);
+    shadow(ctx, u.x, u.y, hero ? 10 : 14);
     ctx.save();
     ctx.globalAlpha = u.down ? 0.5 : 1;
     ctx.translate(Math.round(u.x), Math.round(u.y - spr.height + 1));

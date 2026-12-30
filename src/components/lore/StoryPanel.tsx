@@ -41,7 +41,7 @@ export function StoryPanel({ entry, onContinue }: { entry: CodexEntry; onContinu
       {lore.reveal && record.done && (
         <div className="mb-3 flex gap-3 rounded-lg border border-red-900/50 bg-gradient-to-r from-red-950/40 to-transparent p-3">
           <div className="hidden shrink-0 items-center sm:flex">
-            <BossPortrait kind={ch.boss as BossKind} chapter={ch.index} scale={4} defeated />
+            <BossPortrait kind={ch.boss as BossKind} chapter={ch.index} scale={2} defeated />
           </div>
           <p className="text-sm leading-relaxed text-red-100/90 italic">
             <span className={reveal.done ? '' : 'caret'}>{reveal.shown}</span>
@@ -53,7 +53,7 @@ export function StoryPanel({ entry, onContinue }: { entry: CodexEntry; onContinu
       {record.done && entry.quote && hero && (
         <div className="pop-in flex items-end gap-3">
           <div className="shrink-0 rounded-lg border border-ink-600 bg-[radial-gradient(circle_at_50%_70%,#1d2536,#07090f)] p-1">
-            <HeroAvatar appearance={hero.appearance} heroClass={hero.heroClass} scale={4} animated />
+            <HeroAvatar appearance={hero.appearance} heroClass={hero.heroClass} scale={2} animated />
           </div>
           <div className="relative mb-3 flex-1 rounded-2xl rounded-bl-none border-2 border-slate-200 bg-slate-50 px-3 py-2 text-slate-900">
             <div className="text-[11px] font-semibold text-slate-500">

@@ -29,6 +29,9 @@ export interface Appearance {
 /** Visual da arma no sprite (V2.2: itens forjados mudam cor e formato). */
 export type WeaponStyle = 'basico' | 'aco' | 'runico' | 'pesado' | 'longo' | 'placas' | 'manto';
 
+/** Qualidade decidida no minigame de têmpera da Forja (V4.0). */
+export type ItemQuality = 'comum' | 'refinada' | 'obra_prima' | 'lendaria';
+
 export interface EquipItem {
   name: string;
   bonus: Partial<Stats>;

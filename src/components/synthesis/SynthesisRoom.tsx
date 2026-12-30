@@ -89,7 +89,7 @@ export function SynthesisRoom({ onClose }: { onClose: () => void }) {
             </div>
             {main && (
               <div className="flex items-center gap-3 rounded-lg border p-2" style={{ borderColor: RARITY_INFO[main.rarity].color + '88' }}>
-                <HeroAvatar appearance={main.appearance} heroClass={main.heroClass} gear={gearOf(main)} rarity={main.rarity} scale={4} animated glow={RARITY_INFO[main.rarity].color} />
+                <HeroAvatar appearance={main.appearance} heroClass={main.heroClass} gear={gearOf(main)} rarity={main.rarity} scale={2} animated glow={RARITY_INFO[main.rarity].color} />
                 <div className="text-xs">
                   <div className="font-semibold">{main.name}</div>
                   <Stars rarity={main.rarity} />
@@ -116,7 +116,7 @@ export function SynthesisRoom({ onClose }: { onClose: () => void }) {
                 const sel = fodderIds.includes(h.id);
                 return (
                   <button key={h.id} onClick={() => toggle(h.id)} className={`flex items-center gap-2 rounded-md border p-1.5 text-left text-xs transition ${sel ? 'border-fuchsia-500 bg-fuchsia-500/10' : 'border-ink-700 bg-ink-900 hover:border-ink-600'}`}>
-                    <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} rarity={h.rarity} scale={2} />
+                    <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} rarity={h.rarity} scale={1} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{h.name}</span>
                       <span className="text-slate-500">{h.rarity}★ Nv.{h.level}{main ? ` · ✧${essenceOf(h, main)}` : ''}</span>

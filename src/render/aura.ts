@@ -8,16 +8,17 @@ export function auraColor(rarity: Rarity, t: number): string | null {
   return RARITY_INFO[6].color;
 }
 
-/** Aura pixelada em volta de um sprite de 12x12 desenhado em (x - 6, y - 12). */
-export function drawAura(ctx: CanvasRenderingContext2D, rarity: Rarity, x: number, y: number, t: number, scale = 1) {
+/** Aura pixelada em volta de um sprite de `size` px com a base em (x, y). */
+export function drawAura(ctx: CanvasRenderingContext2D, rarity: Rarity, x: number, y: number, t: number, size = 16) {
   const c = auraColor(rarity, t);
   if (!c) return;
   const pulse = 0.35 + 0.25 * Math.sin(t * 5);
   ctx.save();
   ctx.globalAlpha = pulse;
   ctx.fillStyle = c;
-  const w = 14 * scale;
-  const h = 14 * scale;
+  const scale = size >= 24 ? 2 : 1;
+  const w = size + 2 * scale;
+  const h = size + 2 * scale;
   const x0 = Math.round(x - w / 2);
   const y0 = Math.round(y - h + scale);
   ctx.fillRect(x0, y0 + h - scale, w, scale);
