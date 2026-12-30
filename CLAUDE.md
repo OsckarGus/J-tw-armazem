@@ -19,7 +19,7 @@ npm run build      # tsc -b (inclui os testes) + vite build: deve terminar sem e
 ## Regras de trabalho (obrigatórias)
 1. **Nunca faça commit nem push na `main`.** Todo push na `main` publica o jogo no ar automaticamente
    (`.github/workflows/deploy.yml`). Trabalhe num branch novo e abra um Pull Request para a `main`.
-2. **Não toque** nos branches `backup-v3`/`backup-v4` nem nas tags `v3.0.0`/`v4.0.0` (backups congelados).
+2. **Não toque** nos branches `backup-v3`/`backup-v4`/`backup-v5` nem nas tags `v3.0.0`/`v4.0.0`/`v5.0.0` (backups congelados).
 3. **Não edite** `.github/workflows/` sem pedido explícito do dono do repositório.
 4. Antes de abrir o PR: `npm test` e `npm run build` limpos. Não desative nem apague testes para passar.
    Se uma mudança intencional alterar um resultado esperado, atualize o teste e explique no PR.
@@ -95,3 +95,5 @@ src/
 ## Documentação
 Especificações de cada versão em `docs/spec/`. A V5 está em `docs/spec/v5.0.md` e a V4 em `docs/spec/v4.0.md`
 (os pedidos originais são `v5.0-prompt-claude-code.md` e `v4.0-prompt-claude-code.md`, na mesma pasta).
+
+**Próxima tarefa (V6.0):** `docs/spec/v6.0-prompt-claude-code.md`.
