@@ -1,4 +1,4 @@
-import type { BuildingId, ExpeditionResult, GameState, Hero, Pillar, SummonSource } from '../types';
+import type { BuildingId, ExpeditionResult, GameState, Hero, Pillar, PowerId, SummonSource } from '../types';
 import { synthesize, type SynthOp } from '../game/synthesis';
 import type { Difficulty } from '../data/difficulty';
 import { resolveDefense, startDefense, startRepair } from '../game/invasion/invasion';
@@ -12,6 +12,7 @@ import { applySummon } from '../game/gacha';
 import { advanceTime, assignTask, cancelTask, feedHero, readTome } from '../game/simulation';
 import { resolveExpedition, setExpeditionPhase, startExpedition } from '../game/tower';
 import { addLog } from '../game/jarvis';
+import { usePower } from '../game/powers';
 import { createInitialState } from '../game/state';
 
 export type Action =
@@ -36,6 +37,7 @@ export type Action =
   | { type: 'PERSONAL_ADD'; title: string; description: string; pillar: Pillar; difficulty: 1 | 2 | 3 }
   | { type: 'PERSONAL_REMOVE' | 'PERSONAL_COMPLETE'; id: string }
   | { type: 'SPEND_MASTER_ENERGY' }
+  | { type: 'USE_POWER'; id: PowerId; targetId: string | null }
   | { type: 'SET_DIFFICULTY'; difficulty: Difficulty }
   | { type: 'SET_GRAPHICS'; graphics: GameState['settings']['graphics'] }
   | { type: 'DEFENSE_RESOLVE'; victory: boolean; destroyed: BuildingId[]; ko: string[] }
@@ -102,6 +104,8 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
       return completePersonalMission(state, action.id, now);
     case 'SPEND_MASTER_ENERGY':
       return spendMasterEnergy(state);
+    case 'USE_POWER':
+      return usePower(state, action.id, action.targetId, now);
     case 'SET_DIFFICULTY':
       return state.expedition ? state : { ...state, settings: { ...state.settings, difficulty: action.difficulty } };
     case 'SET_GRAPHICS':

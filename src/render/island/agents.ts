@@ -1,9 +1,9 @@
 import type { BuildingId, Expedition, Hero } from '../../types';
-import { ANVIL, BONFIRE, BUILDINGS, PORTAL, isWalkable, randomWalkPoint } from './layout';
+import { ANVIL, BONFIRE, BUILDINGS, PORTAL, bridgeRoute, isWalkable, randomWalkPoint, type Point } from './layout';
 import type { EmoteKind } from './props';
 import { traitAdd } from '../../game/heroes';
 
-export type AgentMode = 'idle' | 'walk' | 'chat' | 'rest' | 'work' | 'march' | 'queue' | 'enter' | 'gone' | 'held';
+export type AgentMode = 'idle' | 'walk' | 'chat' | 'rest' | 'work' | 'march' | 'queue' | 'enter' | 'gone' | 'held' | 'door';
 type Intent = 'wander' | 'rest' | 'chat' | 'work' | 'march' | 'enter';
 
 export interface Agent {
@@ -12,6 +12,10 @@ export interface Agent {
   y: number;
   tx: number;
   ty: number;
+  /** Próximos pontos depois de (tx, ty): cabeceiras de ponte e destino. */
+  path: Point[];
+  /** Onde estava antes de ser erguido pela Mão. */
+  home: Point | null;
   mode: AgentMode;
   intent: Intent;
   timer: number;
@@ -38,6 +42,8 @@ const pickOne = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 export interface AgentEvents {
   hit?: (slot: number) => void;
   entered?: (a: Agent) => void;
+  /** Entrou num prédio pela Mão do Mestre e apareceu no posto. */
+  settled?: (a: Agent) => void;
   marchDone?: () => void;
 }
 
@@ -53,7 +59,7 @@ export class AgentSystem {
   private spawn(h: Hero): Agent {
     const p = randomWalkPoint();
     return {
-      id: h.id, x: p.x, y: p.y, tx: p.x, ty: p.y, mode: 'idle', intent: 'wander', timer: rnd(0.2, 2),
+      id: h.id, x: p.x, y: p.y, tx: p.x, ty: p.y, path: [], home: null, mode: 'idle', intent: 'wander', timer: rnd(0.2, 2),
       facing: Math.random() < 0.5 ? 1 : -1, walkT: 0, actT: Math.random() * 3, emote: null, partner: null,
       work: null, slot: -1, seat: -1, marchIndex: -1, alpha: 1,
     };
@@ -96,10 +102,11 @@ export class AgentSystem {
         if (want) {
           a.slot = this.freeSlot(want, a.id);
           const s = BUILDINGS[want].slots[a.slot];
-          this.walkTo(a, s.x, s.y, 'work');
+          // quem está entrando pela porta aparece direto no posto
+          if (a.mode !== 'door') this.walkTo(a, s.x, s.y, 'work');
         } else {
           a.slot = -1;
-          this.setIdle(a, 0.3);
+          if (a.mode !== 'door') this.setIdle(a, 0.3);
         }
       }
     }
@@ -140,8 +147,10 @@ export class AgentSystem {
   }
 
   private walkTo(a: Agent, x: number, y: number, intent: Intent) {
-    a.tx = x;
-    a.ty = y;
+    const [first, ...rest] = [...bridgeRoute(a, { x, y }), { x, y }];
+    a.tx = first.x;
+    a.ty = first.y;
+    a.path = rest;
     a.intent = intent;
     a.mode = 'walk';
   }
@@ -177,13 +186,13 @@ export class AgentSystem {
 
   private tryChat(a: Agent): boolean {
     const others = [...this.agents.values()].filter(
-      (o) => o.id !== a.id && !o.work && o.marchIndex < 0 && !o.partner && (o.mode === 'idle' || (o.mode === 'walk' && o.intent === 'wander')) && Math.hypot(o.x - a.x, o.y - a.y) < 140,
+      (o) => o.id !== a.id && !o.work && o.marchIndex < 0 && !o.partner && (o.mode === 'idle' || (o.mode === 'walk' && o.intent === 'wander')) && Math.hypot(o.x - a.x, o.y - a.y) < 180,
     );
     if (!others.length) return false;
     const o = pickOne(others);
     let mx = (a.x + o.x) / 2;
     let my = (a.y + o.y) / 2;
-    if (!isWalkable(mx, my)) ({ x: mx, y: my } = randomWalkPoint());
+    if (!isWalkable(mx - 6, my) || !isWalkable(mx + 6, my)) ({ x: mx, y: my } = randomWalkPoint());
     a.partner = o.id;
     o.partner = a.id;
     a.seat = -1;
@@ -245,6 +254,18 @@ export class AgentSystem {
             a.facing = a.slot % 2 ? -1 : 1;
           }
           break;
+        case 'door':
+          a.timer -= dt;
+          if (a.timer <= 0) {
+            if (a.work) {
+              const s = BUILDINGS[a.work].slots[a.slot];
+              a.x = s.x;
+              a.y = s.y;
+              a.mode = 'work';
+            } else this.setIdle(a, 1);
+            this.ev.settled?.(a);
+          }
+          break;
         case 'queue':
           queued++;
           break;
@@ -283,7 +304,11 @@ export class AgentSystem {
     if (d <= speed * dt || d < 0.5) {
       a.x = a.tx;
       a.y = a.ty;
-      this.arrive(a);
+      const next = a.path.shift();
+      if (next) {
+        a.tx = next.x;
+        a.ty = next.y;
+      } else this.arrive(a);
       return;
     }
     a.x += (dx / d) * speed * dt;
@@ -332,6 +357,7 @@ export class AgentSystem {
     const a = this.agents.get(id);
     if (!a || a.marchIndex >= 0) return false;
     this.freeSocial(a);
+    a.home = { x: a.x, y: a.y };
     a.mode = 'held';
     return true;
   }
@@ -342,6 +368,10 @@ export class AgentSystem {
     if (isWalkable(x, y)) {
       a.x = x;
       a.y = y;
+    } else if (a.home) {
+      // solto na água ou dentro de parede: volta para onde estava
+      a.x = a.home.x;
+      a.y = a.home.y;
     }
     a.emote = { kind: 'sweat', t: 0, dur: 1 };
     if (a.work) {
@@ -350,11 +380,22 @@ export class AgentSystem {
     } else this.setIdle(a, 1);
   }
 
+  /** Solto sobre um prédio que aceitou a tarefa: some na porta e aparece no posto. */
+  dropInside(id: string, door: Point) {
+    const a = this.agents.get(id);
+    if (!a) return;
+    a.x = door.x;
+    a.y = door.y;
+    a.path = [];
+    a.mode = 'door';
+    a.timer = 0.6;
+  }
+
   hitTest(x: number, y: number): Agent | null {
     let best: Agent | null = null;
     for (const a of this.agents.values()) {
-      if (a.mode === 'gone') continue;
-      if (x >= a.x - 9 && x <= a.x + 9 && y >= a.y - 18 && y <= a.y + 3 && (!best || a.y > best.y)) best = a;
+      if (a.mode === 'gone' || a.mode === 'door') continue;
+      if (x >= a.x - 10 && x <= a.x + 10 && y >= a.y - 20 && y <= a.y + 5 && (!best || a.y > best.y)) best = a;
     }
     return best;
   }

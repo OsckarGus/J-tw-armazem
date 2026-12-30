@@ -4,13 +4,17 @@ import { attackFrame, gearOf, heroSprite, type Anim } from '../heroSprite';
 import { drawAura } from '../aura';
 import { Particles } from '../particles';
 import { AgentSystem, type Agent } from './agents';
-import { ANVIL, BUILDINGS, CAULDRON, DUMMIES, ISLAND_H, ISLAND_W, PORTAL, getIslandMap, inRect } from './layout';
+import { ANVIL, BONFIRE, BUILDINGS, CAULDRON, DUMMIES, ISLAND_H, ISLAND_W, PORTAL, RIVER, HILL, Ground, getIslandMap, groundAt, inRect, type Point } from './layout';
 import { forgeUnlocked } from '../../game/forge';
 import { DEFENSE_MAP, type DefenseEngine, type DUnit } from '../../game/invasion/defense';
 import { monsterSprite } from '../monsterSprite';
 import { chapterIndexOf } from '../../game/towerLore';
 import { WaterLayer, getTerrainCanvas } from './terrain';
 import { drawBonfire, drawBook, drawEmote, drawForge, drawKitchen, drawLibrary, drawPortal, drawTraining, drawTree, px, shadow } from './props';
+
+import { LightLayer } from '../lighting';
+import { clockHour, drawBlessing, drawHand, drawLamp, drawRainbow, drawWaterfall, nightLevel } from './nature';
+import type { PowerId } from '../../types';
 
 export interface SceneHooks {
   onMarchDone: () => void;
@@ -32,6 +36,17 @@ export class IslandScene {
   forgeOpen = false;
   /** Defesa do Portal em andamento (V3.0). */
   defense: DefenseEngine | null = null;
+  /** Ponteiro em coordenadas da ilha (null = fora do canvas ou toque solto). */
+  pointer: { x: number; y: number; down: boolean } | null = null;
+  tool: 'mao' | PowerId = 'mao';
+  /** Hora do dia (0 a 24). */
+  hour = clockHour;
+  private lights = new LightLayer(ISLAND_W, ISLAND_H);
+  /** Contorno aceso do prédio que acabou de receber alguém. */
+  private accepted: { id: BuildingId; t: number } | null = null;
+  private blessings: { heroId: string; t: number }[] = [];
+  private rainT = Infinity;
+  private balloon: { x: number; y: number; text: string; t: number } | null = null;
   private floats: { x: number; y: number; text: string; color: string; t: number }[] = [];
 
   constructor(hooks: SceneHooks) {
@@ -46,13 +61,48 @@ export class IslandScene {
         this.portalFlash = 1;
         this.particles.emit(PORTAL.x, PORTAL.y - 2, 26, ['#f0abfc', '#a855f7', '#ffffff'], { speed: 50, life: 0.7 });
       },
+      settled: (a) => this.particles.emit(a.x, a.y - 8, 14, ['#fde68a', '#ffffff', '#67e8f9'], { speed: 35, life: 0.5 }),
       marchDone: hooks.onMarchDone,
     });
     getIslandMap();
   }
 
+  /** Porta desenhada de cada prédio (onde o herói solto entra). */
+  private doorOf(b: BuildingId): Point {
+    const { rect, door } = BUILDINGS[b];
+    if (b === 'library' || b === 'kitchen') return { x: rect.x + rect.w / 2, y: rect.y + rect.h };
+    return b === 'forge' ? { x: rect.x + 10, y: rect.y + rect.h } : door;
+  }
+
+  /** Prédio aceitou o herói solto pela Mão. */
+  accept(heroId: string, b: BuildingId) {
+    const d = this.doorOf(b);
+    this.accepted = { id: b, t: 0 };
+    this.agents.dropInside(heroId, d);
+    this.particles.emit(d.x, d.y - 8, 18, ['#fde68a', '#ffffff', '#67e8f9'], { speed: 40, life: 0.6 });
+  }
+
+  /** Balão de aviso (recusas). */
+  say(x: number, y: number, text: string) {
+    this.balloon = { x, y, text, t: 0 };
+  }
+
+  bless(heroId: string) {
+    this.blessings.push({ heroId, t: 0 });
+  }
+
+  rain() {
+    this.rainT = 0;
+  }
+
   update(dt: number, state: GameState) {
     this.t += dt;
+    this.particles.density = state.settings.graphics === 'alto' ? 1 : 0.5;
+    this.rainT += dt;
+    for (const b of this.blessings) b.t += dt;
+    this.blessings = this.blessings.filter((b) => b.t < 1.4);
+    if (this.accepted && (this.accepted.t += dt) > 0.8) this.accepted = null;
+    if (this.balloon && (this.balloon.t += dt) > 1.8) this.balloon = null;
     this.water.update(dt, this.t);
     this.forgeOpen = forgeUnlocked(state);
     this.agents.sync(state.heroes, state.expedition);
@@ -114,13 +164,9 @@ export class IslandScene {
 
     const busy = (b: BuildingId) => state.heroes.some((h) => h.alive && h.task?.building === b);
     const lv = state.island.buildings;
-
-    // Destaque do prédio alvo durante arraste
-    if (this.dropTarget) {
-      const r = BUILDINGS[this.dropTarget].rect;
-      ctx.fillStyle = `rgba(34,211,238,${0.18 + Math.sin(this.t * 8) * 0.08})`;
-      ctx.fillRect(r.x - 4, r.y - 4, r.w + 8, r.h + 8);
-    }
+    const night = nightLevel(this.hour());
+    const lit = night > 0.25;
+    drawWaterfall(ctx, this.t);
 
     drawTraining(ctx, lv.training, this.t, this.dummyHits);
 
@@ -129,20 +175,24 @@ export class IslandScene {
     const list: D[] = [];
     const m = getIslandMap();
     for (const tr of m.trees) list.push({ y: tr.y, draw: () => drawTree(ctx, tr.x, tr.y, tr.kind, this.t) });
-    list.push({ y: BUILDINGS.library.rect.y + 36, draw: () => drawLibrary(ctx, lv.library, this.t, busy('library')) });
-    list.push({ y: BUILDINGS.kitchen.rect.y + 26, draw: () => drawKitchen(ctx, lv.kitchen, this.t, busy('kitchen')) });
+    list.push({ y: BUILDINGS.library.rect.y + 36, draw: () => drawLibrary(ctx, lv.library, this.t, busy('library'), lit) });
+    list.push({ y: BUILDINGS.kitchen.rect.y + 26, draw: () => drawKitchen(ctx, lv.kitchen, this.t, busy('kitchen'), lit) });
     list.push({ y: BUILDINGS.forge.rect.y + BUILDINGS.forge.rect.h, draw: () => drawForge(ctx, this.forgeOpen, this.t, busy('forge')) });
-    list.push({ y: 131, draw: () => drawBonfire(ctx, this.t) });
+    for (const l of m.lamps) list.push({ y: l.y, draw: () => drawLamp(ctx, l.x, l.y, lit, this.t) });
+    list.push({ y: BONFIRE.y + 1, draw: () => drawBonfire(ctx, this.t) });
     list.push({ y: PORTAL.y + 12, draw: () => drawPortal(ctx, this.t, state.tower.unlocked, !!state.expedition || this.portalFlash > 0) });
 
     const heroes = new Map(state.heroes.map((h) => [h.id, h]));
     if (this.defense) for (const u of this.defense.units) list.push({ y: u.y, draw: () => this.drawDefenseUnit(ctx, u, heroes) });
     for (const a of this.agents.agents.values()) {
       const h = heroes.get(a.id);
-      if (!h || a.mode === 'gone' || this.defense) continue;
-      list.push({ y: a.mode === 'held' ? a.y + 20 : a.y, draw: () => this.drawAgent(ctx, a, h) });
+      if (!h || a.mode === 'gone' || a.mode === 'door' || this.defense) continue;
+      list.push({ y: a.mode === 'held' ? ISLAND_H : a.y, draw: () => this.drawAgent(ctx, a, h) });
     }
     list.sort((p, q) => p.y - q.y).forEach((d) => d.draw());
+
+    if (this.dropTarget) this.outline(ctx, this.dropTarget, state.invasion.damaged[this.dropTarget] ? '#f87171' : '#22d3ee', 0.65 + 0.35 * Math.sin(this.t * 8));
+    if (this.accepted) this.outline(ctx, this.accepted.id, '#fde047', 1 - this.accepted.t / 0.8);
 
     // escombros nos prédios danificados
     for (const b of Object.keys(state.invasion.damaged) as BuildingId[]) {
@@ -150,20 +200,31 @@ export class IslandScene {
       ctx.fillStyle = 'rgba(28,25,23,0.45)';
       ctx.fillRect(r.x, r.y, r.w, r.h);
       for (let i = 0; i < 6; i++) px(ctx, r.x + 3 + ((i * 13) % (r.w - 6)), r.y + r.h - 4 - ((i * 7) % 8), 4, 3, i % 2 ? '#57534e' : '#78716c');
+    }
+
+    this.particles.draw(ctx);
+    if (night > 0) this.drawNight(ctx, state, night, busy);
+    for (const b of this.blessings) {
+      const a = this.agents.agents.get(b.heroId);
+      if (a) drawBlessing(ctx, a.x, a.y, b.t / 1.4, this.t);
+    }
+    if (this.rainT < 6) this.drawRain(ctx, state.settings.graphics === 'alto' ? 280 : 110);
+
+    // daqui em diante são textos e avisos: a noite não escurece
+    for (const b of Object.keys(state.invasion.damaged) as BuildingId[]) {
+      const r = BUILDINGS[b].rect;
       const repairing = state.invasion.damaged[b]?.repairEndsAt;
       ctx.font = '6px monospace';
       ctx.textAlign = 'center';
       ctx.fillStyle = repairing ? '#fde68a' : '#f87171';
       ctx.fillText(repairing ? 'REPARANDO' : 'DANIFICADO', r.x + r.w / 2, r.y - 2);
     }
-
-    this.particles.draw(ctx);
     if (this.defense) this.drawDefenseHud(ctx);
 
     // emotes por cima de tudo
     for (const a of this.agents.agents.values()) {
       if (this.defense) break;
-      if (a.mode === 'gone') continue;
+      if (a.mode === 'gone' || a.mode === 'door') continue;
       const lift = a.mode === 'held' ? 6 : 0;
       if (a.work === 'library' && a.mode === 'work') drawBook(ctx, a.x, a.y - 15 - lift, this.t + a.actT);
       else if (a.emote) drawEmote(ctx, a.x, a.y - 16 - lift, a.emote.kind, a.emote.t);
@@ -172,13 +233,79 @@ export class IslandScene {
     if (this.hoverId) {
       const a = this.agents.agents.get(this.hoverId);
       const h = heroes.get(this.hoverId);
-      if (a && h && a.mode !== 'gone') this.label(ctx, a.x, a.y - 28, h.name, RARITY_INFO[h.rarity].color);
+      if (a && h && a.mode !== 'gone' && a.mode !== 'door') this.label(ctx, a.x, a.y - 28, h.name, RARITY_INFO[h.rarity].color);
     }
 
     if (this.portalFlash > 0) {
       ctx.fillStyle = `rgba(240,171,252,${this.portalFlash * 0.25})`;
       ctx.fillRect(0, 0, ISLAND_W, ISLAND_H);
     }
+    if (this.balloon) this.label(ctx, this.balloon.x, this.balloon.y - 4, this.balloon.text, '#f87171');
+    if (this.pointer && !this.defense) {
+      const shut = !!this.heldId || (this.pointer.down && this.tool === 'mao');
+      drawHand(ctx, this.pointer.x, this.heldId ? this.pointer.y - 18 : this.pointer.y, shut, this.tool, this.t);
+    }
+  }
+
+  /** Noite: escurece a ilha e acende lampiões, janelas, fogueira, portal e fornalha. */
+  private drawNight(ctx: CanvasRenderingContext2D, state: GameState, night: number, busy: (b: BuildingId) => boolean) {
+    if (state.settings.graphics !== 'alto') {
+      ctx.fillStyle = `rgba(10,14,46,${night * 0.38})`;
+      ctx.fillRect(0, 0, ISLAND_W, ISLAND_H);
+      return;
+    }
+    const L = this.lights;
+    const add = (x: number, y: number, r: number, color: string, intensity: number, flicker = 0) => L.add({ x, y, r, color, intensity: intensity * night, flicker }, this.t);
+    L.begin('#0a0e2e', night * 0.56);
+    add(BONFIRE.x, BONFIRE.y - 3, 74, '#f97316', 1, 0.07);
+    add(PORTAL.x, PORTAL.y - 3, 46, '#a855f7', 0.85);
+    for (const l of getIslandMap().lamps) add(l.x, l.y - 13, 34, '#fbbf24', 0.9, 0.04);
+    const lib = BUILDINGS.library.rect;
+    for (const wx of [lib.x + 8, lib.x + lib.w - 8]) add(wx, lib.y + 22, 20, '#fcd34d', 0.85);
+    const kit = BUILDINGS.kitchen.rect;
+    for (const wx of [kit.x + 8, kit.x + kit.w - 8]) add(wx, kit.y + 19, 16, '#fcd34d', 0.8);
+    const forge = BUILDINGS.forge.rect;
+    if (this.forgeOpen) add(forge.x + forge.w - 10, forge.y + 17, busy('forge') ? 38 : 22, '#f97316', busy('forge') ? 1 : 0.7, 0.1);
+    add(RIVER[0].x, HILL.y + HILL.h - 8, 24, '#7dd3fc', 0.35);
+    // os heróis nunca somem no escuro
+    for (const a of this.agents.agents.values()) if (a.mode !== 'gone' && a.mode !== 'door' && !this.defense) add(a.x, a.y - 8, 15, '#000000', 0.55);
+    if (this.defense) for (const u of this.defense.units) if (!u.down) add(u.x, u.y - 8, 18, u.side === 'enemy' ? '#7f1d1d' : '#000000', 0.7);
+    if (this.pointer) add(this.pointer.x, this.pointer.y, 30, '#fde68a', 0.5);
+    L.composite(ctx);
+  }
+
+  /** Chuva Revigorante: 4 s de gotas e um arco-íris rápido. */
+  private drawRain(ctx: CanvasRenderingContext2D, n: number) {
+    const t = this.rainT;
+    const k = Math.min(1, t * 3) * Math.min(1, Math.max(0, 4 - t) * 2);
+    if (k > 0) {
+      ctx.fillStyle = `rgba(56,130,200,${0.12 * k})`;
+      ctx.fillRect(0, 0, ISLAND_W, ISLAND_H);
+      for (let i = 0; i < n * k; i++) {
+        const cycle = t * 1.9 + i * 0.137;
+        const f = cycle % 1;
+        const gx = (i * 97 + Math.floor(cycle) * 53) % ISLAND_W;
+        const gy = 20 + ((i * 61 + Math.floor(cycle) * 131) % (ISLAND_H - 20));
+        if (f < 0.8) px(ctx, gx + (0.8 - f) * 12, gy - (0.8 - f) * 90, 1, 5, 'rgba(186,230,253,0.85)');
+        else px(ctx, gx - 1, gy, 3, 1, 'rgba(224,242,254,0.8)');
+      }
+    }
+    drawRainbow(ctx, Math.min(1, Math.max(0, t - 2.4)) * Math.min(1, Math.max(0, 6 - t)));
+  }
+
+  private outline(ctx: CanvasRenderingContext2D, b: BuildingId, color: string, a: number) {
+    const r = this.hitRect(b);
+    ctx.globalAlpha = Math.max(0, a);
+    for (const [d, al] of [[3, 0.35], [2, 1]]) {
+      ctx.globalAlpha = Math.max(0, a * al);
+      px(ctx, r.x - d, r.y - d, r.w + d * 2, 1, color);
+      px(ctx, r.x - d, r.y + r.h + d - 1, r.w + d * 2, 1, color);
+      px(ctx, r.x - d, r.y - d, 1, r.h + d * 2, color);
+      px(ctx, r.x + r.w + d - 1, r.y - d, 1, r.h + d * 2, color);
+    }
+    ctx.globalAlpha = Math.max(0, a * 0.14);
+    px(ctx, r.x - 1, r.y - 1, r.w + 2, r.h + 2, color);
+    ctx.globalAlpha = 1;
   }
 
   private drawAgent(ctx: CanvasRenderingContext2D, a: Agent, h: Hero) {
@@ -186,7 +313,7 @@ export class IslandScene {
     let frame = Math.floor(a.actT / 0.35);
     if (a.mode === 'walk' || a.mode === 'enter' || a.mode === 'held') {
       anim = 'walk';
-      frame = Math.floor((a.mode === 'held' ? this.t : a.walkT) / 0.13);
+      frame = Math.floor((a.mode === 'held' ? this.t * 0.7 : a.walkT) / 0.13);
     } else if (a.mode === 'rest' || (a.mode === 'work' && a.work === 'library')) anim = 'sit';
     else if (a.mode === 'work') {
       // golpe em três tempos; no Treino o frame 1 coincide com a batida no boneco (AgentSystem.hit)
@@ -200,7 +327,7 @@ export class IslandScene {
     const held = a.mode === 'held';
     const blink = (a.actT + a.x * 0.1) % 4 < 0.12;
     const spr = heroSprite(h.appearance, h.heroClass, { size: 16, anim, frame, blink, gear: gearOf(h) });
-    const lift = held ? 6 + Math.round(Math.sin(this.t * 14)) : 0;
+    const lift = held ? 6 : 0;
     shadow(ctx, a.x, a.y, held ? 6 : 10);
     drawAura(ctx, h.rarity, a.x, a.y - lift, this.t);
     ctx.save();
@@ -209,6 +336,8 @@ export class IslandScene {
       ctx.globalAlpha = Math.min(1, d / 14);
     }
     ctx.translate(Math.round(a.x), Math.round(a.y - 15 - lift));
+    // pendurado pela gola: balança em torno do topo
+    if (held) ctx.rotate(Math.sin(this.t * 5) * 0.22);
     if (a.facing < 0) ctx.scale(-1, 1);
     ctx.drawImage(spr, -8, 0);
     ctx.restore();
@@ -225,10 +354,14 @@ export class IslandScene {
     shadow(ctx, u.x, u.y, hero ? 10 : 14);
     ctx.save();
     ctx.globalAlpha = u.down ? 0.5 : 1;
+    // a horda corre em linha reta: dentro do rio, a água cobre as pernas
+    const wading = groundAt(u.x, u.y) === Ground.River;
     ctx.translate(Math.round(u.x), Math.round(u.y - spr.height + 1));
     if ((u.side === 'enemy' ? -u.facing : u.facing) < 0) ctx.scale(-1, 1);
-    ctx.drawImage(spr, Math.round(-spr.width / 2), 0);
+    const h = spr.height - (wading ? 4 : 0);
+    ctx.drawImage(spr, 0, 0, spr.width, h, Math.round(-spr.width / 2), wading ? 3 : 0, spr.width, h);
     ctx.restore();
+    if (wading) px(ctx, u.x - 6 - (Math.sin(this.t * 8) > 0 ? 1 : 0), u.y, 13, 1, '#dbeefe');
     if (!u.down) {
       const w = 10;
       px(ctx, u.x - w / 2, u.y - spr.height - 2, w, 1, '#3f1d1d');
@@ -278,12 +411,16 @@ export class IslandScene {
     ctx.fillText(text, lx + 3, y + 1);
   }
 
+  /** Área clicável do prédio (inclui telhado da Cozinha e tapete da Biblioteca). */
+  private hitRect(id: BuildingId) {
+    const r = BUILDINGS[id].rect;
+    return id === 'library' ? { ...r, h: r.h + 26 } : id === 'kitchen' ? { ...r, y: r.y - 14, h: r.h + 14 } : r;
+  }
+
   buildingAt(x: number, y: number): BuildingId | null {
-    for (const [id, b] of Object.entries(BUILDINGS) as [BuildingId, (typeof BUILDINGS)[BuildingId]][]) {
+    for (const id of Object.keys(BUILDINGS) as BuildingId[]) {
       if (id === 'forge' && !this.forgeOpen) continue;
-      const pad = id === 'library' ? 0 : 4;
-      const r = id === 'library' ? { ...b.rect, h: b.rect.h + 26 } : id === 'kitchen' ? { ...b.rect, y: b.rect.y - 14, h: b.rect.h + 14 } : b.rect;
-      if (inRect(r, x, y, pad)) return id;
+      if (inRect(this.hitRect(id), x, y, id === 'library' ? 0 : 4)) return id;
     }
     return null;
   }

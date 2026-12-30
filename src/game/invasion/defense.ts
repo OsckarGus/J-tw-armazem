@@ -5,19 +5,11 @@ import { DIFFICULTIES, ENEMY_BASE, type Difficulty } from '../../data/difficulty
 import { effectiveStats } from '../heroes';
 import { floorScale } from '../tower';
 import { chapterIndexOf } from '../towerLore';
+import { DEFENSE_MAP } from '../islandMap';
 import { mulberry32, randRange, type Rng } from '../rng';
 
-/** Posições dos alvos e do portal no mapa da ilha (320x240). Mantidas aqui para o motor rodar sem DOM. */
-export const DEFENSE_MAP = {
-  portal: { x: 160, y: 50 },
-  buildings: {
-    training: { x: 70, y: 124 },
-    library: { x: 248, y: 112 },
-    kitchen: { x: 160, y: 190 },
-    forge: { x: 233, y: 172 },
-  } as Record<BuildingId, { x: number; y: number }>,
-  rally: { x: 160, y: 120 },
-};
+/** Alvos e portal vêm do mapa compartilhado da ilha. */
+export { DEFENSE_MAP };
 
 export interface DUnit {
   id: string;

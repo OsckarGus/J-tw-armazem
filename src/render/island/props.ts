@@ -192,7 +192,7 @@ export function drawTraining(ctx: Ctx, level: number, t: number, hits: number[])
   levelPips(ctx, x + w / 2, y - 6, level);
 }
 
-export function drawLibrary(ctx: Ctx, level: number, t: number, busy: boolean) {
+export function drawLibrary(ctx: Ctx, level: number, t: number, busy: boolean, night = false) {
   const { x, y, w } = BUILDINGS.library.rect;
   const wallTop = y + 12;
   // tapete de leitura
@@ -206,7 +206,7 @@ export function drawLibrary(ctx: Ctx, level: number, t: number, busy: boolean) {
   for (let j = 4; j < 24; j += 4) px(ctx, x, wallTop + j, w, 1, '#7b8089');
   px(ctx, x, wallTop, w, 1, '#a1a6ae');
   // janelas
-  const glow = busy ? (Math.sin(t * 3) > 0 ? '#fde68a' : '#fcd34d') : '#334155';
+  const glow = busy || night ? (Math.sin(t * 3) > 0 ? '#fde68a' : '#fcd34d') : '#334155';
   for (const wx of [x + 5, x + w - 12]) {
     px(ctx, wx - 1, wallTop + 5, 9, 9, '#4b5563');
     px(ctx, wx, wallTop + 6, 7, 7, glow);
@@ -242,12 +242,16 @@ export function drawLibrary(ctx: Ctx, level: number, t: number, busy: boolean) {
   levelPips(ctx, x + w / 2, y + 40, level);
 }
 
-export function drawKitchen(ctx: Ctx, level: number, t: number, busy: boolean) {
+export function drawKitchen(ctx: Ctx, level: number, t: number, busy: boolean, night = false) {
   const { x, y, w } = BUILDINGS.kitchen.rect;
   shadow(ctx, x + w / 2, y + 27, w);
   px(ctx, x + 2, y + 12, w - 4, 15, '#a0703c');
   for (let i = 0; i < w - 4; i += 4) px(ctx, x + 2 + i, y + 12, 1, 15, '#8b5e30');
   px(ctx, x + w / 2 - 4, y + 16, 8, 11, '#4a2f1b');
+  for (const wx of [x + 6, x + w - 11]) {
+    px(ctx, wx, y + 16, 5, 5, '#6b4423');
+    px(ctx, wx + 1, y + 17, 3, 3, busy || night ? '#fcd34d' : '#334155');
+  }
   // telhado de palha
   for (let i = 0; i < 8; i++) px(ctx, x - 2 + i, y + 12 - i * 1.6, w + 4 - i * 2, 2, i % 2 ? '#c8a24a' : '#dab55a');
   px(ctx, x - 2, y + 12, w + 4, 1, '#9c7a2e');

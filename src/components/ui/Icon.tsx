@@ -27,6 +27,8 @@ const ICONS = {
   bow: ['..XX....', '.X..Y...', 'X....Y..', 'X....Y..', 'X....Y..', 'X....Y..', '.X..Y...', '..XX....'],
   staff: ['..YYY...', '.YXXXY..', '..YYY...', '...X....', '...X....', '...X....', '...X....', '...X....'],
   shield: ['XXXXXXXX', 'XYYYYYYX', 'XYYXXYYX', 'XYXXXXYX', 'XYYXXYYX', '.XYYYYX.', '..XYYX..', '...XX...'],
+  hand: ['..X.X...', '..X.X.X.', '..X.X.X.', 'X.XXXXX.', 'XXXXXXX.', '.XXXXXX.', '..XXXX..', '..YYYY..'],
+  rain: ['..XXX...', '.XXXXXX.', 'XXXXXXXX', '.XXXXXX.', '........', '.Y..Y..Y', 'Y..Y..Y.', '........'],
   dagger: ['.......X', '......XX', '.....XX.', '....XX..', '.X.XX...', '..XX....', '.X.X....', 'X.......'],
 } as const;
 

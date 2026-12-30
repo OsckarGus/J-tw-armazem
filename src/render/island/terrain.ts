@@ -1,4 +1,5 @@
-import { CELL, GH, GW, Ground, ISLAND_H, ISLAND_W, getIslandMap } from './layout';
+import { CELL, GH, GW, Ground, ISLAND_H, ISLAND_W, getIslandMap, isLand } from './layout';
+import { paintBridges, paintDetail, paintHill } from './nature';
 import { mulberry32 } from '../../game/rng';
 
 const GRASS = ['#3f8f3a', '#459a3f', '#3a8434', '#4ca345'];
@@ -21,11 +22,13 @@ export function getTerrainCanvas(): HTMLCanvasElement {
   for (let gy = 0; gy < GH; gy++) {
     for (let gx = 0; gx < GW; gx++) {
       const g = m.ground[gy * GW + gx];
-      if (g < Ground.Sand) continue;
+      // a ponte é pintada por cima; mar e rio são da WaterLayer
+      if (!isLand(g) || g === Ground.Bridge) continue;
       const pal = g === Ground.Grass ? GRASS : g === Ground.Sand ? SAND : DIRT;
       // borda escura de areia molhada junto à água
-      const wet = g === Ground.Sand && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => (m.ground[(gy + dy) * GW + gx + dx] ?? 0) < Ground.Sand);
-      ctx.fillStyle = wet ? '#c9b475' : pal[Math.floor(rng() * pal.length)];
+      const wet = g === Ground.Sand && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => !isLand(m.ground[(gy + dy) * GW + gx + dx] ?? 0));
+      const bank = g !== Ground.Sand && [[1, 0], [-1, 0]].some(([dx, dy]) => m.ground[(gy + dy) * GW + gx + dx] === Ground.River);
+      ctx.fillStyle = wet ? '#c9b475' : bank ? '#7d6a45' : pal[Math.floor(rng() * pal.length)];
       ctx.fillRect(gx * CELL, gy * CELL, CELL, CELL);
       // detalhes de 1 px
       if (g === Ground.Grass && rng() < 0.12) {
@@ -65,11 +68,14 @@ export function getTerrainCanvas(): HTMLCanvasElement {
     ctx.fillStyle = '#d1d5db';
     ctx.fillRect(r.x - 1, r.y - 2, 1, 1);
   }
+  for (const d of [...m.details].sort((a, b) => a.y - b.y)) paintDetail(ctx, d);
+  paintHill(ctx);
+  paintBridges(ctx);
   terrain = c;
   return c;
 }
 
-/** Camada de água animada em resolução de célula (160x120), escalada 2x ao desenhar. */
+/** Camada de água animada em resolução de célula (ISLAND / 2), escalada 2x ao desenhar. */
 export class WaterLayer {
   readonly canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -95,12 +101,24 @@ export class WaterLayer {
     const d = this.img.data;
     for (let i = 0; i < GW * GH; i++) {
       const p = i * 4;
-      if (m.ground[i] >= Ground.Sand) {
+      if (isLand(m.ground[i]) && m.ground[i] !== Ground.Bridge) {
         d[p + 3] = 0;
         continue;
       }
       const dist = m.shoreDist[i];
       const nz = this.noise[i];
+      if (m.ground[i] >= Ground.River) {
+        // correnteza: faixas claras descendo rumo ao mar
+        const gx = i % GW;
+        const gy = (i / GW) | 0;
+        const flow = Math.sin(gy * 0.9 - t * 7 + Math.sin(gx * 2.3) * 1.6);
+        const k = flow > 0.88 ? 90 : flow > 0.4 ? 22 : 0;
+        d[p] = 58 + k;
+        d[p + 1] = 142 + k * 0.8;
+        d[p + 2] = 204 + k * 0.5;
+        d[p + 3] = 255;
+        continue;
+      }
       const wave = Math.sin(t * 2.2 - dist * 0.55 + nz * 0.8);
       let r: number, g: number, b: number;
       if (dist <= 1 && wave > 0.2) {

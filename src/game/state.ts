@@ -44,6 +44,7 @@ export function createInitialState(now = Date.now()): GameState {
     forge: { job: null, crafted: 0 },
     bonds: {},
     settings: { difficulty: DEFAULT_DIFFICULTY, graphics: 'alto' },
+    powers: { lastUsed: {} },
     invasion: { pending: null, lastAt: now, milestone: 0, defended: 0, damaged: {}, lastResult: null },
     discipline: { log: {}, names: {}, lastClosedDay: null, monthsClosed: [] },
     expedition: null,
@@ -110,6 +111,7 @@ export function normalizeState(raw: Partial<GameState>): GameState {
     forge: { ...base.forge, ...raw.forge },
     bonds: raw.bonds ?? {},
     settings: { ...base.settings, ...raw.settings },
+    powers: { ...base.powers, ...raw.powers },
     invasion: {
       ...base.invasion,
       ...raw.invasion,

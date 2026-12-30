@@ -203,6 +203,9 @@ export interface MasterState {
   assessments: { at: number; attributes: Record<Pillar, number> }[];
 }
 
+/** Poderes da Mão do Mestre na ilha (V4.0). */
+export type PowerId = 'bencao' | 'chuva';
+
 export interface CodexEntry {
   floor: number;
   at: number;
@@ -237,6 +240,8 @@ export interface GameState {
   /** Afinidade entre pares de heróis (chave "idA|idB" ordenada), em minutos juntos. */
   bonds: Record<string, number>;
   settings: { difficulty: Difficulty; graphics: 'alto' | 'baixo' };
+  /** Último uso de cada poder do Mestre (para a recarga). */
+  powers: { lastUsed: Partial<Record<PowerId, number>> };
   invasion: {
     pending: { level: number; since: number; seed: number; started?: boolean } | null;
     lastAt: number;
