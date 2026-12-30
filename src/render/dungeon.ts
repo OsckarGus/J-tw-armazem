@@ -30,6 +30,20 @@ interface Ring {
   t: number;
 }
 
+/** Escurece as bordas; pintada uma vez por andar. */
+function makeVignette(edge: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = ARENA_W;
+  c.height = ARENA_H;
+  const ctx = c.getContext('2d')!;
+  const v = ctx.createRadialGradient(ARENA_W / 2, ARENA_H / 2, 60, ARENA_W / 2, ARENA_H / 2, 200);
+  v.addColorStop(0, 'rgba(0,0,0,0)');
+  v.addColorStop(1, `rgba(0,0,0,${edge})`);
+  ctx.fillStyle = v;
+  ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+  return c;
+}
+
 /** Desenha a arena e transforma eventos do motor em efeitos visuais. */
 export class DungeonRenderer {
   private scenery: BiomeScenery;
@@ -47,6 +61,7 @@ export class DungeonRenderer {
   private flashes: { x: number; y: number; r: number; color: string; t: number; dur: number }[] = [];
   /** Só existe na qualidade alta; criada uma vez por andar. */
   private lights: LightLayer | null;
+  private vignette: HTMLCanvasElement;
   private calm = prefersReducedMotion();
   t = 0;
 
@@ -54,6 +69,7 @@ export class DungeonRenderer {
     const ch = CHAPTERS[eng.cfg.chapter];
     this.scenery = new BiomeScenery(ch.biome, quality);
     this.lights = quality === 'alto' ? new LightLayer(ARENA_W, ARENA_H) : null;
+    this.vignette = makeVignette(quality === 'alto' ? 0.35 : 0.6);
     this.particles.density = quality === 'alto' ? 1 : 0.5;
     this.accent = this.scenery.def.accent;
     this.banner = { text: `ANDAR ${eng.cfg.floor}`, sub: ch.title, color: this.accent, t: 0 };
@@ -251,11 +267,7 @@ export class DungeonRenderer {
     this.composeLights(ctx, cam, dt);
 
     // vinheta, antes dos textos (mais leve quando há iluminação)
-    const v = ctx.createRadialGradient(ARENA_W / 2, ARENA_H / 2, 60, ARENA_W / 2, ARENA_H / 2, 200);
-    v.addColorStop(0, 'rgba(0,0,0,0)');
-    v.addColorStop(1, this.lights ? 'rgba(0,0,0,0.35)' : 'rgba(0,0,0,0.6)');
-    ctx.fillStyle = v;
-    ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+    ctx.drawImage(this.vignette, 0, 0, ARENA_W, ARENA_H);
     if (this.redFlash > 0) {
       ctx.fillStyle = `rgba(220,38,38,${this.redFlash * 0.35})`;
       ctx.fillRect(0, 0, ARENA_W, ARENA_H);

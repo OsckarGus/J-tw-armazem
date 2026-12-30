@@ -38,12 +38,16 @@ src/
     worldTick.ts      Rotinas do relógio: missões do dia, Disciplina, reparos, invasões
     simulation.ts     Tempo da ilha (tarefas, energia, fome, refeições, Forja, Laços), online e offline
     battle/engine.ts  Motor de combate determinístico (seed). bossAi.ts = chefes
+    islandMap.ts      Posições da ilha (fonte única para o desenho e para a Defesa), rio e pontes
+    powers.ts         Poderes da Mão do Mestre (Bênção, Chuva)
+    forgeQuality.ts   Qualidade dos itens a partir das marteladas do minigame
     invasion/         Defesa do Portal (motor próprio) e regras da Fenda
     tower.ts, towerLore.ts, codex.ts, gacha.ts, heroes.ts, synthesis.ts, forge.ts, bonds.ts,
     personal.ts, discipline.ts, mastery.ts, missions.ts, master.ts, jarvis.ts (log), rng.ts
   store/              reducer.ts (ações → funções de game/), GameProvider (IndexedDB, autosave, tick 2 s), db.ts
   render/             Desenho em Canvas 2D: heroSprite, monsterSprite, dungeon (arena), biomes, particles,
-                      aura, summonScene, ritualScene, island/ (layout, terrain, props, agents, IslandScene)
+                      aura, summonScene, ritualScene, lighting (LightLayer), forgeMinigame,
+                      sprites/ (heroGrid, monsterGrid: grades puras), island/ (layout, terrain, nature, props, agents, IslandScene)
   components/         UI React por área (missions, master, heroes, summon, island, tower, codex, forge, synthesis, save, ui)
 ```
 
@@ -68,13 +72,15 @@ src/
 6. Escreva um teste de migração (save da versão anterior → atual) como os de `v30.test.ts`.
 
 ## Armadilhas conhecidas
-- `src/game/invasion/defense.ts` tem `DEFENSE_MAP` com as posições do portal e dos prédios **duplicadas**
-  de `src/render/island/layout.ts` (o motor não pode importar `render/`). Se mover algo na ilha, mova lá também.
-- `layout.ts` usa limites fixos de 320×240 (`20 + rng() * 280`, `randomWalkPoint`): ajuste ao mudar o tamanho.
+- Posições da ilha ficam só em `src/game/islandMap.ts`; `layout.ts` e `DEFENSE_MAP` leem dali. Mudar distâncias entre
+  portal e prédios muda a dificuldade das invasões (a horda anda em velocidade fixa).
+- `layout.ts` usa proporções de `ISLAND_W/H`: não volte a escrever limites fixos.
+- Na arena, desenhe textos e barras **depois** de `composeLights`, senão a escuridão do bioma os apaga.
 - `tsc -b` compila os testes: não use `process`/APIs de Node nos testes (sem `@types/node`).
 - Balanceamento: os testes de `v30.test.ts` garantem a curva da Torre (recém-invocados perdem o Andar 1 no
   Inferno; grupo 7★ Nv80 vence o 50). Mudanças em stats/itens podem quebrá-los: isso é informação, não ruído.
 - Saves vivem no IndexedDB do navegador. Quem joga deve exportar o JSON (aba Save) antes de testar versão nova.
 
 ## Documentação
-Especificações de cada versão em `docs/spec/`. A tarefa da V4 está em `docs/spec/v4.0-prompt-claude-code.md`.
+Especificações de cada versão em `docs/spec/`. A V4 está em `docs/spec/v4.0.md`
+(o pedido original é `docs/spec/v4.0-prompt-claude-code.md`).

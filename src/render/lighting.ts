@@ -45,18 +45,29 @@ const wobble = (l: Light, t: number) => (l.flicker ? 1 + l.flicker * (Math.sin(t
 export class LightLayer {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
-  private halos: { l: Light; r: number }[] = [];
+  /** Halos coloridos somados em baixa resolução: uma só mistura aditiva na tela por quadro. */
+  private halo: HTMLCanvasElement;
+  private haloCtx: CanvasRenderingContext2D;
 
   constructor(private w: number, private h: number) {
     this.canvas = document.createElement('canvas');
     this.canvas.width = w;
     this.canvas.height = h;
     this.ctx = this.canvas.getContext('2d')!;
+    this.halo = document.createElement('canvas');
+    this.halo.width = Math.ceil(w / 2);
+    this.halo.height = Math.ceil(h / 2);
+    this.haloCtx = this.halo.getContext('2d')!;
   }
 
   begin(ambient: string, darkness: number) {
     const c = this.ctx;
-    this.halos.length = 0;
+    const g = this.haloCtx;
+    g.globalCompositeOperation = 'source-over';
+    g.globalAlpha = 1;
+    g.fillStyle = '#000000';
+    g.fillRect(0, 0, this.halo.width, this.halo.height);
+    g.globalCompositeOperation = 'lighter';
     c.globalCompositeOperation = 'source-over';
     c.globalAlpha = 1;
     c.clearRect(0, 0, this.w, this.h);
@@ -68,19 +79,20 @@ export class LightLayer {
   add(l: Light, t: number) {
     const r = l.r * wobble(l, t);
     if (r < 1 || l.x + r < 0 || l.x - r > this.w || l.y + r < 0 || l.y - r > this.h) return;
-    this.ctx.globalAlpha = Math.max(0, Math.min(1, l.intensity));
+    const a = Math.max(0, Math.min(1, l.intensity));
+    this.ctx.globalAlpha = a;
     this.ctx.drawImage(stamp('#ffffff'), l.x - r, l.y - r, r * 2, r * 2);
-    this.halos.push({ l, r });
+    // preto = luz neutra: só tira a escuridão
+    if (l.color === '#000000') return;
+    this.haloCtx.globalAlpha = a * 0.22;
+    this.haloCtx.drawImage(stamp(l.color), (l.x - r) / 2, (l.y - r) / 2, r, r);
   }
 
   composite(ctx: CanvasRenderingContext2D) {
     ctx.save();
     ctx.drawImage(this.canvas, 0, 0, this.w, this.h);
     ctx.globalCompositeOperation = 'lighter';
-    for (const { l, r } of this.halos) {
-      ctx.globalAlpha = Math.max(0, Math.min(1, l.intensity)) * 0.22;
-      ctx.drawImage(stamp(l.color), l.x - r, l.y - r, r * 2, r * 2);
-    }
+    ctx.drawImage(this.halo, 0, 0, this.w, this.h);
     ctx.restore();
   }
 }
