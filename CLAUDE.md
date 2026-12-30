@@ -1,0 +1,80 @@
+# CLAUDE.md — Jarvis Tower
+
+Instruções para agentes de código (Claude Code, Kiro e afins). Leia tudo antes de editar.
+
+## O que é
+Jogo single-player PWA (React 19 + TypeScript + Tailwind v4 + Vite 8). O jogador cumpre missões reais
+no "Jarvis", ganha Ouro/Gemas, invoca heróis (1★–7★) que vivem numa ilha em pixel art e sobem uma Torre de
+50 andares com morte permanente. Toda a arte é procedural em Canvas 2D: não há imagens no projeto.
+Publicado em https://osckargus.github.io/J-tw-armazem/ a cada push na `main`.
+
+## Comandos
+```bash
+npm install
+npm run dev        # desenvolvimento
+npm test           # Vitest: TODOS devem passar antes de qualquer PR
+npm run build      # tsc -b (inclui os testes) + vite build: deve terminar sem erro
+```
+
+## Regras de trabalho (obrigatórias)
+1. **Nunca faça commit nem push na `main`.** Todo push na `main` publica o jogo no ar automaticamente
+   (`.github/workflows/deploy.yml`). Trabalhe num branch novo e abra um Pull Request para a `main`.
+2. **Não toque** no branch `backup-v3` nem na tag `v3.0.0` (backup congelado e protegido).
+3. **Não edite** `.github/workflows/` sem pedido explícito do dono do repositório.
+4. Antes de abrir o PR: `npm test` e `npm run build` limpos. Não desative nem apague testes para passar.
+   Se uma mudança intencional alterar um resultado esperado, atualize o teste e explique no PR.
+5. Mudanças pequenas e modulares. Não reescreva arquivos inteiros se puder alterar um trecho.
+6. Textos de interface e comentários em **português do Brasil**.
+7. Suba `version` no `package.json` a cada versão (aparece no terminal do Jarvis via `src/version.ts`).
+
+## Mapa do código
+```
+src/
+  types.ts            Tipos do domínio. GameState é o save inteiro.
+  data/               Conteúdo estático: perguntas, missões, heróis, traços, habilidades, monstros, receitas, dificuldade
+  game/               REGRAS PURAS (sem React, sem DOM). Tudo testado com Vitest.
+    state.ts          SAVE_VERSION, createInitialState, validateSave, normalizeState (migração de saves)
+    boot.ts           Ao abrir: normaliza, progresso offline, batalha/defesa interrompida, worldTick
+    worldTick.ts      Rotinas do relógio: missões do dia, Disciplina, reparos, invasões
+    simulation.ts     Tempo da ilha (tarefas, energia, fome, refeições, Forja, Laços), online e offline
+    battle/engine.ts  Motor de combate determinístico (seed). bossAi.ts = chefes
+    invasion/         Defesa do Portal (motor próprio) e regras da Fenda
+    tower.ts, towerLore.ts, codex.ts, gacha.ts, heroes.ts, synthesis.ts, forge.ts, bonds.ts,
+    personal.ts, discipline.ts, mastery.ts, missions.ts, master.ts, jarvis.ts (log), rng.ts
+  store/              reducer.ts (ações → funções de game/), GameProvider (IndexedDB, autosave, tick 2 s), db.ts
+  render/             Desenho em Canvas 2D: heroSprite, monsterSprite, dungeon (arena), biomes, particles,
+                      aura, summonScene, ritualScene, island/ (layout, terrain, props, agents, IslandScene)
+  components/         UI React por área (missions, master, heroes, summon, island, tower, codex, forge, synthesis, save, ui)
+```
+
+## Princípios da arquitetura (não quebre)
+- **`src/game/` é puro e determinístico.** Nada de `Math.random()` dentro de regras: use `mulberry32(seed)`
+  de `rng.ts`. Aleatoriedade da UI entra pela ação (ex.: `SYNTHESIZE` recebe `roll`).
+- O motor de combate roda **sem tela** (`simulateBattle`) para a previsão da Torre e para resolver batalhas
+  interrompidas ao reabrir. Batalha ao vivo, previsão e offline usam `battleOptionsFor(state, ids)`.
+- O reducer só chama funções de `game/`. Funções retornam um **novo** estado (imutável).
+- Canvas lê o estado por `stateRef` (sem re-render do React a cada quadro). Sprites são desenhados uma
+  vez e guardados em cache: **a chave de cache precisa incluir tudo que muda o visual**.
+- Pixel art: `imageSmoothingEnabled = false`, classe CSS `pixel`, escalas inteiras.
+- Ícones: use `components/ui/Icon.tsx` (SVG pixel). Emojis/símbolos Unicode não renderizam em todo aparelho.
+
+## Como mudar o formato do save (passo a passo)
+1. Adicione os campos novos em `src/types.ts`.
+2. Em `src/game/state.ts`: suba `SAVE_VERSION` em +1 e atualize o comentário com o que a versão adicionou.
+3. Preencha os padrões em `createInitialState` **e** em `normalizeState` (o save antigo não tem os campos;
+   use `raw.campo ?? padrão` e espalhe objetos aninhados com `{ ...base.x, ...raw.x }`).
+4. Nunca remova nem renomeie campos existentes sem migração. Heróis antigos nunca perdem nível/teto.
+5. Se a versão nova muda a experiência, registre um aviso no Jarvis em `boot.ts` (veja o aviso da 3.0).
+6. Escreva um teste de migração (save da versão anterior → atual) como os de `v30.test.ts`.
+
+## Armadilhas conhecidas
+- `src/game/invasion/defense.ts` tem `DEFENSE_MAP` com as posições do portal e dos prédios **duplicadas**
+  de `src/render/island/layout.ts` (o motor não pode importar `render/`). Se mover algo na ilha, mova lá também.
+- `layout.ts` usa limites fixos de 320×240 (`20 + rng() * 280`, `randomWalkPoint`): ajuste ao mudar o tamanho.
+- `tsc -b` compila os testes: não use `process`/APIs de Node nos testes (sem `@types/node`).
+- Balanceamento: os testes de `v30.test.ts` garantem a curva da Torre (recém-invocados perdem o Andar 1 no
+  Inferno; grupo 7★ Nv80 vence o 50). Mudanças em stats/itens podem quebrá-los: isso é informação, não ruído.
+- Saves vivem no IndexedDB do navegador. Quem joga deve exportar o JSON (aba Save) antes de testar versão nova.
+
+## Documentação
+Especificações de cada versão em `docs/spec/`. A tarefa da V4 está em `docs/spec/v4.0-prompt-claude-code.md`.
