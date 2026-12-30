@@ -33,6 +33,10 @@ const ICONS = {
   moon: ['..XXX...', '.XXX....', 'XXX.....', 'XXX.....', 'XXX....X', 'XXXX..XX', '.XXXXXX.', '..XXXX..'],
   wind: ['...XX...', '..X..X..', '.....X..', 'XXXXX...', '........', 'XXXXXX..', '......X.', '....XX..'],
   fog: ['.XXXXX..', '........', 'XXXXXXX.', '........', '..XXXXXX', '........', 'XXXXX...', '........'],
+  boot: ['..XXX...', '..XXX...', '..XXX...', '..XXX...', '..XXXX..', '.XXXXXXX', '.XXXXXXX', '.YYYYYYY'],
+  fire: ['...X....', '...XX...', '..XXX.X.', '.XXXXXX.', '.XXYYXX.', 'XXYYYYXX', '.XYYYYX.', '..XXXX..'],
+  chest: ['........', '.XXXXXX.', 'XXXXXXXX', 'YYYYYYYY', 'XXXYYXXX', 'XXXYYXXX', 'XXXXXXXX', '........'],
+  crate: ['XXXXXXXX', 'XXXYYXXX', 'XXXYYXXX', 'XYYYYYYX', 'XYYYYYYX', 'XXXYYXXX', 'XXXYYXXX', 'XXXXXXXX'],
   dagger: ['.......X', '......XX', '.....XX.', '....XX..', '.X.XX...', '..XX....', '.X.X....', 'X.......'],
 } as const;
 

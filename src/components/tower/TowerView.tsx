@@ -14,6 +14,7 @@ import { BIOMES } from '../../render/biomes';
 import type { Hero } from '../../types';
 import { HeroAvatar } from '../heroes/HeroAvatar';
 import { Stars } from '../ui/Stars';
+import { OperationsPanel } from '../operations/OperationsPanel';
 import { DifficultyPicker } from './DifficultyPicker';
 import { Icon, CLASS_ICON } from '../ui/Icon';
 import { gearOf } from '../../render/heroSprite';
@@ -170,6 +171,7 @@ export function TowerView() {
           </div>
           <p className="mt-2 text-[11px] text-slate-500">Requisitos: vivo, livre (sem tarefa) e energia ≥ {MIN_ENERGY}.</p>
         </div>
+        <OperationsPanel />
       </section>
     </div>
   );

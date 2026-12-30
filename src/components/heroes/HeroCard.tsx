@@ -118,7 +118,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
                     ))}
                   </div>
                 )}
-                {memorial && <p className="mt-1 text-xs text-red-300">Caiu no Andar {memorial.floor} em {new Date(memorial.diedAt).toLocaleDateString('pt-BR')}.</p>}
+                {memorial && <p className="mt-1 text-xs text-red-300">Caiu {memorial.place ? `em ${memorial.place}` : `no Andar ${memorial.floor}`} em {new Date(memorial.diedAt).toLocaleDateString('pt-BR')}.</p>}
               </div>
             </section>
 

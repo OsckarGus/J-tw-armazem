@@ -56,6 +56,8 @@ export interface Relic {
   floor: number;
   bonus: Partial<Stats>;
   at: number;
+  /** Lugar da queda fora da Torre (V5.0). */
+  place?: string;
 }
 
 export interface Equipment {
@@ -147,6 +149,8 @@ export interface MemorialEntry {
   traits: [TraitId, TraitId];
   floor: number;
   diedAt: number;
+  /** Lugar da queda fora da Torre (V5.0). */
+  place?: string;
 }
 
 export interface Expedition {

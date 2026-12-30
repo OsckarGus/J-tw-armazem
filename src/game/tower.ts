@@ -1,7 +1,6 @@
-import type { BuildingId, ExpeditionResult, GameState, Hero, MemorialEntry, Relic } from '../types';
-import { makeRelic } from './forge';
+import type { BuildingId, ExpeditionResult, GameState, Hero } from '../types';
+import { killHeroes } from './death';
 import { DIFFICULTIES, type Difficulty } from '../data/difficulty';
-import { applyGrief } from './bonds';
 import { BOSSES, CHAPTER_ELITE, CHAPTER_MONSTERS, MONSTERS, type BossKind, type MonsterKind } from '../data/monsters';
 import { CHAPTERS, chapterIndexOf, isBossFloor } from './towerLore';
 import { clamp, mulberry32, pick, randInt } from './rng';
@@ -109,24 +108,12 @@ export function resolveExpedition(
   const victory = outcome === 'victory';
   const first = victory && floor > state.tower.bestCleared;
   const rewards = victory ? floorRewards(floor, first, state.settings.difficulty) : { gold: 0, gems: 0, tomes: 0, ingredients: 0, ferro: 0, cristal: 0, essence: 0, xp: outcome === 'defeat' ? 0 : 5 * floor };
-  const memorial: MemorialEntry[] = [];
-  const relics: Relic[] = [];
   const survivorIds: string[] = [];
 
   let s = state;
   if (first) s = recordFloor(s, floor, exp.heroIds.filter((id) => !dead.has(id)), now);
   const heroes = s.heroes.map((h) => {
-    if (!exp.heroIds.includes(h.id)) return h;
-    if (dead.has(h.id)) {
-      memorial.push({
-        heroId: h.id, name: h.name, level: h.level, rarity: h.rarity, heroClass: h.heroClass,
-        appearance: h.appearance, traits: h.traits, floor, diedAt: now,
-      });
-      relics.push(makeRelic(h, floor, now));
-      // A relíquia que o herói carregava volta para o cofre da ilha.
-      if (h.equipment.relic) relics.push(h.equipment.relic);
-      return { ...h, alive: false, diedAt: now, task: null, energy: 0, equipment: { ...h.equipment, relic: null } };
-    }
+    if (!exp.heroIds.includes(h.id) || dead.has(h.id)) return h;
     survivorIds.push(h.id);
     let hero: Hero = {
       ...h,
@@ -150,12 +137,10 @@ export function resolveExpedition(
     }
   }
 
-  const result: ExpeditionResult = { floor, outcome, deadIds: [...dead], survivorIds, rewards, firstClear: first, upgraded, auto, at: now, relicIds: relics.filter((r) => dead.has(r.heroId)).map((r) => r.id) };
+  const result: ExpeditionResult = { floor, outcome, deadIds: [...dead], survivorIds, rewards, firstClear: first, upgraded, auto, at: now, relicIds: [] };
   s = {
     ...s,
     heroes,
-    memorial: [...s.memorial, ...memorial],
-    relics: [...s.relics, ...relics],
     currency: {
       ferro: s.currency.ferro + rewards.ferro,
       cristal: s.currency.cristal + rewards.cristal,
@@ -175,8 +160,8 @@ export function resolveExpedition(
     lastResult: result,
   };
 
-  for (const m of memorial) s = addLog(s, `${m.name} (Nv. ${m.level}) caiu no Andar ${floor}. Seu nome foi gravado no Memorial e deixou uma Relíquia.`, 'danger', now);
-  s = applyGrief(s, [...dead], survivorIds, floor, now);
+  s = killHeroes(s, [...dead], { floor, witnessIds: survivorIds }, now);
+  s = { ...s, lastResult: { ...result, relicIds: s.relics.slice(state.relics.length).filter((r) => dead.has(r.heroId)).map((r) => r.id) } };
   if (auto) s = addLog(s, 'Conexão com a Torre perdida durante a batalha. O combate foi decidido sem você.', 'warn', now);
   if (victory) {
     s = addLog(s, `Andar ${floor} conquistado! +${rewards.gold} Ouro, +${rewards.tomes} Tomos, +${rewards.ingredients} Ingredientes${rewards.gems ? `, +${rewards.gems} Gemas` : ''}.`, 'success', now);
