@@ -7,12 +7,11 @@ import { PARTNER_MIN, accrueBonds, bondKey } from './bonds';
 import { MAX_FEATS, addFeat, addScar } from './feats';
 import { equipItem, makeItem } from './forge';
 import { applySummon } from './gacha';
-import { synthesize } from './synthesis';
+import { promote } from './promotion';
 import { RECIPES } from '../data/forge';
 import { gainHeroXp, generateHero, heroXpToNext } from './heroes';
-import { defenders, resolveDefense } from './invasion/invasion';
 import {
-  MAX_ACTIVE_OPERATIONS, OPERATION_ENERGY_COST, draftOperation, operationError, operationHp, operationTimeline, resolveOperations, sendSupply, startOperation, successChance, supplyError,
+  MAX_ACTIVE_OPERATIONS, OPERATION_ENERGY_COST, draftOperation, operationError, operationHp, operationTimeline, resolveOperations, sendGift, startOperation, successChance, giftError,
 } from './operations/operations';
 import { hashString, mulberry32 } from './rng';
 import { advanceTime, assignTask } from './simulation';
@@ -23,6 +22,7 @@ import { siegeSnapshot, simulateSiege, type SiegeRole } from './tactics/siege';
 import { MAX_ALERT, RUSH_ALERT, START_ALERT, stealthChance, stealthResult, stealthStep, startStealth, type StealthRun } from './tactics/stealth';
 import { beginTactic, finishTactic, tacticError, tacticFor } from './tactics/tactics';
 import { canJoin, floorConfig, resolveExpedition, startExpedition } from './tower';
+import type { ItemBag } from './inventory';
 
 const CLS = ['escudeiro', 'guerreiro', 'arqueiro', 'mago', 'assassino'] as const;
 const HOUR = 3600_000;
@@ -40,6 +40,9 @@ const withHeroes = (heroes: Hero[], now = 1000): GameState => {
   return { ...s, heroes, master: { ...s.master, energy: 5 } };
 };
 
+/** O suprimento da V5 é a Ração da V6. */
+const ration = (at: number) => ({ at, item: 'racao' as const, targetId: null });
+
 describe('Operações: linha do tempo', () => {
   const s = withHeroes(squad(3, 12, 2, 5));
   const op = draftOperation(s, 'ruinas_vale', ['h0', 'h1', 'h2'], 1000)!;
@@ -50,7 +53,7 @@ describe('Operações: linha do tempo', () => {
 
   it('pedir até mais tarde só acrescenta eventos ao fim', () => {
     for (let seed = 1; seed <= 12; seed++) {
-      const o = { ...op, seed, supplies: [{ at: op.startedAt + 47 * 60_000 }] };
+      const o = { ...op, seed, gifts: [ration(op.startedAt + 47 * 60_000)] };
       const full = operationTimeline(o, o.endsAt);
       for (let t = o.startedAt; t < o.endsAt; t += 7 * 60_000) {
         const part = operationTimeline(o, t);
@@ -63,7 +66,7 @@ describe('Operações: linha do tempo', () => {
   it('os eventos vêm em ordem e um suprimento não muda o passado', () => {
     const mid = op.startedAt + 2 * HOUR;
     const before = operationTimeline(op, mid - 1);
-    const after = operationTimeline({ ...op, supplies: [{ at: mid }] }, op.endsAt);
+    const after = operationTimeline({ ...op, gifts: [ration(mid)] }, op.endsAt);
     expect(after.slice(0, before.length)).toEqual(before);
     for (let i = 1; i < after.length; i++) expect(after[i].at).toBeGreaterThanOrEqual(after[i - 1].at);
   });
@@ -92,7 +95,7 @@ describe('Operações: sobrevivência', () => {
       let live = o;
       for (let t = o.startedAt; t < o.endsAt; t += 2 * 60_000) {
         const hp = operationHp(live, t).h0;
-        if (hp > 0 && hp < 0.6 && live.supplies.length < 3) live = { ...live, supplies: [...live.supplies, { at: t }] };
+        if (hp > 0 && hp < 0.6 && live.gifts.length < 3) live = { ...live, gifts: [...live.gifts, ration(t)] };
       }
       if (operationHp(live, live.endsAt).h0 > 0) withS++;
     }
@@ -137,7 +140,6 @@ describe('Operações: herói ausente', () => {
     expect(isAway(s, 'h0')).toBe(true);
     expect(canJoin(s.heroes[0], s)).toBe('Em operação');
     expect(assignTask(s, 'h0', 'training', HOUR, 2000)).toBe(s);
-    expect(defenders(s).map((h) => h.id)).toEqual(['h2', 'h3']);
     expect(onIsland(s).map((h) => h.id)).toEqual(['h2', 'h3']);
     const later = advanceTime(s, 1000 + HOUR).state;
     expect(later.heroes[0]).toEqual(s.heroes[0]);
@@ -179,8 +181,8 @@ describe('Operações: desfecho', () => {
   });
 
   it('todos os modelos têm biomas e recompensas crescentes por duração', () => {
-    expect(OPERATIONS).toHaveLength(6);
-    expect(OPERATIONS.filter((o) => o.solo)).toHaveLength(3);
+    expect(OPERATIONS).toHaveLength(7);
+    expect(OPERATIONS.filter((o) => o.solo)).toHaveLength(4);
     for (const solo of [true, false]) {
       const g = OPERATIONS.filter((o) => o.solo === solo).map((o) => o.rewards.gold);
       expect([...g].sort((a, b) => a - b)).toEqual(g);
@@ -191,36 +193,49 @@ describe('Operações: desfecho', () => {
 describe('Operações: suprimento', () => {
   const s = startOperation(withHeroes(squad(2, 20, 3, 9)), 'patrulha_costa', ['h0', 'h1'], 1000);
   const id = s.operations.active[0].id;
-  it('custa 1 de energia do Mestre e tem limite de 3', () => {
-    let r = s;
-    for (let i = 1; i <= 3; i++) {
-      r = sendSupply(r, id, 1000 + i * 60_000);
-      expect(r.master.energy).toBe(5 - i);
+  const bag = { ...s, inventory: { ...s.inventory, racao: 9, pergaminho: 9 } };
+  it('gasta 1 item do inventário e tem limite de 5', () => {
+    let r = bag;
+    for (let i = 1; i <= 5; i++) {
+      r = sendGift(r, id, 'pergaminho', null, 1000 + i * 60_000);
+      expect(r.inventory.pergaminho).toBe(9 - i);
     }
-    expect(sendSupply(r, id, 1000 + HOUR)).toBe(r);
-    expect(r.operations.active[0].supplies).toHaveLength(3);
+    expect(r.master.energy).toBe(5);
+    expect(sendGift(r, id, 'pergaminho', null, 1000 + HOUR)).toBe(r);
+    expect(r.operations.active[0].gifts).toHaveLength(5);
   });
-  it('recusa fora da janela, sem energia e sem ninguém vivo', () => {
-    expect(sendSupply(s, id, 999)).toBe(s);
-    expect(sendSupply(s, id, s.operations.active[0].endsAt)).toBe(s);
-    expect(supplyError({ ...s, master: { ...s.master, energy: 0 } }, id, 2000)).toMatch(/Energia/);
-    const weak = startOperation(withHeroes(squad(1, 1, 1, 9)), 'provacao_neve', ['h0'], 1000);
+  it('recusa fora da janela, sem o item e sem ninguém vivo', () => {
+    expect(sendGift(bag, id, 'pergaminho', null, 999)).toBe(bag);
+    expect(sendGift(bag, id, 'pergaminho', null, s.operations.active[0].endsAt)).toBe(bag);
+    expect(giftError(s, id, 'racao', null, 2000)).toMatch(/inventário/);
+    const weak = { ...startOperation(withHeroes(squad(1, 1, 1, 9)), 'provacao_neve', ['h0'], 1000), inventory: bag.inventory };
     const wid = weak.operations.active[0].id;
-    expect(supplyError(weak, wid, weak.operations.active[0].endsAt - 1)).toMatch(/ninguém/);
+    expect(giftError(weak, wid, 'racao', null, weak.operations.active[0].endsAt - 1)).toMatch(/ninguém/);
   });
 });
 
 describe('a Torre não mudou com a morte centralizada', () => {
   /** Tudo o que `resolveExpedition` altera, sem ids sorteados. Impressões digitais tiradas da V4.0. */
-  const project = (s: GameState) =>
-    JSON.stringify({
+  const project = (s: GameState) => {
+    // O inventário da V6 volta ao formato da V5 só para comparar: mesmas quantidades, mesma ordem e mesmo texto.
+    const old = (b: ItemBag) => ({ ferro: b.minerio_ferro ?? 0, cristal: b.minerio_cristal ?? 0, essence: b.pedra_promocao ?? 0, tomes: b.livro_habilidade ?? 0, ingredients: b.racao ?? 0 });
+    const inv = old(s.inventory);
+    const r = s.lastResult!;
+    const { gold, gems, xp, items } = r.rewards;
+    const w = old(items);
+    const rewards = r.outcome === 'victory'
+      ? { gold, gems, tomes: w.tomes, ingredients: w.ingredients, xp, ferro: w.ferro, cristal: w.cristal, essence: w.essence }
+      : { gold, gems, tomes: 0, ingredients: 0, ferro: 0, cristal: 0, essence: 0, xp };
+    const won = `Andar ${r.floor} conquistado!`;
+    return JSON.stringify({
       heroes: s.heroes.map((h) => ({ id: h.id, lv: h.level, xp: h.xp, alive: h.alive, e: h.energy, sat: h.satiety, marks: h.marks, fl: h.floorsSurvived, relic: h.equipment.relic?.heroName ?? null })),
       memorial: s.memorial.map((m) => [m.heroId, m.floor, m.level, m.diedAt]),
       relics: s.relics.map((r) => [r.heroId, r.floor, r.bonus]),
-      currency: s.currency, tower: s.tower, buildings: s.island.buildings,
-      log: s.log.map((l) => [l.text, l.tone]),
-      result: s.lastResult && { ...s.lastResult, relicIds: s.lastResult.relicIds.length },
+      currency: { ferro: inv.ferro, cristal: inv.cristal, essence: inv.essence, ...s.currency, tomes: inv.tomes, ingredients: inv.ingredients }, tower: s.tower, buildings: s.island.buildings,
+      log: s.log.map((l) => [l.text.startsWith(won) ? `${won} +${gold} Ouro, +${w.tomes} Tomos, +${w.ingredients} Ingredientes${gems ? `, +${gems} Gemas` : ''}.` : l.text, l.tone]),
+      result: { ...r, rewards, relicIds: r.relicIds.length },
     });
+  };
   it.each([['victory', 2609077090], ['defeat', 1838250957], ['fled', 3892481997]] as const)('%s com uma morte, relíquia carregada e Parceiros', (outcome, print) => {
     const heroes = squad(4, 12, 3, 9);
     heroes[1].equipment.relic = { id: 'r0', heroName: 'Antigo', heroId: 'x', heroClass: 'mago', rarity: 2, floor: 1, bonus: { int: 3 }, at: 0 };
@@ -404,20 +419,18 @@ describe('Feitos e cicatrizes', () => {
     expect(addScar(squad(1, 1, 1, 1)[0], 'x', 9).scars).toEqual(addScar(squad(1, 1, 1, 1)[0], 'x', 9).scars);
   });
 
-  it('Operação concluída, Fenda, invocação, promoção, item Lendário e Parceiro registram feitos', () => {
+  it('Operação concluída, invocação, promoção, item Lendário e Parceiro registram feitos', () => {
     const op = startOperation(withHeroes(squad(2, 40, 4, 9)), 'patrulha_costa', ['h0', 'h1'], 1000);
     expect(kinds(resolveOperations(op, op.operations.active[0].endsAt).heroes[0])).toEqual(['operacao']);
 
     const base = withHeroes(squad(2, 40, 4, 9));
-    const inv: GameState = { ...base, invasion: { ...base.invasion, pending: { level: 1, since: 0, seed: 1 } } };
-    expect(kinds(resolveDefense(inv, { victory: true, destroyed: [], ko: [] }, 5).heroes[0])).toEqual(['fenda']);
 
-    const rich: GameState = { ...base, currency: { ...base.currency, gold: 1e6, essence: 99 } };
+    const rich: GameState = { ...base, currency: { ...base.currency, gold: 1e6 }, inventory: { ...base.inventory, pedra_promocao: 99 } };
     const extra = { ...squad(1, 1, 2, 77)[0], id: 'novo' };
     expect(kinds(applySummon(rich, 'gold', extra, 5).heroes[2])).toEqual(['invocado']);
 
     const ready: GameState = { ...rich, heroes: rich.heroes.map((h) => ({ ...h, level: 80 })) };
-    const up = synthesize(ready, 'h0', [], { kind: 'promote' }, 5).heroes[0];
+    const up = promote(ready, 'h0', 5).heroes[0];
     expect(up.rarity).toBe(5);
     expect(up.feats).toEqual([{ at: 5, kind: 'promovido', text: 'Ascendeu para 5★.' }]);
 
@@ -435,7 +448,8 @@ describe('Feitos e cicatrizes', () => {
 describe('save v5 → v6', () => {
   const old = () => {
     const s = { ...withHeroes(squad(3, 20, 3, 9)), version: 5, bonds: { [bondKey('h0', 'h1')]: 200 } } as GameState;
-    s.currency = { ...s.currency, gold: 1234, essence: 7 };
+    s.currency = { ...s.currency, gold: 1234 };
+    (s.currency as Record<string, number>).essence = 7;
     s.codex = { entries: { 3: { floor: 3 } } } as unknown as GameState['codex'];
     s.discipline = { ...s.discipline };
     s.heroes[0].createdAt = 50;
@@ -450,14 +464,16 @@ describe('save v5 → v6', () => {
     const raw = old();
     expect(validateSave(raw)).toBeNull();
     const s = normalizeState(raw);
-    expect(SAVE_VERSION).toBe(6);
-    expect(s.version).toBe(6);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(6);
+    expect(s.version).toBe(SAVE_VERSION);
+    expect(s.currency).toEqual({ gold: 1234, gems: 0 });
+    expect(s.inventory.pedra_promocao).toBe(7);
     expect(s.operations).toEqual({ active: [], reports: [] });
     expect(s.tactic).toBeNull();
     expect(s.heroes.every((h) => h.scars.length === 0)).toBe(true);
     expect(s.heroes[0].feats.map((f) => [f.at, f.kind])).toEqual([[50, 'invocado'], [100, 'andar'], [300, 'andar']]);
     expect(s.heroes[1].feats.map((f) => f.kind)).toEqual(['invocado']);
-    for (const k of ['currency', 'bonds', 'discipline', 'tower', 'invasion', 'settings', 'memorial', 'relics', 'gacha'] as const) expect(s[k]).toEqual(raw[k]);
+    for (const k of ['bonds', 'discipline', 'tower', 'settings', 'memorial', 'relics', 'gacha'] as const) expect(s[k]).toEqual(raw[k]);
     expect(s.codex.entries).toEqual(raw.codex.entries);
     const { scars: _s, feats: _f, ...h0 } = s.heroes[0];
     expect(h0).toEqual(raw.heroes[0]);

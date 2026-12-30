@@ -1,8 +1,7 @@
 import type { BuildingId } from '../types';
 
 /**
- * Coordenadas da ilha (V4.0), em um lugar só: o desenho (`render/island/`) e o motor da Defesa
- * (`game/invasion/defense.ts`) leem daqui. Mexeu em posição, mexa apenas neste arquivo.
+ * Coordenadas da ilha (V4.0), em um lugar só: o desenho (`render/island/`) e a simulação leem daqui. Mexeu em posição, mexa apenas neste arquivo.
  */
 export const ISLAND_W = 480;
 export const ISLAND_H = 360;
@@ -41,10 +40,11 @@ export const BUILDINGS: Record<BuildingId, { rect: Rect; door: Point; slots: Poi
   },
   kitchen: {
     rect: { x: 220, y: 274, w: 40, h: 28 },
-    door: { x: 240, y: 272 },
+    // o fogão fica a leste: na vista isométrica, o norte da cabana é escondido pelo telhado
+    door: { x: 262, y: 288 },
     slots: [
-      { x: 216, y: 268 }, { x: 264, y: 268 }, { x: 208, y: 280 },
-      { x: 272, y: 280 }, { x: 224, y: 264 }, { x: 256, y: 264 },
+      { x: 266, y: 278 }, { x: 266, y: 300 }, { x: 284, y: 282 },
+      { x: 284, y: 295 }, { x: 275, y: 275 }, { x: 275, y: 303 },
     ],
   },
   forge: {
@@ -60,7 +60,7 @@ export const BUILDINGS: Record<BuildingId, { rect: Rect; door: Point; slots: Poi
 /** Bigorna da Forja (faíscas quando alguém trabalha). */
 export const ANVIL: Point = { x: 331, y: 271 };
 /** Ponto de mexer a panela (fora da cabana). */
-export const CAULDRON: Point = { x: 240, y: 266 };
+export const CAULDRON: Point = { x: 274, y: 288 };
 /** Bonecos de treino dentro do campo. */
 export const DUMMIES: Point[] = [{ x: 95, y: 182 }, { x: 115, y: 182 }, { x: 135, y: 182 }, { x: 95, y: 200 }, { x: 115, y: 200 }, { x: 135, y: 200 }];
 
@@ -79,29 +79,46 @@ export const BRIDGES: Rect[] = [
   { x: 152, y: 244, w: 28, h: 12 },
 ];
 
+export type WallKind = 'cerca' | 'cerquinha' | 'mureta' | 'muro' | 'vila';
+
+export interface Sector {
+  kind: WallKind;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** Portões: trecho aberto em cada lado (n, s, l, o). */
+  gates: ['n' | 's' | 'l' | 'o', number, number][];
+}
+
+/** Setores murados. Os portões ficam onde os caminhos chegam. */
+export const SECTORS: Record<'training' | 'library' | 'forge' | 'kitchen' | 'vila', Sector> = {
+  training: { kind: 'cerca', x0: 74, y0: 164, x1: 142, y1: 210, gates: [['l', 180, 198]] },
+  library: { kind: 'mureta', x0: 344, y0: 141, x1: 406, y1: 216, gates: [['o', 190, 214], ['s', 344, 356]] },
+  forge: { kind: 'muro', x0: 306, y0: 236, x1: 378, y1: 290, gates: [['o', 244, 274], ['n', 306, 320]] },
+  kitchen: { kind: 'cerquinha', x0: 200, y0: 266, x1: 294, y1: 314, gates: [['n', 234, 294]] },
+  vila: { kind: 'vila', x0: 194, y0: 146, x1: 290, y1: 242, gates: [['n', 226, 250], ['s', 228, 254], ['l', 190, 242], ['o', 182, 202]] },
+};
+
+/** Perto demais de um setor murado para nascer árvore ou moita (a vila só guarda distância da mureta). */
+export function nearSector(x: number, y: number, pad: number): boolean {
+  return Object.entries(SECTORS).some(([id, s]) => {
+    // do lado sul e leste a folga é maior: ali a copa taparia o setor na vista isométrica
+    const inside = x > s.x0 - pad && x < s.x1 + pad + 6 && y > s.y0 - pad && y < s.y1 + pad + 6;
+    if (id !== 'vila') return inside;
+    return inside && !(x > s.x0 + pad + 6 && x < s.x1 - pad && y > s.y0 + pad + 6 && y < s.y1 - pad);
+  });
+}
+
 /** Caminhos de terra: da fogueira até portal e prédios, e a volta pelo oeste. */
 export const PATHS: [number, number][][] = [
   [[BONFIRE.x, BONFIRE.y], [237, 144], [242, 99], [PORTAL.x, PORTAL.y + 12]],
   [[BONFIRE.x, BONFIRE.y], [205, 192], [176, 190], [139, 189]],
   [[BONFIRE.x, BONFIRE.y], [294, 201], [339, 207], [372, 189]],
-  [[BONFIRE.x, BONFIRE.y], [241, 234], [240, 272]],
+  [[BONFIRE.x, BONFIRE.y], [241, 234], [246, 260], [268, 270], [268, 280]],
   [[BONFIRE.x, BONFIRE.y], [276, 225], [323, 262]],
   [[234, 262], [204, 254], [166, 250], [128, 244], [106, 212]],
 ];
-
-const centerOf = (r: Rect): Point => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
-
-/** Alvos da horda e ponto de encontro dos defensores. */
-export const DEFENSE_MAP: { portal: Point; buildings: Record<BuildingId, Point>; rally: Point } = {
-  portal: { x: PORTAL.x, y: PORTAL.y + 10 },
-  buildings: {
-    training: centerOf(BUILDINGS.training.rect),
-    library: centerOf(BUILDINGS.library.rect),
-    kitchen: centerOf(BUILDINGS.kitchen.rect),
-    forge: centerOf(BUILDINGS.forge.rect),
-  },
-  rally: { x: BONFIRE.x, y: BONFIRE.y - 10 },
-};
 
 /** Centro do rio na altura `y` (preso às pontas do leito). */
 export function riverX(y: number): number {

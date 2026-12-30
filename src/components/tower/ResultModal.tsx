@@ -7,6 +7,9 @@ import { Modal } from '../ui/Modal';
 import { HeroAvatar } from '../heroes/HeroAvatar';
 import { Icon } from '../ui/Icon';
 import { gearOf } from '../../render/heroSprite';
+import { dungeonName } from '../../data/dungeons';
+import { bagEntries } from '../../game/inventory';
+import { ItemChips } from '../inventory/ItemChips';
 
 const TITLE = {
   victory: { text: 'Vitória', color: 'text-amber-300', icon: '♛' },
@@ -36,20 +39,17 @@ export function ResultModal() {
   return (
     <Modal onClose={close} className="max-w-lg">
       <div className="p-5 text-center">
-        <div className="font-mono text-xs tracking-widest text-slate-500">ANDAR {r.floor}</div>
+        <div className="font-mono text-xs tracking-widest text-slate-500">{r.dungeon ? 'MASMORRA DIÁRIA' : `ANDAR ${r.floor}`}</div>
+        {r.dungeon && <div className="text-sm text-slate-300">{dungeonName(r.dungeon)}</div>}
         <h2 className={`text-3xl font-bold ${t.color}`}>{t.icon} {t.text}</h2>
         {r.auto && <p className="mt-1 text-xs text-amber-300">A batalha foi decidida enquanto o app estava fechado.</p>}
 
-        {(r.rewards.gold > 0 || r.rewards.xp > 0) && (
+        {(r.rewards.gold > 0 || r.rewards.xp > 0 || bagEntries(r.rewards.items).length > 0) && (
           <div className="mt-4 flex flex-wrap justify-center gap-2 font-mono text-sm">
             {r.rewards.gold > 0 && <span className="chip py-1 text-amber-300"><Icon name="gold" /> +{r.rewards.gold}</span>}
             {r.rewards.gems > 0 && <span className="chip py-1 text-fuchsia-300"><Icon name="gem" /> +{r.rewards.gems}</span>}
-            {r.rewards.tomes > 0 && <span className="chip py-1 text-sky-300"><Icon name="tome" /> +{r.rewards.tomes} Tomos</span>}
-            {r.rewards.ingredients > 0 && <span className="chip py-1 text-lime-300"><Icon name="herb" /> +{r.rewards.ingredients}</span>}
             {r.rewards.xp > 0 && <span className="chip py-1 text-cyan-300">XP +{r.rewards.xp} cada</span>}
-            {(r.rewards.ferro ?? 0) > 0 && <span className="chip py-1 text-slate-200"><Icon name="pick" /> +{r.rewards.ferro} Ferro</span>}
-            {(r.rewards.essence ?? 0) > 0 && <span className="chip py-1 text-amber-200">✧ +{r.rewards.essence} Essência</span>}
-            {(r.rewards.cristal ?? 0) > 0 && <span className="chip py-1 text-cyan-200"><Icon name="crystal" /> +{r.rewards.cristal} Cristal</span>}
+            <ItemChips bag={r.rewards.items} prefix="+" names />
           </div>
         )}
         {r.firstClear && <p className="mt-2 text-sm text-emerald-300">Primeira conquista! Andar {r.floor + 1} desbloqueado.</p>}
@@ -71,12 +71,15 @@ export function ResultModal() {
             </div>
           </div>
         )}
+        {(r.exhaustedIds?.length ?? 0) > 0 && (
+          <p className="mt-3 text-sm text-amber-200">{r.exhaustedIds!.map((id) => byId.get(id)?.name).filter(Boolean).join(', ')} {r.exhaustedIds!.length > 1 ? 'voltaram exaustos' : 'voltou exausto'}, sem energia. Ninguém morre nas Masmorras.</p>
+        )}
         {(r.relicIds?.length ?? 0) > 0 && (
           <p className="mt-2 text-xs text-zinc-300">✝ {r.relicIds.length === 1 ? 'Uma Relíquia do Caído foi guardada' : `${r.relicIds.length} Relíquias foram guardadas`} no Memorial. Equipe num sobrevivente pela ficha.</p>
         )}
         {r.survivorIds.length > 0 && (
           <div className="mt-4">
-            <div className="label mb-2">Sobreviventes</div>
+            <div className="label mb-2">{r.dungeon ? 'De pé' : 'Sobreviventes'}</div>
             <div className="flex flex-wrap justify-center gap-3">
               {r.survivorIds.map((id) => {
                 const h = byId.get(id);

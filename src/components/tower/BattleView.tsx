@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
 import { BattleEngine, ORDERS, type OrderKind } from '../../game/battle/engine';
 import { SCAR_HP } from '../../game/feats';
+import { dungeonName } from '../../data/dungeons';
 import { battleOptionsFor } from '../../game/battleOptions';
 import { ARENA_H, ARENA_SCALE, ARENA_W, DungeonRenderer } from '../../render/dungeon';
 import { RARITY_INFO } from '../../data/heroData';
@@ -41,7 +42,7 @@ export function BattleView() {
   useEffect(() => {
     const eng = engineRef.current!;
     const ctx = canvasRef.current!.getContext('2d')!;
-    const renderer = new DungeonRenderer(eng, stateRef.current.settings.graphics);
+    const renderer = new DungeonRenderer(eng, stateRef.current.settings.graphics, exp.dungeon && dungeonName(exp.dungeon));
     let raf = 0;
     let last = performance.now();
     let endT = 0;
@@ -100,8 +101,8 @@ export function BattleView() {
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-black">
       <div className="flex items-center gap-2 border-b border-ink-700 bg-ink-950 px-3 py-2">
-        <span className="font-mono text-sm text-fuchsia-300">♜ Torre · Andar {exp.floor}</span>
-        <span className="hidden text-xs text-slate-500 sm:inline">Morte permanente ativa</span>
+        <span className="font-mono text-sm text-fuchsia-300">♜ {exp.dungeon ? dungeonName(exp.dungeon) : `Torre · Andar ${exp.floor}`}</span>
+        <span className="hidden text-xs text-slate-500 sm:inline">{exp.dungeon ? 'Sem morte permanente' : 'Morte permanente ativa'}</span>
         <div className="ml-auto flex gap-2">
           <button className="btn px-2 py-1 font-mono text-xs" onClick={toggleSpeed} disabled={done}>{speed}x</button>
           {confirmFlee ? (
@@ -146,7 +147,7 @@ export function BattleView() {
               <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} scale={1} gray={u.dead} />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-xs" style={{ color: u.dead ? '#f87171' : RARITY_INFO[h.rarity].color }}>
-                  {u.dead ? '✝ ' : ''}{u.name}
+                  {u.dead && !exp.dungeon ? '✝ ' : ''}{u.name}
                 </div>
                 <div className="h-1.5 overflow-hidden rounded bg-ink-950">
                   <div className="h-full transition-[width]" style={{ width: `${pct}%`, background: pct > 50 ? '#22c55e' : pct > 25 ? '#facc15' : '#ef4444' }} />

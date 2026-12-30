@@ -9,6 +9,7 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'herois', label: 'Heróis', icon: 'person' },
   { id: 'ilha', label: 'Ilha', icon: 'tree' },
   { id: 'torre', label: 'Torre', icon: 'tower' },
+  { id: 'inventario', label: 'Inventário', icon: 'bag' },
   { id: 'codice', label: 'Códice', icon: 'scroll' },
   { id: 'memorial', label: 'Memorial', icon: 'grave' },
   { id: 'save', label: 'Save', icon: 'disk' },

@@ -29,7 +29,8 @@ describe('migração v2 → v3', () => {
     old.version = 2;
     const s = normalizeState(old as Partial<GameState>);
     expect(s.version).toBe(SAVE_VERSION);
-    expect(s.currency).toMatchObject({ gold: 50, ferro: 0, cristal: 0 });
+    expect(s.currency).toMatchObject({ gold: 50 });
+    expect(s.inventory).toMatchObject({ minerio_ferro: 0, minerio_cristal: 0 });
     expect(s.heroes[0].levelCap).toBe(22); // nunca abaixo do nível atual
     expect(s.heroes[0].marks).toEqual([]);
     expect(s.forge.job).toBeNull();
@@ -45,11 +46,11 @@ describe('migração v2 → v3', () => {
 describe('forja e relíquias', () => {
   it('V3: a Forja existe desde o início e forja com o trabalho do ferreiro', () => {
     const smith = hero(1, 2, 'guerreiro', T('esforcado'));
-    const c = { ...createInitialState().currency, ferro: 20, cristal: 5, gold: 2000 };
-    let s = withHeroes([smith], { currency: c });
+    const inventory = { ...createInitialState().inventory, minerio_ferro: 20, minerio_cristal: 5 };
+    let s = withHeroes([smith], { currency: { gems: 0, gold: 2000 }, inventory });
     expect(forgeUnlocked(s)).toBe(true);
     s = startForgeJob(s, 'espada_aco', smith.id, 'comum', 0);
-    expect(s.currency.ferro).toBe(14);
+    expect(s.inventory.minerio_ferro).toBe(14);
     s = assignTask(s, smith.id, 'forge', 2 * 3600_000, 0);
     s = advanceTime(s, 2 * 3600_000).state;
     expect(s.forge.job).toBeNull();

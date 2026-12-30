@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { simulateDefense as simulateDefenseR } from './invasion/defense';
-import { mulberry32 as mulberry32R } from './rng';
-import { gainHeroXp as gainHeroXpR, generateHero as generateHeroR, heroXpToNext as heroXpToNextR } from './heroes';
 import type { GameState, Hero } from '../types';
 import { SAVE_VERSION, createInitialState, normalizeState } from './state';
 import { bootState } from './boot';
 import { generateHero } from './heroes';
 import { mulberry32 } from './rng';
 import { POWERS, powerCooldown, powerError, usePower } from './powers';
-import { DEFENSE_MAP, simulateDefense } from './invasion/defense';
 import * as islandMap from './islandMap';
 import { BONFIRE, BRIDGES, BUILDINGS, HILL, ISLAND_H, ISLAND_W, PATHS, PORTAL, RIVER, bridgeRoute, crossesRiver, riverX, type Point } from './islandMap';
 import { Ground, getIslandMap, groundAt, isWalkable, randomWalkPoint } from '../render/island/layout';
@@ -71,19 +67,6 @@ describe('ilha expandida', () => {
     expect(crossed).toBeGreaterThan(20);
   });
 
-  it('a Defesa usa as posições do mapa compartilhado e continua terminando', () => {
-    expect(DEFENSE_MAP).toBe(islandMap.DEFENSE_MAP);
-    for (const [id, p] of Object.entries(DEFENSE_MAP.buildings)) {
-      const r = BUILDINGS[id as keyof typeof BUILDINGS].rect;
-      expect(p).toEqual({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
-    }
-    expect(DEFENSE_MAP.portal.x).toBe(PORTAL.x);
-    for (let seed = 0; seed < 6; seed++) {
-      const r = simulateDefense(party(4), { level: 5, buildings: ['training', 'library', 'kitchen', 'forge'] }, seed);
-      expect(r.time).toBeLessThanOrEqual(181);
-    }
-  });
-
   it('decoração não cai no rio nem na colina; há lampiões', () => {
     const m = getIslandMap();
     expect(m.lamps.length).toBeGreaterThan(6);
@@ -141,7 +124,7 @@ const HIT: StrikeResult = { hit: true, perfect: false };
 const PERFECT: StrikeResult = { hit: true, perfect: true };
 
 describe('forja com qualidade', () => {
-  const rich = (s: GameState): GameState => ({ ...s, currency: { ...s.currency, ferro: 100, cristal: 100, gold: 10000 } });
+  const rich = (s: GameState): GameState => ({ ...s, currency: { ...s.currency, gold: 10000 }, inventory: { ...s.inventory, minerio_ferro: 100, minerio_cristal: 100 } });
 
   it('as marteladas definem a qualidade em todas as combinações', () => {
     const kinds = [MISS, HIT, PERFECT];
@@ -177,13 +160,13 @@ describe('forja com qualidade', () => {
   it('aprimorar cobra materiais, sobe no máximo 1 nível e para em 3', () => {
     const item = makeItem(RECIPES[0]);
     let s: GameState = { ...rich(base(1)), items: [item] };
-    expect(upgradeCost(item)).toEqual({ ferro: 4, cristal: 0, gold: 300 });
+    expect(upgradeCost(item)).toEqual({ minerio_ferro: 4, minerio_cristal: 0, gold: 300 });
     s = upgradeItem(s, item.id!, [PERFECT, PERFECT, PERFECT], 0);
     expect(s.items[0]).toMatchObject({ quality: 'refinada', upgrades: 1, bonus: applyQuality(RECIPES[0].bonus, 'refinada') });
-    expect(s.currency).toMatchObject({ ferro: 96, cristal: 100, gold: 9700 });
+    expect({ ...s.currency, ...s.inventory }).toMatchObject({ minerio_ferro: 96, minerio_cristal: 100, gold: 9700 });
     s = upgradeItem(s, item.id!, [MISS, MISS, MISS], 0); // falhou: paga, mas não piora
     expect(s.items[0]).toMatchObject({ quality: 'refinada', upgrades: 2 });
-    expect(s.currency).toMatchObject({ ferro: 90, cristal: 98, gold: 9100 });
+    expect({ ...s.currency, ...s.inventory }).toMatchObject({ minerio_ferro: 90, minerio_cristal: 98, gold: 9100 });
     s = upgradeItem(s, item.id!, [HIT, HIT, HIT], 0);
     expect(s.items[0]).toMatchObject({ quality: 'obra_prima', upgrades: MAX_UPGRADES });
     expect(upgradeError(s, item.id!)).toContain('Limite');
@@ -275,7 +258,8 @@ describe('migração v4 → v5', () => {
     expect(s.heroes[0].equipment.weapon).toMatchObject({ id: 'w1', quality: 'comum', upgrades: 0 });
     expect(s.heroes[0].equipment.armor).not.toHaveProperty('quality'); // item inicial
     expect(s.forge).toEqual({ job: { recipeId: 'placas', progress: 10, forHeroId: null, quality: 'comum' }, crafted: 2 });
-    expect(s.currency).toEqual(raw.currency);
+    expect(s.currency).toEqual({ gold: 777, gems: 12 });
+    expect(s.inventory.minerio_ferro).toBe(5);
     expect(s.heroes.map((h) => [h.id, h.level, h.stats])).toEqual(raw.heroes!.map((h) => [h.id, h.level, h.stats]));
   });
 
@@ -290,25 +274,5 @@ describe('migração v4 → v5', () => {
     expect(again.items).toEqual(done.items);
     expect(again.settings.graphics).toBe('baixo');
     expect(again.powers).toEqual({ lastUsed: { chuva: 5 } });
-  });
-});
-
-describe('invasões no mapa maior (revisão da V4)', () => {
-  const toLv = (lv: number) => { let x = 0; for (let l = 1; l < lv; l++) x += heroXpToNextR(l); return x; };
-  const squad = (n: number, lvl: number, rarity: number, seed: number) => {
-    const rng = mulberry32R(seed);
-    const cls = ['escudeiro', 'guerreiro', 'arqueiro', 'mago', 'assassino'] as const;
-    return Array.from({ length: n }, (_, i) =>
-      gainHeroXpR({ ...generateHeroR(rng, rarity as 1, new Set(), 0, cls[i]), traits: ['sortudo', 'teimoso'] as never, levelCap: 80 }, toLv(lvl)).hero,
-    );
-  };
-  const wins = (n: number, lvl: number, rarity: number, level: number) =>
-    Array.from({ length: 12 }, (_, s) => simulateDefenseR(squad(n, lvl, rarity, s), { level, difficulty: 'inferno', buildings: ['training', 'library', 'kitchen', 'forge'] }, s).victory).filter(Boolean).length;
-
-  it('grupo fraco continua perdendo a Fenda do nível 5 no Inferno (como na V3)', () => {
-    expect(wins(3, 8, 3, 5)).toBeLessThanOrEqual(4);
-  });
-  it('grupo preparado continua vencendo', () => {
-    expect(wins(4, 20, 3, 5)).toBe(12);
   });
 });

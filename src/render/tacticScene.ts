@@ -3,7 +3,7 @@ import { CHAPTER_MONSTERS } from '../data/monsters';
 import type { SiegeRole, SiegeWave } from '../game/tactics/siege';
 import { MAX_ALERT, STEALTH_ZONES, type StealthRun } from '../game/tactics/stealth';
 import { chapterIndexOf } from '../game/towerLore';
-import { attackFrame, gearOf, heroSprite, type Anim } from './heroSprite';
+import { FOOT, HEROIC_SCALE, attackFrame, castFrame, gearOf, heroSprite, silhouette, type Anim } from './heroSprite';
 import { monsterSprite } from './monsterSprite';
 import { rgba, shade } from './palette';
 import { Particles } from './particles';
@@ -11,7 +11,7 @@ import { Particles } from './particles';
 /** Cenas pequenas das preparações táticas. Só desenho: o resultado já vem decidido de `game/tactics`. */
 export const TACTIC_W = 320;
 export const TACTIC_H = 104;
-export const TACTIC_SCALE = 2;
+export const TACTIC_SCALE = 3;
 
 type Ctx = CanvasRenderingContext2D;
 const px = (ctx: Ctx, x: number, y: number, w: number, h: number, c: string) => {
@@ -36,10 +36,14 @@ function begin(ctx: Ctx, bg: HTMLCanvasElement) {
 
 function sprite(ctx: Ctx, h: Hero, x: number, y: number, anim: Anim, t: number, frame?: number, dark = false) {
   px(ctx, x - 8, y - 1, 16, 2, 'rgba(0,0,0,0.4)');
-  const spr = heroSprite(h.appearance, h.heroClass, { size: 24, anim, frame: frame ?? Math.floor(t / (anim === 'walk' ? 0.12 : 0.35)), gear: gearOf(h) });
-  if (dark) ctx.filter = 'brightness(0.35)';
-  ctx.drawImage(spr, Math.round(x) - 12, Math.round(y) - 23);
-  ctx.filter = 'none';
+  const spr = heroSprite(h.appearance, h.heroClass, { size: 'heroic', anim, frame: frame ?? Math.floor(t / (anim === 'walk' ? 0.1 : 0.35)), gear: gearOf(h) });
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.scale(HEROIC_SCALE, HEROIC_SCALE);
+  ctx.drawImage(spr, -16, FOOT - 48);
+  ctx.globalAlpha *= 0.65;
+  if (dark) ctx.drawImage(silhouette(spr), -16, FOOT - 48);
+  ctx.restore();
 }
 
 const ZONE = TACTIC_W / (STEALTH_ZONES + 0.6);
@@ -168,7 +172,7 @@ export class SiegeScene {
       const left = 0.25 - ((this.t + i * 0.13) % 0.5);
       const swing = clash && left > 0;
       const caster = role !== 'defesa';
-      sprite(ctx, h, POST[role] - row * 5 + (swing && !caster ? 6 : 0), y, swing ? (caster ? 'cast' : 'attack') : 'idle', this.t + i, swing ? attackFrame(left) : undefined);
+      sprite(ctx, h, POST[role] - row * 5 + (swing && !caster ? 6 : 0), y, swing ? (caster ? 'cast' : 'attack') : clash ? 'guard' : 'idle', this.t + i, swing ? (caster ? castFrame(left * 1.8) : attackFrame(left)) : undefined);
     });
     if (cur) {
       const n = 3 + w;
@@ -183,9 +187,9 @@ export class SiegeScene {
         ctx.globalAlpha = Math.max(0, a);
         const spr = monsterSprite(this.kinds[(i + w) % this.kinds.length], w, clash && (this.t * 6 + i) % 3 < 0.7, clash ? 'attack' : 'idle', Math.floor(this.t * 5 + i));
         ctx.save();
-        ctx.translate(Math.round(x), 80 + ((i * 11) % 24) - 23);
-        ctx.scale(-1, 1);
-        ctx.drawImage(spr, -12, 0);
+        ctx.translate(Math.round(x), 80 + ((i * 11) % 24));
+        ctx.scale(-HEROIC_SCALE, HEROIC_SCALE);
+        ctx.drawImage(spr, -16, FOOT - 32);
         ctx.restore();
         ctx.globalAlpha = 1;
       }

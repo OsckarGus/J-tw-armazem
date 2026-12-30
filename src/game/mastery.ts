@@ -19,7 +19,7 @@ export const MASTERY: MasteryNode[] = [
   { id: 'vigor', name: 'Vigor da Ilha', branch: 'Ilha', maxRank: 3, perRank: 0.15, requires: { id: 'estudo', rank: 1 }, desc: (r) => `+${r * 15}% recuperação de energia` },
   { id: 'banquete', name: 'Banquete', branch: 'Ofícios', maxRank: 3, perRank: 0.15, desc: (r) => `+${r * 15}% efeito das refeições` },
   { id: 'forja', name: 'Forja Rápida', branch: 'Ofícios', maxRank: 3, perRank: 0.15, requires: { id: 'banquete', rank: 2 }, desc: (r) => `+${r * 15}% velocidade da Forja` },
-  { id: 'fortificacoes', name: 'Fortificações', branch: 'Ofícios', maxRank: 3, perRank: 0.2, requires: { id: 'forja', rank: 1 }, desc: (r) => `+${r * 20}% vida dos prédios nas invasões` },
+  { id: 'fortificacoes', name: 'Saqueador', branch: 'Ofícios', maxRank: 3, perRank: 0.2, requires: { id: 'forja', rank: 1 }, desc: (r) => `+${r * 20}% itens nas Masmorras Diárias` },
   { id: 'comando', name: 'Comando', branch: 'Comando', maxRank: 2, perRank: 2, desc: (r) => `+${r * 2} Energia do Mestre máxima` },
   { id: 'tatica', name: 'Tática', branch: 'Comando', maxRank: 2, perRank: 1, requires: { id: 'comando', rank: 1 }, desc: (r) => `−${r} s de recarga nas Ordens do Mestre` },
 ];

@@ -1,9 +1,10 @@
-import type { BuildingId, ExpeditionResult, GameState, Hero, TacticResult } from '../types';
+import type { BuildingId, ExpeditionResult, GameState, Hero, TacticResult, Rewards } from '../types';
 import { killHeroes } from './death';
 import { DIFFICULTIES, type Difficulty } from '../data/difficulty';
 import { BOSSES, CHAPTER_ELITE, CHAPTER_MONSTERS, MONSTERS, type BossKind, type MonsterKind } from '../data/monsters';
 import { CHAPTERS, chapterIndexOf, isBossFloor } from './towerLore';
 import { clamp, mulberry32, pick, randInt } from './rng';
+import { addRewards, bagText } from './inventory';
 import { addLog } from './jarvis';
 import { gainHeroXp } from './heroes';
 import { recordFloor } from './codex';
@@ -48,20 +49,22 @@ export function floorThreat(floor: number): string {
   return `${c.waves.length} ondas (${names.join(', ')}) + ${last}`;
 }
 
-export function floorRewards(floor: number, first: boolean, difficulty: Difficulty = 'normal') {
+export function floorRewards(floor: number, first: boolean, difficulty: Difficulty = 'normal'): Rewards {
   const boss = isBossFloor(floor) ? 1.5 : 1;
   const d = DIFFICULTIES[difficulty].reward;
   return {
     gold: Math.round((120 + 60 * floor) * (first ? 1 : 0.6) * boss * d),
     gems: first ? Math.round((15 + 5 * floor) * boss) : 0,
-    tomes: (first ? 1 : 0) + Math.floor(floor / 3) + 1,
-    ingredients: 2 + floor,
     xp: Math.round((30 + 20 * floor) * d),
-    // Materiais da Forja: ferro em toda a Torre, cristal a partir das Minas (Andar 6).
-    ferro: Math.round((2 + Math.ceil(floor / 2)) * boss * d),
-    cristal: floor >= 6 ? Math.round((1 + Math.floor(floor / 5)) * boss * d) : 0,
-    // Essência de Estrela: só chefes, para promover heróis na Síntese.
-    essence: isBossFloor(floor) ? Math.round((first ? 2 : 1) * (1 + floor / 10) * d) : 0,
+    items: {
+      livro_habilidade: (first ? 1 : 0) + Math.floor(floor / 3) + 1,
+      racao: 2 + floor,
+      // Materiais da Forja: ferro em toda a Torre, cristal a partir das Minas (Andar 6).
+      minerio_ferro: Math.round((2 + Math.ceil(floor / 2)) * boss * d),
+      minerio_cristal: floor >= 6 ? Math.round((1 + Math.floor(floor / 5)) * boss * d) : 0,
+      // Pedras de Promoção: só chefes.
+      pedra_promocao: isBossFloor(floor) ? Math.round((first ? 2 : 1) * (1 + floor / 10) * d) : 0,
+    },
   };
 }
 
@@ -111,7 +114,7 @@ export function resolveExpedition(
   const dead = new Set(deadIds);
   const victory = outcome === 'victory';
   const first = victory && floor > state.tower.bestCleared;
-  const rewards = victory ? floorRewards(floor, first, state.settings.difficulty) : { gold: 0, gems: 0, tomes: 0, ingredients: 0, ferro: 0, cristal: 0, essence: 0, xp: outcome === 'defeat' ? 0 : 5 * floor };
+  const rewards: Rewards = victory ? floorRewards(floor, first, state.settings.difficulty) : { gold: 0, gems: 0, items: {}, xp: outcome === 'defeat' ? 0 : 5 * floor };
   const survivorIds: string[] = [];
 
   let s = state;
@@ -145,17 +148,8 @@ export function resolveExpedition(
 
   const result: ExpeditionResult = { floor, outcome, deadIds: [...dead], survivorIds, rewards, firstClear: first, upgraded, auto, at: now, relicIds: [] };
   s = {
-    ...s,
+    ...addRewards(s, rewards),
     heroes,
-    currency: {
-      ferro: s.currency.ferro + rewards.ferro,
-      cristal: s.currency.cristal + rewards.cristal,
-      essence: s.currency.essence + rewards.essence,
-      gold: s.currency.gold + rewards.gold,
-      gems: s.currency.gems + rewards.gems,
-      tomes: s.currency.tomes + rewards.tomes,
-      ingredients: s.currency.ingredients + rewards.ingredients,
-    },
     island: { ...s.island, buildings },
     tower: {
       unlocked: first ? Math.max(s.tower.unlocked, floor + 1) : s.tower.unlocked,
@@ -170,7 +164,7 @@ export function resolveExpedition(
   s = { ...s, lastResult: { ...result, relicIds: s.relics.slice(state.relics.length).filter((r) => dead.has(r.heroId)).map((r) => r.id) } };
   if (auto) s = addLog(s, 'Conexão com a Torre perdida durante a batalha. O combate foi decidido sem você.', 'warn', now);
   if (victory) {
-    s = addLog(s, `Andar ${floor} conquistado! +${rewards.gold} Ouro, +${rewards.tomes} Tomos, +${rewards.ingredients} Ingredientes${rewards.gems ? `, +${rewards.gems} Gemas` : ''}.`, 'success', now);
+    s = addLog(s, `Andar ${floor} conquistado! +${rewards.gold} Ouro${rewards.gems ? `, +${rewards.gems} Gemas` : ''}, ${bagText(rewards.items)}.`, 'success', now);
     if (first) s = addLog(s, `Andar ${floor + 1} desbloqueado.`, 'system', now);
   } else if (outcome === 'fled') {
     s = addLog(s, `O grupo recuou do Andar ${floor}.`, 'warn', now);

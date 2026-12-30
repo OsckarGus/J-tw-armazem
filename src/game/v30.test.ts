@@ -5,11 +5,10 @@ import { baseLevelCap, gainHeroXp, generateHero, heroXpToNext, lookKey } from '.
 import { RATES, summon } from './gacha';
 import { mulberry32 } from './rng';
 import { BattleEngine, simulateBattle } from './battle/engine';
-import { PROMOTE_ESSENCE, synthError, synthesize, transferChance } from './synthesis';
+import { synthesize, transferChance } from './synthesis';
+import { PROMOTE_STONES, promote, promoteError } from './promotion';
 import { CHAPTERS, CONNECTIONS, FLOOR_LORE, chapterOf } from './towerLore';
 import { floorConfig, floorRewards } from './tower';
-import { checkInvasion, finishRepairs, resolveDefense, startRepair, autoResolveInvasion, AUTO_RESOLVE_MS } from './invasion/invasion';
-import { simulateDefense } from './invasion/defense';
 import { assignTask, advanceTime } from './simulation';
 import { closeDays, disciplineStats, recordDone, JARVIS_META } from './discipline';
 import { investMastery, masteryError, masteryPoints } from './mastery';
@@ -102,27 +101,27 @@ describe('dificuldade infernal', () => {
 });
 
 describe('síntese V3', () => {
-  const rich = (heroes: Hero[], essence = 0) => ({ ...createInitialState(0), heroes, currency: { ...createInitialState().currency, gold: 1e6, essence } });
+  const rich = (heroes: Hero[], essence = 0) => ({ ...createInitialState(0), heroes, currency: { ...createInitialState().currency, gold: 1e6 }, inventory: { ...createInitialState().inventory, pedra_promocao: essence } });
 
   it('promover exige o nível máximo da estrela e aceita Essência do banco', () => {
     const [main] = party(1, 5, 1, false);
     let s = rich([{ ...main, levelCap: baseLevelCap(1) }], 10);
-    expect(synthError(s, main.id, [], { kind: 'promote' })).toMatch(/Nv\.10/);
+    expect(promoteError(s, main.id)).toMatch(/Nv\.10/);
     const maxed = { ...gainHeroXp({ ...main, levelCap: baseLevelCap(1) }, 1e7).hero };
     expect(maxed.level).toBe(10);
     s = rich([maxed], 10);
-    s = synthesize(s, main.id, [], { kind: 'promote' });
+    s = promote(s, main.id);
     expect(s.heroes[0].rarity).toBe(2);
     expect(s.heroes[0].levelCap).toBe(20);
-    expect(s.currency.essence).toBe(10 - PROMOTE_ESSENCE[1]);
+    expect(s.inventory.pedra_promocao).toBe(10 - PROMOTE_STONES[1]);
   });
 
   it('chega até 7★', () => {
     let [h] = party(1, 80, 6, false);
     h = { ...h, level: 65 };
-    const s = synthesize(rich([h], 100), h.id, [], { kind: 'promote' });
+    const s = promote(rich([h], 100), h.id);
     expect(s.heroes[0].rarity).toBe(7);
-    expect(synthError(s, h.id, [], { kind: 'promote' })).toMatch(/7★/);
+    expect(promoteError(s, h.id)).toMatch(/7★/);
   });
 
   it('transferência mostra a chance e pode falhar consumindo o doador', () => {
@@ -165,40 +164,6 @@ describe('arco 2', () => {
   });
 });
 
-describe('invasões reversas', () => {
-  const island = (extra: Partial<GameState> = {}) => diagnosed({ heroes: party(4, 20, 3, true), tower: { unlocked: 6, bestCleared: 5, clears: 5 }, ...extra });
-
-  it('a Fenda abre a cada 5 andares e não retroage em saves antigos', () => {
-    const s = checkInvasion(island(), 1000);
-    expect(s.invasion.pending?.level).toBe(5);
-    const old = normalizeState({ ...JSON.parse(JSON.stringify(island())), invasion: undefined, version: 3 });
-    expect(checkInvasion(old, 1000).invasion.pending).toBeNull();
-  });
-
-  it('a defesa termina; derrota danifica prédios, que bloqueiam tarefas até o reparo', () => {
-    const r = simulateDefense(party(4, 20, 3, true), { level: 5, buildings: ['training', 'library', 'kitchen', 'forge'] }, 1);
-    expect(typeof r.victory).toBe('boolean');
-    let s = checkInvasion(island(), 1000);
-    s = resolveDefense(s, { victory: false, destroyed: ['library'], ko: [s.heroes[0].id] }, 2000);
-    s = { ...s, currency: { ...s.currency, gold: 10_000 } };
-    expect(s.invasion.pending).toBeNull();
-    expect(s.heroes[0].energy).toBe(0);
-    const blocked = assignTask(s, s.heroes[1].id, 'library', 3600_000, 3000);
-    expect(blocked.heroes[1].task).toBeNull();
-    s = startRepair(s, 'library', 3000);
-    expect(s.invasion.damaged.library?.repairEndsAt).toBeGreaterThan(3000);
-    s = finishRepairs(s, 1e12);
-    expect(s.invasion.damaged.library).toBeUndefined();
-  });
-
-  it('Fenda ignorada por 24h é resolvida sozinha', () => {
-    const s = checkInvasion(island(), 0);
-    const later = autoResolveInvasion(s, AUTO_RESOLVE_MS + 1);
-    expect(later.invasion.pending).toBeNull();
-    expect(later.invasion.lastResult?.auto).toBe(true);
-  });
-});
-
 describe('jarvis 3.0', () => {
   const day = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12).getTime();
 
@@ -229,7 +194,7 @@ describe('jarvis 3.0', () => {
     s = closeDays(s, day(2030, 4, 2));
     expect(s.discipline.monthsClosed).toContain('2030-03');
     expect(s.currency.gems).toBeGreaterThanOrEqual(gems);
-    expect(s.currency.essence).toBeGreaterThan(0);
+    expect(s.inventory.pedra_promocao).toBeGreaterThan(0);
   });
 
   it('Árvore de Maestria: pontos por nível, pré-requisitos e efeito no treino', () => {
@@ -256,7 +221,7 @@ describe('migração v3 → v4', () => {
   it('mantém o progresso e preenche os sistemas novos', () => {
     const h = { ...party(1, 12, 1, false)[0], level: 12, levelCap: 15 };
     const raw = JSON.parse(JSON.stringify(diagnosed({ heroes: [h] }))) as Record<string, unknown>;
-    for (const k of ['settings', 'invasion', 'discipline']) delete raw[k];
+    for (const k of ['settings', 'discipline']) delete raw[k];
     const m = raw.master as Record<string, unknown>;
     delete m.mastery;
     delete m.assessments;
@@ -266,7 +231,7 @@ describe('migração v3 → v4', () => {
     expect(s.settings.difficulty).toBe('inferno');
     expect(s.heroes[0].levelCap).toBe(15); // nunca abaixo do teto antigo
     expect(s.master.assessments).toHaveLength(1);
-    expect(s.currency.essence).toBe(0);
+    expect(s.inventory.pedra_promocao).toBe(0);
     expect(s.discipline.log).toEqual({});
   });
 });

@@ -38,6 +38,13 @@ const ICONS = {
   fire: ['...X....', '...XX...', '..XXX.X.', '.XXXXXX.', '.XXYYXX.', 'XXYYYYXX', '.XYYYYX.', '..XXXX..'],
   chest: ['........', '.XXXXXX.', 'XXXXXXXX', 'YYYYYYYY', 'XXXYYXXX', 'XXXYYXXX', 'XXXXXXXX', '........'],
   crate: ['XXXXXXXX', 'XXXYYXXX', 'XXXYYXXX', 'XYYYYYYX', 'XYYYYYYX', 'XXXYYXXX', 'XXXYYXXX', 'XXXXXXXX'],
+  stone: ['...XX...', '..XYYX..', '.XYYYYX.', 'XYYXXYYX', 'XYYXXYYX', '.XYYYYX.', '..XYYX..', '...XX...'],
+  book: ['XXXXXXX.', 'XYYYYYXX', 'XYYXYYXX', 'XYXXXYXX', 'XYYXYYXX', 'XYYYYYXX', 'XXXXXXXX', '.XXXXXXX'],
+  potion: ['..YYYY..', '...XX...', '...XX...', '..X..X..', '.X....X.', 'X.XXXX.X', 'XXXXYXXX', '.XXXXXX.'],
+  ration: ['........', '..XXXX..', '.XXXXXX.', 'XXYXXYXX', 'XXXYXXYX', '.XXXXXX.', '..YYYY..', '........'],
+  scroll2: ['XXXXXXX.', 'XYYYYXXX', '.XYYYX.X', '.XYXYXX.', '.XYYYX..', '.XYXYX..', 'XXYYYXX.', 'XXXXXXX.'],
+  ore: ['........', '...XXX..', '..XYXXX.', '.XYYXXXX', '.XXXXYXX', 'XXYXXXXX', 'XXXXXYXX', '.XXXXXX.'],
+  bag: ['..XXXX..', '..X..X..', '.XXXXXX.', 'XXXXXXXX', 'XXYYYYXX', 'XXYXXYXX', 'XXXXXXXX', '.XXXXXX.'],
   dagger: ['.......X', '......XX', '.....XX.', '....XX..', '.X.XX...', '..XX....', '.X.X....', 'X.......'],
 } as const;
 

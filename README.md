@@ -16,7 +16,7 @@ npm test           # testes das regras (Vitest)
 
 - `docs/spec/` — requisitos, design técnico e tarefas (Etapas 1.1 a 1.4)
 - `src/game/` — regras puras e testáveis (diagnóstico, missões, gacha, simulação de tempo, torre, motor de combate)
-- `src/render/` — arte procedural em Canvas 2D (sprites 12x12/16x16, ilha, masmorra, roleta)
+- `src/render/` — arte procedural em Canvas 2D (sprites 32x48, ilha isométrica, masmorra, roleta)
 - `src/store/` — reducer, IndexedDB e autosave
 - `src/components/` — UI React por área
 

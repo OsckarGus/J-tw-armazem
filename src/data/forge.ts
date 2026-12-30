@@ -8,7 +8,7 @@ export interface Recipe {
   classes: HeroClass[];
   bonus: Partial<Stats>;
   style?: WeaponStyle;
-  cost: { ferro: number; cristal: number; gold: number };
+  cost: { minerio_ferro: number; minerio_cristal: number; gold: number };
   /** Minutos de trabalho de um ferreiro (afetado por nível, fome e traços). */
   work: number;
   desc: string;
@@ -17,32 +17,32 @@ export interface Recipe {
 export const RECIPES: Recipe[] = [
   {
     id: 'espada_aco', name: 'Espada de Aço', slot: 'weapon', classes: ['guerreiro', 'assassino'], style: 'aco',
-    bonus: { atk: 12, agi: 2 }, cost: { ferro: 6, cristal: 0, gold: 250 }, work: 30,
+    bonus: { atk: 12, agi: 2 }, cost: { minerio_ferro: 6, minerio_cristal: 0, gold: 250 }, work: 30,
     desc: 'Lâmina longa e azulada. Corte firme para a linha de frente.',
   },
   {
     id: 'cajado_runico', name: 'Cajado Rúnico', slot: 'weapon', classes: ['mago'], style: 'runico',
-    bonus: { int: 14, hp: 20 }, cost: { ferro: 2, cristal: 4, gold: 300 }, work: 40,
+    bonus: { int: 14, hp: 20 }, cost: { minerio_ferro: 2, minerio_cristal: 4, gold: 300 }, work: 40,
     desc: 'Cristal pálido domado por runas. Amplifica as magias.',
   },
   {
     id: 'escudo_pesado', name: 'Escudo Pesado', slot: 'weapon', classes: ['escudeiro'], style: 'pesado',
-    bonus: { def: 12, hp: 60 }, cost: { ferro: 8, cristal: 0, gold: 300 }, work: 40,
+    bonus: { def: 12, hp: 60 }, cost: { minerio_ferro: 8, minerio_cristal: 0, gold: 300 }, work: 40,
     desc: 'Placa de ferro reforçada que cobre o corpo inteiro.',
   },
   {
     id: 'arco_longo', name: 'Arco Longo', slot: 'weapon', classes: ['arqueiro'], style: 'longo',
-    bonus: { atk: 11, agi: 4 }, cost: { ferro: 3, cristal: 2, gold: 250 }, work: 35,
+    bonus: { atk: 11, agi: 4 }, cost: { minerio_ferro: 3, minerio_cristal: 2, gold: 250 }, work: 35,
     desc: 'Arco de madeira antiga com corda de cristal. Mais alcance de dano.',
   },
   {
     id: 'placas', name: 'Armadura de Placas', slot: 'armor', classes: [], style: 'placas',
-    bonus: { def: 7, hp: 70 }, cost: { ferro: 10, cristal: 0, gold: 350 }, work: 50,
+    bonus: { def: 7, hp: 70 }, cost: { minerio_ferro: 10, minerio_cristal: 0, gold: 350 }, work: 50,
     desc: 'Proteção pesada para quem aguenta o peso.',
   },
   {
     id: 'manto_cristal', name: 'Manto Cristalino', slot: 'armor', classes: [], style: 'manto',
-    bonus: { int: 5, def: 4, hp: 40 }, cost: { ferro: 0, cristal: 5, gold: 350 }, work: 45,
+    bonus: { int: 5, def: 4, hp: 40 }, cost: { minerio_ferro: 0, minerio_cristal: 5, gold: 350 }, work: 45,
     desc: 'Tecido trançado com pó de cristal. Leve e encantado.',
   },
 ];

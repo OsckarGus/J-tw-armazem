@@ -1,6 +1,8 @@
 import { hashString, mulberry32 } from '../game/rng';
 import { RIVER, riverX } from '../game/islandMap';
 import { getIslandMap } from './island/layout';
+import { heightAt } from './iso/isoGrid';
+import { ISO_CANVAS, planeToWorld, worldToIso } from './iso/projection';
 
 export type Weather = 'limpo' | 'chuva' | 'vento' | 'neblina';
 
@@ -70,19 +72,20 @@ export class WeatherFx {
     if (weather === 'chuva') {
       let n = dt * 340 * k + Math.random();
       while (n-- >= 1) {
-        const ty = Math.random() * 380;
-        this.drops.push({ x: Math.random() * 540, y: ty - 90, ty });
+        const ty = Math.random() * (ISO_CANVAS.h + 20);
+        this.drops.push({ x: Math.random() * (ISO_CANVAS.w + 60), y: ty - 90, ty });
       }
     }
     if (weather === 'vento' && Math.random() < dt * 5 * k) {
       const colors = ['#4d7c0f', '#65a30d', '#ea580c', '#d97706'];
-      this.leaves.push({ x: -6, y: Math.random() * 320, v: 55 + Math.random() * 45, ph: Math.random() * 6, c: colors[Math.floor(Math.random() * 4)] });
+      this.leaves.push({ x: -6, y: Math.random() * (ISO_CANVAS.h - 40), v: 55 + Math.random() * 45, ph: Math.random() * 6, c: colors[Math.floor(Math.random() * 4)] });
     }
     for (const d of this.drops) {
       d.y += 260 * dt;
       d.x -= 70 * dt;
       if (d.y < d.ty) continue;
-      const river = d.y > RIVER[0].y && Math.abs(d.x - riverX(d.y)) < 5;
+      const w = planeToWorld(d.x, d.y, 0.5);
+      const river = w.y > RIVER[0].y && Math.abs(w.x - riverX(w.y)) < 5 && heightAt(w.x, w.y) === 1;
       if (river || Math.random() < 0.4) this.splashes.push({ x: d.x, y: d.y, t: 0, river });
     }
     this.drops = this.drops.filter((d) => d.y < d.ty);
@@ -92,15 +95,25 @@ export class WeatherFx {
       l.x += l.v * dt;
       l.y += (12 + Math.sin(this.t * 3 + l.ph) * 26) * dt;
     }
-    this.leaves = this.leaves.filter((l) => l.x < 490);
+    this.leaves = this.leaves.filter((l) => l.x < ISO_CANVAS.w + 10);
   }
 
   /** Um ponto por árvore próxima e pela margem do rio, sempre nos mesmos lugares. */
   private spots(): Fly[] {
     if (this.flies) return this.flies;
     const rng = mulberry32(31);
-    const list: Fly[] = getIslandMap().trees.filter((_, i) => i % 2 === 0).map((t) => ({ x: t.x + (rng() - 0.5) * 18, y: t.y - 4 - rng() * 10, ph: rng() * 20 }));
-    for (let y = 120; y < 330; y += 18) list.push({ x: riverX(y) + (rng() < 0.5 ? -11 : 11), y: y - 5, ph: rng() * 20 });
+    const at = (x: number, y: number) => {
+      const p = worldToIso(x, y, heightAt(x, y));
+      return { x: p.sx, y: p.sy };
+    };
+    const list: Fly[] = getIslandMap().trees.filter((_, i) => i % 2 === 0).map((t) => {
+      const p = at(t.x, t.y);
+      return { x: p.x + (rng() - 0.5) * 22, y: p.y - 4 - rng() * 14, ph: rng() * 20 };
+    });
+    for (let y = 120; y < 330; y += 18) {
+      const p = at(riverX(y) + (rng() < 0.5 ? -11 : 11), y);
+      list.push({ x: p.x, y: p.y - 5, ph: rng() * 20 });
+    }
     this.flies = list;
     return list;
   }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { JARVIS_META, MONTH_GOAL, MONTH_REWARD, disciplineStats } from '../../game/discipline';
 import { useGame } from '../../store/GameProvider';
+import { bagText } from '../../game/inventory';
 
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const WEEK = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
@@ -95,7 +96,7 @@ export function DisciplineView() {
         <div className="mb-1 h-1.5 overflow-hidden rounded bg-ink-950">
           <div className="h-full bg-amber-400" style={{ width: `${Math.min(100, (monthAll.pct / MONTH_GOAL) * 100)}%` }} />
         </div>
-        Agora: {monthAll.done + monthAll.failed ? `${Math.round(monthAll.pct * 100)}%` : 'sem registros'}. Ao fechar o mês com ≥ {Math.round(MONTH_GOAL * 100)}%: +{MONTH_REWARD.gems} Gemas e +{MONTH_REWARD.essence} Essência de Estrela.
+        Agora: {monthAll.done + monthAll.failed ? `${Math.round(monthAll.pct * 100)}%` : 'sem registros'}. Ao fechar o mês com ≥ {Math.round(MONTH_GOAL * 100)}%: +{MONTH_REWARD.gems} Gemas, {bagText(MONTH_REWARD.items)}.
         <p className="mt-1 text-[11px] text-slate-400">
           O Quadro do Jarvis conta como concluído com 3 das 4 missões. Cada hábito pessoal conta no dia em que é cumprido; o que não for feito até a meia-noite vira falha.
         </p>

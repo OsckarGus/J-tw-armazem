@@ -6,6 +6,7 @@ import { useUI } from '../../store/UIContext';
 import { HeroAvatar } from '../heroes/HeroAvatar';
 import { Icon } from '../ui/Icon';
 import { Modal } from '../ui/Modal';
+import { ItemChips } from '../inventory/ItemChips';
 
 /** Relatório de uma operação encerrada (abre uma vez, também depois de voltar ao jogo). */
 export function OperationReportModal({ report: r }: { report: OperationReport }) {
@@ -37,9 +38,7 @@ export function OperationReportModal({ report: r }: { report: OperationReport })
         {r.survivorIds.length > 0 && (
           <div className="mt-4 flex flex-wrap justify-center gap-2 font-mono text-sm">
             <span className="chip py-1 text-amber-300"><Icon name="gold" /> +{r.rewards.gold}</span>
-            <span className="chip py-1 text-slate-200"><Icon name="pick" /> +{r.rewards.ferro} Ferro</span>
-            {r.rewards.cristal > 0 && <span className="chip py-1 text-cyan-200"><Icon name="crystal" /> +{r.rewards.cristal} Cristal</span>}
-            {r.rewards.essence > 0 && <span className="chip py-1 text-amber-200"><Icon name="star" /> +{r.rewards.essence} Essência</span>}
+            <ItemChips bag={r.rewards.items} prefix="+" names />
             <span className="chip py-1 text-cyan-300">XP +{r.rewards.xp} cada</span>
           </div>
         )}

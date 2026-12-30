@@ -1,5 +1,6 @@
+import type { Rewards } from '../types';
 export type OperationBiome = 'floresta' | 'ruinas' | 'neve' | 'costa';
-export type OperationBlock = 'viagem' | 'acampamento' | 'combate' | 'descoberta';
+export type OperationBlock = 'viagem' | 'acampamento' | 'combate' | 'descoberta' | 'elite';
 
 export interface OperationTemplate {
   id: string;
@@ -14,8 +15,8 @@ export interface OperationTemplate {
   /** Ameaça base (compare com `operationPower`). */
   power: number;
   /** Peso de cada tipo de bloco de 15 min. */
-  weights: Record<OperationBlock, number>;
-  rewards: { gold: number; ferro: number; cristal: number; essence: number; xp: number };
+  weights: Record<Exclude<OperationBlock, 'elite'>, number> & { elite?: number };
+  rewards: Rewards;
 }
 
 export const BIOME_NAME: Record<OperationBiome, string> = { floresta: 'Floresta', ruinas: 'Ruínas', neve: 'Neve', costa: 'Costa' };
@@ -27,32 +28,38 @@ export const OPERATIONS: OperationTemplate[] = [
   {
     id: 'patrulha_costa', name: 'Patrulha da Costa', biome: 'costa', hours: 2, solo: false, minHeroes: 2, maxHeroes: 3, power: 22, weights: squad,
     desc: 'Rondar as praias e afugentar o que o mar trouxe.',
-    rewards: { gold: 300, ferro: 5, cristal: 0, essence: 0, xp: 150 },
+    rewards: { gold: 300, gems: 0, xp: 150, items: { minerio_ferro: 5 } },
   },
   {
     id: 'ruinas_vale', name: 'Ruínas do Vale', biome: 'ruinas', hours: 4, solo: false, minHeroes: 2, maxHeroes: 4, power: 34, weights: { ...squad, descoberta: 18 },
     desc: 'Vasculhar salões soterrados atrás de metal antigo.',
-    rewards: { gold: 700, ferro: 12, cristal: 3, essence: 0, xp: 320 },
+    rewards: { gold: 700, gems: 0, xp: 320, items: { minerio_ferro: 12, minerio_cristal: 3 } },
   },
   {
     id: 'cacada_neve', name: 'Caçada na Neve', biome: 'neve', hours: 8, solo: false, minHeroes: 3, maxHeroes: 5, power: 46, weights: squad,
     desc: 'Rastrear feras pelo passo congelado. Poucos fogos, muitas pegadas.',
-    rewards: { gold: 1500, ferro: 22, cristal: 8, essence: 1, xp: 700 },
+    rewards: { gold: 1500, gems: 0, xp: 700, items: { minerio_ferro: 22, minerio_cristal: 8, pedra_promocao: 1 } },
   },
   {
     id: 'provacao_floresta', name: 'Provação da Mata', biome: 'floresta', hours: 2, solo: true, minHeroes: 1, maxHeroes: 1, power: 24, weights: trial,
     desc: 'Um herói, uma trilha e nenhum reforço.',
-    rewards: { gold: 600, ferro: 10, cristal: 1, essence: 0, xp: 320 },
+    rewards: { gold: 600, gems: 0, xp: 320, items: { minerio_ferro: 10, minerio_cristal: 1 } },
   },
   {
     id: 'provacao_ruinas', name: 'Provação das Ruínas', biome: 'ruinas', hours: 4, solo: true, minHeroes: 1, maxHeroes: 1, power: 36, weights: trial,
     desc: 'Descer sozinho até a câmara selada e voltar.',
-    rewards: { gold: 1400, ferro: 22, cristal: 6, essence: 1, xp: 680 },
+    rewards: { gold: 1400, gems: 0, xp: 680, items: { minerio_ferro: 22, minerio_cristal: 6, pedra_promocao: 1 } },
+  },
+  {
+    id: 'provacao_gemeos', name: 'Provação dos Gêmeos de Elite', biome: 'ruinas', hours: 4, solo: true, minHeroes: 1, maxHeroes: 1, power: 40,
+    weights: { viagem: 28, acampamento: 14, combate: 28, descoberta: 8, elite: 18 },
+    desc: 'Dois guardiões iguais, que lutam como um só. O duelo final é certo.',
+    rewards: { gold: 2000, gems: 0, xp: 950, items: { minerio_ferro: 28, minerio_cristal: 9, pedra_promocao: 4 } },
   },
   {
     id: 'provacao_neve', name: 'Provação do Gelo', biome: 'neve', hours: 8, solo: true, minHeroes: 1, maxHeroes: 1, power: 50, weights: trial,
     desc: 'Uma noite inteira contra o frio e o que caça nele.',
-    rewards: { gold: 3000, ferro: 42, cristal: 15, essence: 3, xp: 1500 },
+    rewards: { gold: 3000, gems: 0, xp: 1500, items: { minerio_ferro: 42, minerio_cristal: 15, pedra_promocao: 3 } },
   },
 ];
 

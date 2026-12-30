@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { PromotionChamber } from '../chambers/PromotionChamber';
+import { readyToPromote } from '../../game/promotion';
 import { useGame } from '../../store/GameProvider';
 import { CLASS_INFO, RARITY_INFO, TRAITS } from '../../data/heroData';
 import { SKILLS } from '../../data/skills';
@@ -7,19 +10,24 @@ import { Modal } from '../ui/Modal';
 import { Bar } from '../ui/Bar';
 import { Stars } from '../ui/Stars';
 import { FeatsTimeline, ScarList } from './FeatsTimeline';
+import { HeroBody } from './HeroBody';
 import { HeroPortrait } from './HeroPortrait';
 import { TaskButtons } from './TaskButtons';
 import { EquipmentSection } from './EquipmentSection';
 import { BondsSection } from './BondsSection';
 import type { Stats } from '../../types';
 import { Icon, CLASS_ICON } from '../ui/Icon';
+import { itemCount } from '../../game/inventory';
+import { ItemIcon } from '../inventory/ItemChips';
 
 const STAT_LABEL: Record<keyof Stats, string> = { hp: 'HP', atk: 'ATQ', def: 'DEF', agi: 'AGI', int: 'INT' };
 
 export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => void }) {
   const { state, dispatch } = useGame();
   const hero = state.heroes.find((h) => h.id === heroId);
+  const [promoting, setPromoting] = useState(false);
   if (!hero) return null;
+  if (promoting) return <PromotionChamber heroId={hero.id} onClose={() => setPromoting(false)} />;
 
   const r = RARITY_INFO[hero.rarity];
   const cls = CLASS_INFO[hero.heroClass];
@@ -43,7 +51,10 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
               className={`relative w-full rounded-xl border-2 bg-[radial-gradient(circle_at_50%_60%,#1d2536,#07090f)] p-2 ${hero.alive && hero.rarity >= 7 ? 'prism-border' : hero.alive && hero.rarity >= 4 ? 'glow-pulse' : ''}`}
               style={{ borderColor: hero.alive ? r.color : '#3f3f46' }}
             >
-              <HeroPortrait hero={hero} />
+              <HeroBody hero={hero} />
+              <div className="pointer-events-none absolute top-3 right-3 w-[68px] overflow-hidden rounded-full border-2 bg-ink-950" style={{ borderColor: r.color }}>
+                <HeroPortrait hero={hero} />
+              </div>
               <div className="absolute top-3 left-3 chip bg-ink-950/80" style={{ color: r.color }}>{r.label}</div>
               {!hero.alive && <div className="absolute inset-x-0 bottom-3 text-center font-mono text-sm font-bold tracking-[0.3em] text-red-400">✝ MORTO</div>}
             </div>
@@ -124,13 +135,16 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
 
             {hero.alive && !away && (
               <section className="space-y-2 border-t border-ink-700 pt-3">
+                {readyToPromote(hero) && (
+                  <button className="btn btn-gold min-h-10 w-full text-sm" onClick={() => setPromoting(true)}><Icon name="star" /> Promover para {hero.rarity + 1}★</button>
+                )}
                 <TaskButtons hero={hero} />
                 <div className="flex gap-2">
-                  <button className="btn flex-1 text-xs" disabled={state.currency.tomes < 1} onClick={() => dispatch({ type: 'USE_TOME', heroId: hero.id })}>
-                    ▤ Ler Tomo ({state.currency.tomes})
+                  <button className="btn flex-1 text-xs" disabled={!itemCount(state, 'livro_habilidade')} onClick={() => dispatch({ type: 'USE_TOME', heroId: hero.id })}>
+                    <ItemIcon id="livro_habilidade" /> Ler Livro de Habilidade ({itemCount(state, 'livro_habilidade')})
                   </button>
-                  <button className="btn flex-1 text-xs" disabled={state.currency.ingredients < 1} onClick={() => dispatch({ type: 'FEED', heroId: hero.id })}>
-                    ✿ Alimentar ({state.currency.ingredients})
+                  <button className="btn flex-1 text-xs" disabled={!itemCount(state, 'racao')} onClick={() => dispatch({ type: 'FEED', heroId: hero.id })}>
+                    <ItemIcon id="racao" /> Dar Ração ({itemCount(state, 'racao')})
                   </button>
                 </div>
               </section>

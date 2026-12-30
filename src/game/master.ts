@@ -2,6 +2,7 @@ import type { GameState, Pillar } from '../types';
 import { PILLARS } from '../data/pillars';
 import { QUESTIONS } from '../data/questions';
 import { addLog, jarvis } from './jarvis';
+import { addRewards } from './inventory';
 
 export type Answers = Record<string, number>;
 
@@ -34,11 +35,11 @@ export function applyDiagnosis(state: GameState, answers: Answers, now = Date.no
     master: { ...state.master, attributes, weaknesses, diagnosedAt: now, assessments: [...(state.master.assessments ?? []), { at: now, attributes }] },
   };
   if (first) {
-    s = { ...s, currency: { ...s.currency, gold: s.currency.gold + 300, gems: s.currency.gems + 30, ferro: s.currency.ferro + 12 } };
+    s = addRewards(s, { gold: 300, gems: 30, items: { minerio_ferro: 12 } });
     s = addLog(s, jarvis.boot(), 'system', now);
   }
   s = addLog(s, jarvis.diagnosis(weaknesses), 'warn', now);
-  if (first) s = addLog(s, 'Bônus de ativação: +300 Ouro, +30 Gemas e +12 Ferro. Invoque heróis no Altar e forje uma arma antes de subir a Torre.', 'success', now);
+  if (first) s = addLog(s, 'Bônus de ativação: +300 Ouro, +30 Gemas e +12 Minério de Ferro. Invoque heróis no Altar e forje uma arma antes de subir a Torre.', 'success', now);
   return s;
 }
 

@@ -1,12 +1,9 @@
 import { GROUND_BOTTOM, GROUND_TOP } from '../game/battle/engine';
 
-/** Escala de uma unidade pela profundidade: 0,86 no fundo da arena, 1,10 na frente. */
+/** Profundidade de uma unidade: 0,86 no fundo da arena, 1,10 na frente. Rege sombra e escurecimento, não o sprite. */
 export const depthScale = (y: number) => 0.86 + (0.24 * (Math.max(GROUND_TOP, Math.min(GROUND_BOTTOM, y)) - GROUND_TOP)) / (GROUND_BOTTOM - GROUND_TOP);
 
-/**
- * Prende a escala a degraus de 0,125 (0,25 no canvas 2×) para os pixels não ficarem borrados.
- * Com degraus de 0,5 no canvas 2× todas as faixas cairiam em 1,0 e a profundidade sumiria.
- */
+/** Prende a escala (das sombras) a degraus de 0,125: a sombra não treme enquanto a unidade anda. */
 export const snapScale = (s: number) => Math.round(s * 8) / 8;
 
 /** Alturas das fileiras de lajotas: baixas ao fundo, altas na frente. Somam `h`. */

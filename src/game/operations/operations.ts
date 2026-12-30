@@ -1,6 +1,7 @@
-import type { GameState, Hero, Operation, OperationReport, OperationSnapshot } from '../../types';
+import type { GameState, Gift, GiftItem, Hero, Operation, OperationReport, OperationSnapshot } from '../../types';
 import { DIFFICULTIES } from '../../data/difficulty';
 import { operationById, operationPlace, type OperationBlock, type OperationTemplate } from '../../data/operations';
+import { ITEMS } from '../../data/items';
 import { awayText } from '../availability';
 import { killHeroes } from '../death';
 import { addFeat, addScar } from '../feats';
@@ -8,25 +9,37 @@ import { effectiveStats, gainHeroXp } from '../heroes';
 import { addLog } from '../jarvis';
 import { clamp, hashString, mulberry32, pick, randRange, type Rng } from '../rng';
 import { chapterIndexOf } from '../towerLore';
-import { COMBAT_TEXT, FIND_TEXT, REST_TEXT, TRAVEL_TEXT } from './texts';
+import { COMBAT_TEXT, ELITE_TEXT, FIND_TEXT, REST_TEXT, TRAVEL_TEXT } from './texts';
+import { addRewards, bagText, itemCount, scaleRewards, spend } from '../inventory';
 
 export const MAX_ACTIVE_OPERATIONS = 2;
 export const OPERATION_MIN_ENERGY = 50;
 export const OPERATION_ENERGY_COST = 40;
-export const MAX_SUPPLIES = 3;
-export const SUPPLY_HEAL = 0.35;
+export const MAX_GIFTS = 5;
+/** Ração cura todos de pé; Poção, só o alvo. */
+export const RATION_HEAL = 0.35;
+export const POTION_HEAL = 0.6;
+/** Pergaminho: dano recebido × 0,6 nos 4 blocos seguintes (1 h). Dois ao mesmo tempo não somam. */
+export const SCROLL_GUARD = 0.6;
+export const SCROLL_BLOCKS = 4;
+/** Duelo contra a dupla de elite: fere mais e demora mais. */
+export const ELITE_DAMAGE = 1.6;
 export const MAX_REPORTS = 20;
 /** Abaixo disso o herói está ferido (e volta marcado). */
 export const WOUNDED_AT = 0.3;
 export const BLOCK_MS = 15 * 60_000;
 /** Quanto dura a luta (ou o achado) dentro do bloco; depois vem o desfecho e a marcha segue. */
 export const ACTION_MS = 6 * 60_000;
+export const ELITE_MS = 12 * 60_000;
+export const actionMs = (kind: string) => (kind === 'elite' ? ELITE_MS : ACTION_MS);
 
-export type OpEventKind = 'viagem' | 'acampamento' | 'combate' | 'ferido' | 'descoberta' | 'suprimento' | 'queda' | 'retorno';
+export type OpEventKind = 'viagem' | 'acampamento' | 'combate' | 'elite' | 'ferido' | 'descoberta' | 'suprimento' | 'queda' | 'retorno';
 export interface OpEvent {
   at: number;
   kind: OpEventKind;
   heroId?: string;
+  /** Presente entregue (a Ração fica sem marca, como os suprimentos da V5). */
+  item?: GiftItem;
   text: string;
   /** Vida de cada herói depois do evento, em fração (0 a 1). */
   hp: Record<string, number>;
@@ -53,7 +66,7 @@ export function draftOperation(state: GameState, templateId: string, heroIds: st
     difficulty: state.settings.difficulty,
     chapter: chapterIndexOf(Math.min(50, state.tower.unlocked)),
     snapshot: heroes.map(snapshotOf),
-    supplies: [],
+    gifts: [],
   };
 }
 
@@ -100,10 +113,10 @@ export function startOperation(state: GameState, templateId: string, heroIds: st
 
 // ---------------------------------------------------------------- linha do tempo
 
-function drawBlock(rng: Rng, w: Record<OperationBlock, number>): OperationBlock {
+function drawBlock(rng: Rng, w: OperationTemplate['weights']): OperationBlock {
   const kinds = Object.keys(w) as OperationBlock[];
-  let r = rng() * kinds.reduce((s, k) => s + w[k], 0);
-  for (const k of kinds) if ((r -= w[k]) < 0) return k;
+  let r = rng() * kinds.reduce((s, k) => s + w[k]!, 0);
+  for (const k of kinds) if ((r -= w[k]!) < 0) return k;
   return 'viagem';
 }
 
@@ -126,7 +139,7 @@ function combatDamage(op: Operation, t: OperationTemplate, alive: OperationSnaps
  * então pedir um `until` maior só acrescenta eventos ao fim (a Transmissão ao Vivo depende disso).
  *
  * Num combate, quem levou dano fatal fica no chão com 1% de vida e só morre no desfecho, 6 min depois:
- * um suprimento enviado nesse intervalo o salva.
+ * uma Ração ou Poção enviada nesse intervalo o salva.
  */
 export function operationTimeline(op: Operation, until: number): OpEvent[] {
   const t = operationById(op.templateId);
@@ -136,18 +149,30 @@ export function operationTimeline(op: Operation, until: number): OpEvent[] {
   const alive = () => op.snapshot.filter((h) => hp[h.heroId] > 0);
   const events: OpEvent[] = [];
   const end = Math.min(until, op.endsAt);
-  const push = (at: number, kind: OpEventKind, text: string, heroId?: string) => events.push({ at, kind, text, heroId, hp: { ...hp } });
+  const push = (at: number, kind: OpEventKind, text: string, heroId?: string, item?: GiftItem) => events.push({ at, kind, text, heroId, hp: { ...hp }, ...(item ? { item } : {}) });
   const heal = (id: string, k: number) => (hp[id] = Math.min(1, hp[id] + k));
 
-  const supplies = [...op.supplies].sort((a, b) => a.at - b.at);
+  const gifts = [...op.gifts].sort((a, b) => a.at - b.at);
   let next = 0;
-  /** Entrega os caixotes que chegaram antes de `at`. */
+  let guardUntil = -Infinity;
+  /** Entrega os presentes que chegaram antes de `at`. */
   const deliver = (at: number) => {
-    for (; next < supplies.length && supplies[next].at < at; next++) {
+    for (; next < gifts.length && gifts[next].at < at; next++) {
+      const g = gifts[next];
       const up = alive();
-      if (!up.length || supplies[next].at > end) continue;
-      for (const h of up) heal(h.heroId, SUPPLY_HEAL);
-      push(supplies[next].at, 'suprimento', 'Um caixote do Mestre caiu do céu: curativos e comida quente (+35% de vida).');
+      if (!up.length || g.at > end) continue;
+      if (g.item === 'pergaminho') {
+        guardUntil = g.at + SCROLL_BLOCKS * BLOCK_MS;
+        push(g.at, 'suprimento', 'Um pergaminho se abre no ar e cobre o grupo com um escudo azul (−40% de dano por 1 hora).', undefined, g.item);
+      } else if (g.item === 'pocao') {
+        const target = up.find((h) => h.heroId === g.targetId);
+        if (!target) continue;
+        heal(target.heroId, POTION_HEAL);
+        push(g.at, 'suprimento', `Um frasco vermelho desce até ${target.name} (+60% de vida).`, target.heroId, g.item);
+      } else {
+        for (const h of up) heal(h.heroId, RATION_HEAL);
+        push(g.at, 'suprimento', 'Um caixote do Mestre caiu do céu: curativos e comida quente (+35% de vida).');
+      }
     }
   };
 
@@ -158,7 +183,7 @@ export function operationTimeline(op: Operation, until: number): OpEvent[] {
     const up = alive();
     if (at > end || !up.length) break;
     const rng = mulberry32((op.seed + Math.imul(i + 1, 0x9e3779b1)) >>> 0);
-    const kind = i === 0 ? 'viagem' : drawBlock(rng, t.weights);
+    const kind = i === 0 ? 'viagem' : t.weights.elite && i === Math.floor(blocks * 0.75) ? 'elite' : drawBlock(rng, t.weights);
     const who = pick(rng, up).name;
     if (kind === 'viagem') {
       push(at, kind, i === 0 ? `${up.length > 1 ? 'O grupo' : who} deixou a ilha. Missão: ${t.name}.` : pick(rng, TRAVEL_TEXT[t.biome])(who));
@@ -175,18 +200,19 @@ export function operationTimeline(op: Operation, until: number): OpEvent[] {
     }
     const wasHurt = new Set(up.filter((h) => hp[h.heroId] < WOUNDED_AT).map((h) => h.heroId));
     const dmg = combatDamage(op, t, up, rng);
+    const k = (kind === 'elite' ? ELITE_DAMAGE : 1) * (at <= guardUntil ? SCROLL_GUARD : 1);
     const down: string[] = [];
     for (const h of up) {
-      const left = hp[h.heroId] - dmg[h.heroId] / h.hp;
+      const left = hp[h.heroId] - (dmg[h.heroId] * k) / h.hp;
       if (left <= 0) down.push(h.heroId);
       hp[h.heroId] = Math.max(0.01, left);
     }
-    push(at, 'combate', pick(rng, COMBAT_TEXT[t.biome])(who));
-    const done = at + ACTION_MS;
+    push(at, kind, pick(rng, kind === 'elite' ? ELITE_TEXT : COMBAT_TEXT[t.biome])(who));
+    const done = at + actionMs(kind);
     deliver(done);
     if (done > end) break;
     for (const id of down) {
-      if (hp[id] > 0.01) continue; // o suprimento chegou a tempo
+      if (hp[id] > 0.01) continue; // o presente chegou a tempo
       hp[id] = 0;
       push(done, 'queda', `${nameOf(id)} não se levantou mais.`, id);
     }
@@ -217,7 +243,7 @@ export function operationPower(snapshot: OperationSnapshot[]): number {
 
 /** Poder que costuma trazer todos de volta: ameaça base, mais o desgaste das horas e a dificuldade. */
 export function recommendedPower(t: OperationTemplate, difficulty: Operation['difficulty']): number {
-  return Math.round(t.power * { 2: 1, 4: 1.2, 8: 1.45 }[t.hours] * { normal: 1, pesadelo: 1.3, inferno: 1.7 }[difficulty]);
+  return Math.round(t.power * { 2: 1, 4: 1.2, 8: 1.45 }[t.hours] * { normal: 1, pesadelo: 1.3, inferno: 1.7 }[difficulty] * (t.weights.elite ? 1.2 : 1));
 }
 
 /** Chance (0 a 1) de todos voltarem vivos: roda a linha do tempo real com 10 sementes, como a previsão da Torre. */
@@ -230,25 +256,32 @@ export function successChance(op: Operation): number {
   return ok / 10;
 }
 
-// ---------------------------------------------------------------- suprimento
+// ---------------------------------------------------------------- presentes
 
-export function supplyError(state: GameState, opId: string, now: number): string | null {
+/** Motivo pelo qual o presente não pode ser enviado, ou null. */
+export function giftError(state: GameState, opId: string, item: GiftItem, targetId: string | null, now: number): string | null {
   const op = state.operations.active.find((o) => o.id === opId);
   if (!op || now < op.startedAt || now >= op.endsAt) return 'A operação não está em andamento.';
-  if (op.supplies.length >= MAX_SUPPLIES) return `Limite de ${MAX_SUPPLIES} suprimentos por operação.`;
-  if (state.master.energy < 1) return 'Falta Energia do Mestre (1).';
-  if (!Object.values(operationHp(op, now)).some((v) => v > 0)) return 'Não há mais ninguém para receber.';
+  if (op.gifts.length >= MAX_GIFTS) return `Limite de ${MAX_GIFTS} presentes por operação.`;
+  if (itemCount(state, item) < 1) return `Falta ${ITEMS[item].name} no inventário.`;
+  const hp = operationHp(op, now);
+  const up = op.heroIds.filter((id) => hp[id] > 0);
+  if (!up.length) return 'Não há mais ninguém para receber.';
+  if (item === 'pergaminho') return null;
+  if (up.every((id) => hp[id] >= 1)) return 'Ninguém está ferido agora.';
+  if (item === 'pocao' && !(targetId && up.includes(targetId) && hp[targetId] < 1)) return 'Escolha um herói ferido.';
   return null;
 }
 
-export function sendSupply(state: GameState, opId: string, now = Date.now()): GameState {
-  if (supplyError(state, opId, now)) return state;
+/** Envia 1 item do inventário para a operação. */
+export function sendGift(state: GameState, opId: string, item: GiftItem, targetId: string | null = null, now = Date.now()): GameState {
+  if (giftError(state, opId, item, targetId, now)) return state;
+  const gift: Gift = { at: now, item, targetId: item === 'pocao' ? targetId : null };
   const s: GameState = {
-    ...state,
-    master: { ...state.master, energy: state.master.energy - 1 },
-    operations: { ...state.operations, active: state.operations.active.map((o) => (o.id === opId ? { ...o, supplies: [...o.supplies, { at: now }] } : o)) },
+    ...spend(state, { [item]: 1 })!,
+    operations: { ...state.operations, active: state.operations.active.map((o) => (o.id === opId ? { ...o, gifts: [...o.gifts, gift] } : o)) },
   };
-  return addLog(s, 'Suprimento enviado para a operação: +35% de vida para quem está de pé.', 'success', now);
+  return addLog(s, `${ITEMS[item].name}: presente enviado para a operação.`, 'success', now);
 }
 
 // ---------------------------------------------------------------- desfecho
@@ -263,10 +296,7 @@ function resolveOne(state: GameState, op: Operation): GameState {
   const survivorIds = op.heroIds.filter((id) => hp[id] > 0);
   const woundedIds = survivorIds.filter((id) => hp[id] < WOUNDED_AT);
   const k = (survivorIds.length / op.heroIds.length) * DIFFICULTIES[op.difficulty].reward;
-  const r = {
-    gold: Math.round(t.rewards.gold * k), ferro: Math.round(t.rewards.ferro * k), cristal: Math.round(t.rewards.cristal * k),
-    essence: Math.round(t.rewards.essence * k), xp: Math.round(t.rewards.xp * k),
-  };
+  const r = scaleRewards(t.rewards, k);
   let s: GameState = state;
   const heroes = state.heroes.map((h) => {
     if (!survivorIds.includes(h.id)) return h;
@@ -276,16 +306,14 @@ function resolveOne(state: GameState, op: Operation): GameState {
     return woundedIds.includes(h.id) ? addScar(done, operationPlace(t), at) : done;
   });
   const report: OperationReport = { id: op.id, templateId: op.templateId, at, survivorIds, deadIds, woundedIds, rewards: r, seen: false };
-  const c = s.currency;
   s = {
-    ...s,
+    ...addRewards(s, r),
     heroes,
-    currency: { ...c, gold: c.gold + r.gold, ferro: c.ferro + r.ferro, cristal: c.cristal + r.cristal, essence: c.essence + r.essence },
     operations: { active, reports: [...state.operations.reports, report].slice(-MAX_REPORTS) },
   };
   s = killHeroes(s, deadIds, { floor: Math.min(50, state.tower.unlocked), name: operationPlace(t), witnessIds: survivorIds }, at);
   return survivorIds.length
-    ? addLog(s, `${t.name} concluída: ${survivorIds.length} de ${op.heroIds.length} ${survivorIds.length > 1 ? 'voltaram' : 'voltou'}. +${r.gold} Ouro, +${r.ferro} Ferro${r.cristal ? `, +${r.cristal} Cristal` : ''}${r.essence ? `, +${r.essence} Essência` : ''}, +${r.xp} XP.`, 'success', at)
+    ? addLog(s, `${t.name} concluída: ${survivorIds.length} de ${op.heroIds.length} ${survivorIds.length > 1 ? 'voltaram' : 'voltou'}. +${r.gold} Ouro, ${bagText(r.items)}, +${r.xp} XP.`, 'success', at)
     : addLog(s, `${t.name} terminou em silêncio. Ninguém voltou.`, 'danger', at);
 }
 

@@ -1,4 +1,7 @@
 import type { Difficulty } from './data/difficulty';
+import type { DungeonId } from './data/dungeons';
+import type { ItemId } from './data/items';
+import type { ItemBag } from './game/inventory';
 
 export type Pillar = 'comunicacao' | 'disciplina' | 'foco' | 'vitalidade' | 'coragem' | 'intelecto';
 export type Rarity = 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -94,7 +97,7 @@ export interface Scar {
   at: number;
 }
 
-export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda';
+export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda' | 'masmorra';
 /** Um momento da história do herói (V5.0). */
 export interface Feat {
   at: number;
@@ -120,11 +123,13 @@ export interface Hero {
   equipment: Equipment;
   floorsSurvived: FloorRecord[];
   task: HeroTask | null;
-  /** Nível máximo (sobe na Síntese). */
+  /** Nível máximo (sobe na Câmara de Promoção). */
   levelCap: number;
   marks: HeroMark[];
   scars: Scar[];
   feats: Feat[];
+  /** Doadores já absorvidos na Câmara de Síntese. */
+  infusions: number;
   createdAt: number;
   diedAt?: number;
 }
@@ -201,6 +206,16 @@ export interface Expedition {
   startedAt: number;
   phase: 'marching' | 'battle';
   tactic?: TacticResult;
+  /** Masmorra Diária: `floor` é o andar equivalente. */
+  dungeon?: { id: DungeonId; tier: number };
+}
+
+/** Recompensa de batalhas e operações. O XP é por herói. */
+export interface Rewards {
+  gold: number;
+  gems: number;
+  xp: number;
+  items: ItemBag;
 }
 
 export interface ExpeditionResult {
@@ -208,12 +223,15 @@ export interface ExpeditionResult {
   outcome: 'victory' | 'defeat' | 'fled';
   deadIds: string[];
   survivorIds: string[];
-  rewards: { gold: number; gems: number; tomes: number; ingredients: number; xp: number; ferro: number; cristal: number; essence: number };
+  rewards: Rewards;
   relicIds: string[];
   firstClear: boolean;
   upgraded: BuildingId | null;
   auto: boolean;
   at: number;
+  dungeon?: Expedition['dungeon'];
+  /** Masmorra: quem caiu e voltou exausto (não morre). */
+  exhaustedIds?: string[];
 }
 
 export interface PersonalMission {
@@ -277,6 +295,14 @@ export interface OperationSnapshot extends Stats {
   name: string;
 }
 
+/** Presente enviado pela Transmissão ao Vivo (V6.0). Só a Poção tem alvo. */
+export type GiftItem = 'racao' | 'pocao' | 'pergaminho';
+export interface Gift {
+  at: number;
+  item: GiftItem;
+  targetId: string | null;
+}
+
 /** Operação longa em andamento (V5.0). */
 export interface Operation {
   id: string;
@@ -290,7 +316,8 @@ export interface Operation {
   chapter: number;
   /** Atributos congelados no início (treinar na ilha não muda a operação em andamento). */
   snapshot: OperationSnapshot[];
-  supplies: { at: number }[];
+  /** Presentes do Mestre, na ordem em que foram enviados. */
+  gifts: Gift[];
 }
 
 export interface OperationReport {
@@ -300,7 +327,7 @@ export interface OperationReport {
   survivorIds: string[];
   deadIds: string[];
   woundedIds: string[];
-  rewards: { gold: number; ferro: number; cristal: number; essence: number; xp: number };
+  rewards: Rewards;
   /** O jogador já viu o relatório. */
   seen: boolean;
 }
@@ -310,7 +337,10 @@ export interface GameState {
   createdAt: number;
   lastTick: number;
   master: MasterState;
-  currency: { gold: number; gems: number; tomes: number; ingredients: number; ferro: number; cristal: number; essence: number };
+  /** Só moedas. Recursos ficam em `inventory`. */
+  currency: { gold: number; gems: number };
+  /** Itens empilháveis (V6.0). */
+  inventory: Record<ItemId, number>;
   missions: { day: string; list: Mission[] };
   log: LogEntry[];
   heroes: Hero[];
@@ -328,15 +358,8 @@ export interface GameState {
   settings: { difficulty: Difficulty; graphics: 'alto' | 'baixo' };
   /** Último uso de cada poder do Mestre (para a recarga). */
   powers: { lastUsed: Partial<Record<PowerId, number>> };
-  invasion: {
-    pending: { level: number; since: number; seed: number; started?: boolean } | null;
-    lastAt: number;
-    /** Último marco de 5 andares que já gerou invasão. */
-    milestone: number;
-    defended: number;
-    damaged: Partial<Record<BuildingId, { since: number; repairEndsAt: number | null }>>;
-    lastResult: { victory: boolean; destroyed: BuildingId[]; ko: string[]; rewards: { gold: number; ferro: number; cristal: number; essence: number }; level: number; auto: boolean; at: number } | null;
-  };
+  /** Masmorras Diárias (V6.0): entradas do dia `day` e maior nível vencido. */
+  dungeons: { day: string; runs: Partial<Record<DungeonId, number>>; best: Partial<Record<DungeonId, number>> };
   discipline: {
     log: Record<string, Record<string, 'c' | 'f'>>;
     names: Record<string, string>;

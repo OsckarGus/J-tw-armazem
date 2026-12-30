@@ -230,14 +230,14 @@ export class SummonScene {
     const rise = Math.min(1, t / 0.6);
     // ergue os braços ao surgir e depois só respira
     const anim = t < 1.1 ? 'cast' : 'idle';
-    const frame = anim === 'cast' ? Math.min(2, Math.floor(t / 0.2)) : Math.floor(t * 3);
-    const spr = heroSprite(this.hero.appearance, this.hero.heroClass, { size: 32, anim, frame, blink: t % 3 < 0.12 });
+    const frame = anim === 'cast' ? Math.min(1, Math.floor(t / 0.3)) : Math.floor(t * 3);
+    const spr = heroSprite(this.hero.appearance, this.hero.heroClass, { size: 'heroic', anim, frame, blink: t % 3 < 0.12 });
     const scale = 3;
-    const y = Math.round(208 - 80 * rise);
+    const y = Math.round(251 - 80 * rise);
     ctx.globalAlpha = rise;
     ctx.fillStyle = 'rgba(0,0,0,0.4)';
     ctx.fillRect(160 - 20, 166, 40, 3);
-    ctx.drawImage(spr, 160 - 16 * scale, y - 32 * scale, 32 * scale, 32 * scale);
+    ctx.drawImage(spr, 160 - 16 * scale, y - 48 * scale, 32 * scale, 48 * scale);
     ctx.globalAlpha = 1;
     // Estrelas
     ctx.font = 'bold 12px monospace';

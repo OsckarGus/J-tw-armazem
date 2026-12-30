@@ -1,3 +1,4 @@
+import { buildHeroicGrid } from './heroicGrid';
 import type { Appearance, HeroClass, WeaponStyle } from '../../types';
 import type { Gear } from '../heroSprite';
 import { overlay, set, type Grid } from '../pixel';
@@ -7,17 +8,19 @@ import { overlay, set, type Grid } from '../pixel';
  * Cabeça, cabelo e chapéu são templates; pernas, braços e armas são traçados a partir da pose,
  * então a mesma animação serve para os três tamanhos.
  */
-export type Anim = 'idle' | 'walk' | 'attack' | 'cast' | 'sit';
-export type SpriteSize = 16 | 24 | 32;
-export interface FrameSpec { size: SpriteSize; anim: Anim; frame: number; blink?: boolean; gear?: Gear }
-export const FRAME_COUNT: Record<Anim, number> = { idle: 4, walk: 4, attack: 3, cast: 3, sit: 1 };
+export type Anim = 'idle' | 'walk' | 'guard' | 'attack' | 'cast' | 'hit' | 'sit';
+/** `heroic` = 32×48 (arena, cartão, cenas); `heroic-mini` = 16×24 (ilha). */
+export type SpriteSize = 16 | 24 | 32 | 'heroic' | 'heroic-mini';
+export interface FrameSpec { size: SpriteSize; anim: Anim; frame: number; blink?: boolean; gear?: Gear; /** Capa sem balanço (movimento reduzido). */ calm?: boolean }
+export const FRAME_COUNT: Record<Anim, number> = { idle: 4, walk: 6, guard: 2, attack: 4, cast: 4, hit: 1, sit: 1 };
 
 /**
  * Letras conhecidas: S/s pele, H/h cabelo, C/c/D/d roupa (normal, clara, escura, mais escura), A detalhe,
  * L cinto, B bota, E/e olho, W/V/G/K arma básica, w/v/g/k arma forjada, P placa, O contorno,
- * r corte, q tapa-olho, Q queimadura, z faixa e mecha branca.
+ * r corte, q tapa-olho, Q queimadura, z faixa e mecha branca. No heroico: i pele clara, j cabelo escuro, m boca,
+ * l/a claros e u escuro (couro e detalhe), X/x/y capa (normal, clara, escura).
  */
-export const HERO_LETTERS = 'SsHhCcDdALBEeWVGKwvgkPOrqQz.';
+export const HERO_LETTERS = 'SsHhCcDdALBEeWVGKwvgkPOrqQzijmlauXxy.';
 
 /** Classes que usam o formato forjado de cada estilo de arma. */
 const FORGED_FOR: Partial<Record<WeaponStyle, HeroClass[]>> = {
@@ -37,13 +40,16 @@ interface Geo {
   bootH: number;
 }
 
-const GEO: Record<SpriteSize, Geo> = {
+/** O boneco da ilha usa os templates de 16 px num corpo mais alto. */
+type Template = 16 | 24 | 32;
+const GEO: Record<Template | 'heroic-mini', Geo> = {
+  'heroic-mini': { head: [5, 4], body: [5, 9, 6, 6], foot: 22, legW: 2, armW: 1, bootH: 2 },
   16: { head: [5, 3], body: [5, 8, 6, 4], foot: 14, legW: 2, armW: 1, bootH: 1 },
   24: { head: [8, 4], body: [8, 11, 8, 6], foot: 22, legW: 3, armW: 2, bootH: 2 },
   32: { head: [10, 6], body: [11, 16, 10, 8], foot: 30, legW: 4, armW: 3, bootH: 3 },
 };
 
-const HEAD: Record<SpriteSize, string[]> = {
+const HEAD: Record<Template, string[]> = {
   16: ['SSSSSS', 'SSSSSS', 'sESSES', 'sSSSSS', '.sSSS.'],
   24: ['SSSSSSSS', 'SSSSSSSS', 'sSSSSSSS', 'sSSESSES', 'sSSESSES', 'sSSSSSSS', '.sSSssS.'],
   32: [
@@ -53,7 +59,7 @@ const HEAD: Record<SpriteSize, string[]> = {
 };
 
 /** Cabelos: [x, y] do template na grade, depois as linhas. Ordem = `appearance.hairStyle`. */
-const HAIR: Record<SpriteSize, { x: number; y: number; styles: string[][] }> = {
+const HAIR: Record<Template, { x: number; y: number; styles: string[][] }> = {
   16: {
     x: 4, y: 1,
     styles: [
@@ -112,7 +118,7 @@ const HAIR: Record<SpriteSize, { x: number; y: number; styles: string[][] }> = {
 };
 
 /** Chapéus e capuzes por classe. `crop`: linhas da grade acima disso perdem o cabelo. */
-const HAT: Record<SpriteSize, Partial<Record<HeroClass, { x: number; y: number; crop: number; rows: string[] }>>> = {
+const HAT: Record<Template, Partial<Record<HeroClass, { x: number; y: number; crop: number; rows: string[] }>>> = {
   16: {
     mago: { x: 3, y: 0, crop: 4, rows: ['....CC....', '...cCCD...', '..cCCCCD..', 'AAAAAAAAAA'] },
     escudeiro: { x: 4, y: 1, crop: 4, rows: ['..WWWW..', '.WeWWWV.', 'WWWWWWVV', 'W......V', 'W......V'] },
@@ -155,7 +161,7 @@ const HAT: Record<SpriteSize, Partial<Record<HeroClass, { x: number; y: number; 
 };
 
 type Torso = Partial<Record<HeroClass, string[]>> & { base: string[] };
-const TORSO: Record<SpriteSize, Torso> = {
+const TORSO: Record<Template, Torso> = {
   16: {
     base: ['cCAACD', 'cCCCCD', 'LLGGLL', 'CCCCDD'],
     guerreiro: ['cAAAAD', 'cCAACD', 'LLGGLL', 'CCCCDD'],
@@ -207,6 +213,17 @@ const ATTACK: Record<HeroClass, { near: [number, number]; far: [number, number];
   escudeiro: [{ near: [0, 3], far: [-1, 4], angle: -90 }, { near: [6, 2], far: [-2, 3], angle: -90 }, { near: [3, 3], far: [-1, 4], angle: -90 }],
 };
 
+/** Nos tamanhos antigos, os ciclos mais longos do heroico repetem quadros. */
+const SHORT_CYCLE: Partial<Record<Anim, number[]>> = { walk: [0, 1, 1, 2, 3, 3], attack: [0, 1, 2, 2], cast: [0, 1, 2, 2] };
+
+/** Passo de 6 quadros do boneco da ilha: contato, apoio, passagem (e o mesmo com a outra perna). */
+function miniWalk(f: number): Pose {
+  const step: Leg[] = [{ dx: 4, lift: 0 }, { dx: 1.5, lift: 0 }, { dx: -1.5, lift: 0 }, { dx: -4, lift: 1.5 }, { dx: -1.5, lift: 4 }, { dx: 2, lift: 3 }];
+  const near = step[f];
+  const far = step[(f + 3) % 6];
+  return { near: [1 - near.dx * 0.4, 6], far: [-1 - far.dx * 0.5, 6], angle: -90, bob: f % 3 === 0 ? 0 : 1, shift: 0, legs: [near, far] };
+}
+
 function poseOf(cls: HeroClass, anim: Anim, frame: number): Pose {
   const f = ((frame % FRAME_COUNT[anim]) + FRAME_COUNT[anim]) % FRAME_COUNT[anim];
   const rest = { near: [1, 5] as [number, number], far: [-1, 5] as [number, number], angle: -90 };
@@ -225,6 +242,10 @@ function poseOf(cls: HeroClass, anim: Anim, frame: number): Pose {
     }
     case 'attack':
       return { ...ATTACK[cls][f], bob: 0, shift: [-1, -4, -2][f], legs: f === 1 ? LUNGE : [{ dx: 1, lift: 0 }, { dx: -1, lift: 0 }] };
+    case 'guard':
+      return { ...rest, near: [2, 3], far: [-1, 4], angle: -60, bob: f, shift: 0, legs: [{ dx: 1.5, lift: 0 }, { dx: -1.5, lift: 0 }] };
+    case 'hit':
+      return { ...rest, near: [3, 2], far: [-3, 2], angle: -60, bob: 0, shift: -2, legs: [{ dx: 2, lift: 0 }, { dx: 0, lift: 0 }] };
     case 'cast':
       return {
         near: ([[2, 0], [3, -4], [2, -5]] as [number, number][])[f], far: ([[-2, 0], [-3, -4], [-2, -5]] as [number, number][])[f],
@@ -378,18 +399,25 @@ function marks(g: Grid, scars: string | undefined, hx: number, hy: number, u: nu
 
 // ------------------------------------------------------------------ montagem
 
-export function buildHeroGrid(a: Appearance, cls: HeroClass, f: FrameSpec): string[][] {
-  const { size } = f;
-  const geo = GEO[size];
+export function buildHeroGrid(a: Appearance, cls: HeroClass, spec: FrameSpec): string[][] {
+  const cycle = FRAME_COUNT[spec.anim];
+  const f = { ...spec, frame: ((spec.frame % cycle) + cycle) % cycle };
+  if (f.size === 'heroic') return buildHeroicGrid(a, cls, f);
+  const mini = f.size === 'heroic-mini';
+  const size: Template = f.size === 'heroic-mini' ? 16 : f.size;
+  const geo = GEO[f.size];
   const u = size / 24;
-  const g: Grid = Array.from({ length: size }, () => Array<string>(size).fill('.'));
-  const p = poseOf(cls, f.anim, f.frame);
+  const g: Grid = Array.from({ length: mini ? 24 : size }, () => Array<string>(size).fill('.'));
+  const frame = SHORT_CYCLE[f.anim]?.[f.frame % FRAME_COUNT[f.anim]] ?? f.frame;
+  const p = mini && f.anim === 'walk' ? miniWalk(f.frame % 6) : poseOf(cls, f.anim, frame);
   const forged = isForgedLook(cls, f.gear?.weapon);
   const l = letters(forged);
   const sit = f.anim === 'sit';
   const shift = Math.round(p.shift * u);
   const drop = sit ? Math.round(3.5 * u) : 0;
   const dy = drop - p.bob;
+  /** Os templates de 16 px ficam 1 linha mais abaixo no boneco da ilha. */
+  const top = mini ? dy + 1 : dy;
   const [bx, by, bw, bh] = [geo.body[0] + shift, geo.body[1] + dy, geo.body[2], geo.body[3]];
   const armY = geo.body[1] + drop - (p.armBob ?? p.bob) + (size > 16 ? 1 : 0);
   const nearS = [bx + bw, armY] as const;
@@ -402,6 +430,16 @@ export function buildHeroGrid(a: Appearance, cls: HeroClass, f: FrameSpec): stri
     stroke(g, s[0], s[1], h[0], h[1], geo.armW, cloth);
     for (let j = 0; j < geo.armW; j++) for (let i = 0; i < geo.armW; i++) set(g, h[0] + i, h[1] + j - geo.armW + 1, skin);
   };
+
+  if (mini) {
+    // capa curta: abre para trás e balança no passo
+    const end = geo.foot - 3 + drop / 2;
+    const sway = f.calm ? 1 : f.anim === 'walk' ? [2, 1, 2, 3, 2, 1][f.frame % 6] : f.anim === 'idle' ? [0, 0, 1, 1][f.frame % 4] : 2;
+    for (let y = by; y <= end; y++) {
+      const x0 = bx - 1 - Math.round(((y - by) / (end - by)) * (1 + sway * 0.6));
+      for (let x = x0; x < bx + bw; x++) set(g, x, y, x === x0 ? 'x' : x % 3 === 0 ? 'y' : 'X');
+    }
+  }
 
   // braço de trás (e segunda adaga)
   if (cls === 'assassino') drawDagger(g, farH[0], farH[1], p.angle === -90 ? -100 : p.angle, forged ? 6 : 4, u, l);
@@ -433,7 +471,8 @@ export function buildHeroGrid(a: Appearance, cls: HeroClass, f: FrameSpec): stri
     }
   }
 
-  overlay(g, TORSO[size][cls] ?? TORSO[size].base, by, bx);
+  const torso = TORSO[size][cls] ?? TORSO[size].base;
+  overlay(g, mini ? [torso[0], torso[1], torso[1], torso[2], torso[3], torso[3]] : torso, by, bx);
 
   // cabeça, cabelo e chapéu
   const face = HEAD[size].map((r) => r);
@@ -445,8 +484,8 @@ export function buildHeroGrid(a: Appearance, cls: HeroClass, f: FrameSpec): stri
   const hat = HAT[size][cls];
   const hair = HAIR[size];
   const rows = hair.styles[a.hairStyle % hair.styles.length].map((r, i) => (hat && hair.y + i < hat.crop ? '.' : r));
-  overlay(g, rows, hair.y + dy, hair.x + shift);
-  if (hat) overlay(g, hat.rows, hat.y + dy, hat.x + shift);
+  overlay(g, rows, hair.y + top, hair.x + shift);
+  if (hat) overlay(g, hat.rows, hat.y + top, hat.x + shift);
 
   marks(g, f.gear?.scars, geo.head[0] + shift, geo.head[1] + dy, u, armY, farS[0]);
 
@@ -473,7 +512,7 @@ export function buildHeroGrid(a: Appearance, cls: HeroClass, f: FrameSpec): stri
     return g;
   }
   if (cls === 'arqueiro') {
-    drawBow(g, mid + 2 * u, hy, u, forged, f.anim === 'attack' && f.frame % 3 === 0 ? Math.round(3 * u) : 0, l);
+    drawBow(g, mid + 2 * u, hy, u, forged, f.anim === 'attack' && frame === 0 ? Math.round(3 * u) : 0, l);
     arm(nearS, nearH, sleeve, 'S');
     return g;
   }
