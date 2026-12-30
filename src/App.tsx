@@ -15,6 +15,7 @@ import { BattleView } from './components/tower/BattleView';
 import { ResultModal } from './components/tower/ResultModal';
 import { OperationReportModal } from './components/operations/OperationReportModal';
 import { Memorial } from './components/tower/Memorial';
+import { InventoryView } from './components/inventory/InventoryView';
 import { CodexView } from './components/codex/CodexView';
 import { SaveControls } from './components/save/SaveControls';
 
@@ -43,6 +44,7 @@ export default function App() {
         {tab === 'herois' && <HeroList />}
         {tab === 'ilha' && <IslandView />}
         {tab === 'torre' && <TowerView />}
+        {tab === 'inventario' && <InventoryView />}
         {tab === 'codice' && <CodexView />}
         {tab === 'memorial' && <Memorial />}
         {tab === 'save' && <SaveControls />}

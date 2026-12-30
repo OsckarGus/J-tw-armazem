@@ -10,6 +10,7 @@ import { Modal } from '../ui/Modal';
 import { Icon } from '../ui/Icon';
 import type { EquipItem, Stats } from '../../types';
 import type { Recipe } from '../../data/forge';
+import { ItemIcon } from '../inventory/ItemChips';
 
 const LABEL: Record<keyof Stats, string> = { hp: 'HP', atk: 'ATQ', def: 'DEF', agi: 'AGI', int: 'INT' };
 export const bonusText = (b: Partial<Stats>) => Object.entries(b).map(([k, v]) => `+${v} ${LABEL[k as keyof Stats]}`).join(' ');
@@ -23,7 +24,8 @@ export function ForgePanel({ onClose }: { onClose: () => void }) {
   const jobRecipe = job && RECIPES.find((r) => r.id === job.recipeId);
   const smiths = state.heroes.filter((h) => h.alive && h.task?.building === 'forge');
   const alive = state.heroes.filter((h) => h.alive);
-  const c = state.currency;
+  const inv = state.inventory;
+  const { gold } = state.currency;
   const forged = forgedItems(state);
 
   if (temper) {
@@ -64,9 +66,9 @@ export function ForgePanel({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="mb-3 flex flex-wrap gap-1.5 font-mono text-xs">
-          <span className="chip py-1 text-slate-200"><Icon name="pick" /> Ferro {c.ferro}</span>
-          <span className="chip py-1 text-cyan-200"><Icon name="crystal" /> Cristal {c.cristal}</span>
-          <span className="chip py-1 text-amber-300"><Icon name="gold" /> {c.gold}</span>
+          <span className="chip py-1 text-slate-200"><ItemIcon id="minerio_ferro" /> Minério de Ferro {inv.minerio_ferro}</span>
+          <span className="chip py-1 text-cyan-200"><ItemIcon id="minerio_cristal" /> Minério de Cristal {inv.minerio_cristal}</span>
+          <span className="chip py-1 text-amber-300"><Icon name="gold" /> {gold}</span>
           <span className="chip py-1 text-slate-400">Ferreiros: {smiths.length ? smiths.map((s) => s.name).join(', ') : 'nenhum'}</span>
         </div>
 
@@ -110,9 +112,9 @@ export function ForgePanel({ onClose }: { onClose: () => void }) {
                 <p className="text-[11px] text-slate-500">{r.classes.length ? r.classes.map((k) => CLASS_INFO[k].name).join(', ') : 'Todas as classes'} · {r.work} min</p>
                 <div className="mt-2 flex items-center justify-between gap-2">
                   <span className="font-mono text-[11px]">
-                    <span className={c.ferro >= r.cost.ferro ? 'text-slate-300' : 'text-red-400'}><Icon name="pick" size={10} />{r.cost.ferro}</span>{' '}
-                    <span className={c.cristal >= r.cost.cristal ? 'text-cyan-300' : 'text-red-400'}><Icon name="crystal" size={10} />{r.cost.cristal}</span>{' '}
-                    <span className={c.gold >= r.cost.gold ? 'text-amber-300' : 'text-red-400'}><Icon name="gold" size={10} />{r.cost.gold}</span>
+                    <span className={inv.minerio_ferro >= r.cost.minerio_ferro ? 'text-slate-300' : 'text-red-400'}><ItemIcon id="minerio_ferro" size={10} />{r.cost.minerio_ferro}</span>{' '}
+                    <span className={inv.minerio_cristal >= r.cost.minerio_cristal ? 'text-cyan-300' : 'text-red-400'}><ItemIcon id="minerio_cristal" size={10} />{r.cost.minerio_cristal}</span>{' '}
+                    <span className={gold >= r.cost.gold ? 'text-amber-300' : 'text-red-400'}><Icon name="gold" size={10} />{r.cost.gold}</span>
                   </span>
                   <button className="btn btn-gold px-2 py-1 text-xs" disabled={!ok} onClick={() => setTemper({ recipe: r })}>
                     {wrongClass ? 'Classe errada' : 'Temperar'}
@@ -152,7 +154,7 @@ export function ForgePanel({ onClose }: { onClose: () => void }) {
                       <span className="text-[11px] text-slate-500">{err}</span>
                     ) : (
                       <button className="btn px-2 py-1 text-xs" disabled={!!err} title={err ?? `Sobe no máximo 1 nível. ${MAX_UPGRADES - (item.upgrades ?? 0)} tentativa(s) restante(s).`} onClick={() => setTemper({ item })}>
-                        Aprimorar <Icon name="pick" size={10} />{cost.ferro}{cost.cristal > 0 && <> <Icon name="crystal" size={10} />{cost.cristal}</>} <Icon name="gold" size={10} />{cost.gold}
+                        Aprimorar <ItemIcon id="minerio_ferro" size={10} />{cost.minerio_ferro}{cost.minerio_cristal > 0 && <> <ItemIcon id="minerio_cristal" size={10} />{cost.minerio_cristal}</>} <Icon name="gold" size={10} />{cost.gold}
                       </button>
                     )}
                   </li>
@@ -161,7 +163,7 @@ export function ForgePanel({ onClose }: { onClose: () => void }) {
             </ul>
           )}
         </div>
-        <p className="mt-3 text-[11px] text-slate-500">Ferro cai em toda a Torre; Cristal Pálido a partir do Andar 6. Chefes dão 50% a mais. Aprimorar sobe no máximo 1 nível de qualidade por vez, até {MAX_UPGRADES} vezes por item; a tentativa conta mesmo se a têmpera falhar.</p>
+        <p className="mt-3 text-[11px] text-slate-500">Minério de Ferro cai em toda a Torre; Minério de Cristal a partir do Andar 6. Chefes dão 50% a mais. Aprimorar sobe no máximo 1 nível de qualidade por vez, até {MAX_UPGRADES} vezes por item; a tentativa conta mesmo se a têmpera falhar.</p>
       </div>
     </Modal>
   );

@@ -1,6 +1,7 @@
 import type { BuildingId, GameState, Hero } from '../types';
 import { clamp } from './rng';
 import { isAway, onIsland } from './availability';
+import { spend } from './inventory';
 import { addLog } from './jarvis';
 import { gainHeroXp, traitMult, unlockSpells } from './heroes';
 import { advanceForge, forgeUnlocked } from './forge';
@@ -115,11 +116,10 @@ function serveMeals(ctx: StepCtx): void {
   let progress = s.island.mealProgress + ctx.cook;
   while (progress >= MEAL_COST) {
     progress -= MEAL_COST;
-    const rich = s.currency.ingredients > 0;
-    const mult = (rich ? 1.5 : 1) * (1 + masteryBonus(s, 'banquete'));
+    const fed = spend(s, { racao: 1 });
+    const mult = (fed ? 1.5 : 1) * (1 + masteryBonus(s, 'banquete'));
     s = {
-      ...s,
-      currency: rich ? { ...s.currency, ingredients: s.currency.ingredients - 1 } : s.currency,
+      ...(fed ?? s),
       heroes: s.heroes.map((h) =>
         h.alive ? { ...h, satiety: clamp(h.satiety + 12 * mult, 0, 100), energy: clamp(h.energy + 6 * mult, 0, 100) } : h,
       ),
@@ -169,28 +169,28 @@ export function cancelTask(state: GameState, heroId: string): GameState {
   return { ...state, heroes: state.heroes.map((h) => (h.id === heroId ? { ...h, task: null } : h)) };
 }
 
-/** Tomo de Estudo: +40 pontos de estudo, +2 INT e +30 XP instantâneos. */
+/** Livro de Habilidade: +40 pontos de estudo, +2 INT e +30 XP instantâneos. */
 export function readTome(state: GameState, heroId: string, now = Date.now()): GameState {
   const hero = state.heroes.find((h) => h.id === heroId);
-  if (!hero || !hero.alive || state.currency.tomes <= 0) return state;
+  const paid = spend(state, { livro_habilidade: 1 });
+  if (!hero || !hero.alive || !paid) return state;
   let h: Hero = { ...hero, studyPoints: hero.studyPoints + 40, stats: { ...hero.stats, int: hero.stats.int + 2 } };
   h = gainHeroXp(h, 30).hero;
   const r = unlockSpells(h);
   let s: GameState = {
-    ...state,
-    currency: { ...state.currency, tomes: state.currency.tomes - 1 },
+    ...paid,
     heroes: state.heroes.map((x) => (x.id === heroId ? r.hero : x)),
   };
-  s = addLog(s, `${hero.name} leu um Tomo de Estudo.${r.learned.length ? ` Aprendeu ${r.learned.join(', ')}!` : ''}`, 'success', now);
+  s = addLog(s, `${hero.name} leu um Livro de Habilidade.${r.learned.length ? ` Aprendeu ${r.learned.join(', ')}!` : ''}`, 'success', now);
   return s;
 }
 
-/** Ingrediente direto: +30 saciedade, +10 energia. */
+/** Ração direta: +30 saciedade, +10 energia. */
 export function feedHero(state: GameState, heroId: string): GameState {
-  if (state.currency.ingredients <= 0) return state;
+  const paid = spend(state, { racao: 1 });
+  if (!paid) return state;
   return {
-    ...state,
-    currency: { ...state.currency, ingredients: state.currency.ingredients - 1 },
+    ...paid,
     heroes: state.heroes.map((h) =>
       h.id === heroId && h.alive ? { ...h, satiety: clamp(h.satiety + 30, 0, 100), energy: clamp(h.energy + 10, 0, 100) } : h,
     ),

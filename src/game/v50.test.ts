@@ -23,6 +23,7 @@ import { siegeSnapshot, simulateSiege, type SiegeRole } from './tactics/siege';
 import { MAX_ALERT, RUSH_ALERT, START_ALERT, stealthChance, stealthResult, stealthStep, startStealth, type StealthRun } from './tactics/stealth';
 import { beginTactic, finishTactic, tacticError, tacticFor } from './tactics/tactics';
 import { canJoin, floorConfig, resolveExpedition, startExpedition } from './tower';
+import type { ItemBag } from './inventory';
 
 const CLS = ['escudeiro', 'guerreiro', 'arqueiro', 'mago', 'assassino'] as const;
 const HOUR = 3600_000;
@@ -212,15 +213,26 @@ describe('Operações: suprimento', () => {
 
 describe('a Torre não mudou com a morte centralizada', () => {
   /** Tudo o que `resolveExpedition` altera, sem ids sorteados. Impressões digitais tiradas da V4.0. */
-  const project = (s: GameState) =>
-    JSON.stringify({
+  const project = (s: GameState) => {
+    // O inventário da V6 volta ao formato da V5 só para comparar: mesmas quantidades, mesma ordem e mesmo texto.
+    const old = (b: ItemBag) => ({ ferro: b.minerio_ferro ?? 0, cristal: b.minerio_cristal ?? 0, essence: b.pedra_promocao ?? 0, tomes: b.livro_habilidade ?? 0, ingredients: b.racao ?? 0 });
+    const inv = old(s.inventory);
+    const r = s.lastResult!;
+    const { gold, gems, xp, items } = r.rewards;
+    const w = old(items);
+    const rewards = r.outcome === 'victory'
+      ? { gold, gems, tomes: w.tomes, ingredients: w.ingredients, xp, ferro: w.ferro, cristal: w.cristal, essence: w.essence }
+      : { gold, gems, tomes: 0, ingredients: 0, ferro: 0, cristal: 0, essence: 0, xp };
+    const won = `Andar ${r.floor} conquistado!`;
+    return JSON.stringify({
       heroes: s.heroes.map((h) => ({ id: h.id, lv: h.level, xp: h.xp, alive: h.alive, e: h.energy, sat: h.satiety, marks: h.marks, fl: h.floorsSurvived, relic: h.equipment.relic?.heroName ?? null })),
       memorial: s.memorial.map((m) => [m.heroId, m.floor, m.level, m.diedAt]),
       relics: s.relics.map((r) => [r.heroId, r.floor, r.bonus]),
-      currency: s.currency, tower: s.tower, buildings: s.island.buildings,
-      log: s.log.map((l) => [l.text, l.tone]),
-      result: s.lastResult && { ...s.lastResult, relicIds: s.lastResult.relicIds.length },
+      currency: { ferro: inv.ferro, cristal: inv.cristal, essence: inv.essence, ...s.currency, tomes: inv.tomes, ingredients: inv.ingredients }, tower: s.tower, buildings: s.island.buildings,
+      log: s.log.map((l) => [l.text.startsWith(won) ? `${won} +${gold} Ouro, +${w.tomes} Tomos, +${w.ingredients} Ingredientes${gems ? `, +${gems} Gemas` : ''}.` : l.text, l.tone]),
+      result: { ...r, rewards, relicIds: r.relicIds.length },
     });
+  };
   it.each([['victory', 2609077090], ['defeat', 1838250957], ['fled', 3892481997]] as const)('%s com uma morte, relíquia carregada e Parceiros', (outcome, print) => {
     const heroes = squad(4, 12, 3, 9);
     heroes[1].equipment.relic = { id: 'r0', heroName: 'Antigo', heroId: 'x', heroClass: 'mago', rarity: 2, floor: 1, bonus: { int: 3 }, at: 0 };
@@ -412,7 +424,7 @@ describe('Feitos e cicatrizes', () => {
     const inv: GameState = { ...base, invasion: { ...base.invasion, pending: { level: 1, since: 0, seed: 1 } } };
     expect(kinds(resolveDefense(inv, { victory: true, destroyed: [], ko: [] }, 5).heroes[0])).toEqual(['fenda']);
 
-    const rich: GameState = { ...base, currency: { ...base.currency, gold: 1e6, essence: 99 } };
+    const rich: GameState = { ...base, currency: { ...base.currency, gold: 1e6 }, inventory: { ...base.inventory, pedra_promocao: 99 } };
     const extra = { ...squad(1, 1, 2, 77)[0], id: 'novo' };
     expect(kinds(applySummon(rich, 'gold', extra, 5).heroes[2])).toEqual(['invocado']);
 
@@ -435,7 +447,8 @@ describe('Feitos e cicatrizes', () => {
 describe('save v5 → v6', () => {
   const old = () => {
     const s = { ...withHeroes(squad(3, 20, 3, 9)), version: 5, bonds: { [bondKey('h0', 'h1')]: 200 } } as GameState;
-    s.currency = { ...s.currency, gold: 1234, essence: 7 };
+    s.currency = { ...s.currency, gold: 1234 };
+    (s.currency as Record<string, number>).essence = 7;
     s.codex = { entries: { 3: { floor: 3 } } } as unknown as GameState['codex'];
     s.discipline = { ...s.discipline };
     s.heroes[0].createdAt = 50;
@@ -450,14 +463,16 @@ describe('save v5 → v6', () => {
     const raw = old();
     expect(validateSave(raw)).toBeNull();
     const s = normalizeState(raw);
-    expect(SAVE_VERSION).toBe(6);
-    expect(s.version).toBe(6);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(6);
+    expect(s.version).toBe(SAVE_VERSION);
+    expect(s.currency).toEqual({ gold: 1234, gems: 0 });
+    expect(s.inventory.pedra_promocao).toBe(7);
     expect(s.operations).toEqual({ active: [], reports: [] });
     expect(s.tactic).toBeNull();
     expect(s.heroes.every((h) => h.scars.length === 0)).toBe(true);
     expect(s.heroes[0].feats.map((f) => [f.at, f.kind])).toEqual([[50, 'invocado'], [100, 'andar'], [300, 'andar']]);
     expect(s.heroes[1].feats.map((f) => f.kind)).toEqual(['invocado']);
-    for (const k of ['currency', 'bonds', 'discipline', 'tower', 'invasion', 'settings', 'memorial', 'relics', 'gacha'] as const) expect(s[k]).toEqual(raw[k]);
+    for (const k of ['bonds', 'discipline', 'tower', 'invasion', 'settings', 'memorial', 'relics', 'gacha'] as const) expect(s[k]).toEqual(raw[k]);
     expect(s.codex.entries).toEqual(raw.codex.entries);
     const { scars: _s, feats: _f, ...h0 } = s.heroes[0];
     expect(h0).toEqual(raw.heroes[0]);

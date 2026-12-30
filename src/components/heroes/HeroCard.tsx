@@ -13,6 +13,8 @@ import { EquipmentSection } from './EquipmentSection';
 import { BondsSection } from './BondsSection';
 import type { Stats } from '../../types';
 import { Icon, CLASS_ICON } from '../ui/Icon';
+import { itemCount } from '../../game/inventory';
+import { ItemIcon } from '../inventory/ItemChips';
 
 const STAT_LABEL: Record<keyof Stats, string> = { hp: 'HP', atk: 'ATQ', def: 'DEF', agi: 'AGI', int: 'INT' };
 
@@ -126,11 +128,11 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
               <section className="space-y-2 border-t border-ink-700 pt-3">
                 <TaskButtons hero={hero} />
                 <div className="flex gap-2">
-                  <button className="btn flex-1 text-xs" disabled={state.currency.tomes < 1} onClick={() => dispatch({ type: 'USE_TOME', heroId: hero.id })}>
-                    ▤ Ler Tomo ({state.currency.tomes})
+                  <button className="btn flex-1 text-xs" disabled={!itemCount(state, 'livro_habilidade')} onClick={() => dispatch({ type: 'USE_TOME', heroId: hero.id })}>
+                    <ItemIcon id="livro_habilidade" /> Ler Livro de Habilidade ({itemCount(state, 'livro_habilidade')})
                   </button>
-                  <button className="btn flex-1 text-xs" disabled={state.currency.ingredients < 1} onClick={() => dispatch({ type: 'FEED', heroId: hero.id })}>
-                    ✿ Alimentar ({state.currency.ingredients})
+                  <button className="btn flex-1 text-xs" disabled={!itemCount(state, 'racao')} onClick={() => dispatch({ type: 'FEED', heroId: hero.id })}>
+                    <ItemIcon id="racao" /> Dar Ração ({itemCount(state, 'racao')})
                   </button>
                 </div>
               </section>

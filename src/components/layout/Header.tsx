@@ -1,5 +1,8 @@
 import { useGame } from '../../store/GameProvider';
 import { xpToNext } from '../../game/master';
+import { useUI } from '../../store/UIContext';
+import { itemCount } from '../../game/inventory';
+import { ITEM_ORDER } from '../../data/items';
 import { Icon } from '../ui/Icon';
 
 const fmt = (n: number) => (n >= 10000 ? `${(n / 1000).toFixed(1)}k` : String(Math.floor(n)));
@@ -7,6 +10,8 @@ const fmt = (n: number) => (n >= 10000 ? `${(n / 1000).toFixed(1)}k` : String(Ma
 export function Header() {
   const { state } = useGame();
   const { master, currency } = state;
+  const { setTab } = useUI();
+  const items = ITEM_ORDER.reduce((n, id) => n + itemCount(state, id), 0);
   const need = xpToNext(master.level);
   return (
     <header className="sticky top-0 z-30 border-b border-ink-700 bg-ink-900/95 backdrop-blur">
@@ -25,9 +30,13 @@ export function Header() {
         <div className="ml-auto flex flex-wrap items-center gap-1.5 font-mono text-xs">
           <span className="chip text-amber-300" title="Ouro"><Icon name="gold" /> {fmt(currency.gold)}</span>
           <span className="chip text-fuchsia-300" title="Gemas"><Icon name="gem" /> {fmt(currency.gems)}</span>
-          <span className="chip text-sky-300" title="Tomos de Estudo"><Icon name="tome" /> {currency.tomes}</span>
-          <span className="chip text-lime-300" title="Ingredientes"><Icon name="herb" /> {currency.ingredients}</span>
-          <span className="chip text-amber-200" title="Essência de Estrela (promove heróis na Síntese)">✧ {currency.essence}</span>
+          <button
+            className="chip text-slate-200 hover:text-white disabled:opacity-60"
+            disabled={!!state.expedition}
+            onClick={() => setTab('inventario')}
+          >
+            <Icon name="bag" /> Inventário ({items} {items === 1 ? 'item' : 'itens'})
+          </button>
         </div>
       </div>
     </header>

@@ -141,7 +141,7 @@ const HIT: StrikeResult = { hit: true, perfect: false };
 const PERFECT: StrikeResult = { hit: true, perfect: true };
 
 describe('forja com qualidade', () => {
-  const rich = (s: GameState): GameState => ({ ...s, currency: { ...s.currency, ferro: 100, cristal: 100, gold: 10000 } });
+  const rich = (s: GameState): GameState => ({ ...s, currency: { ...s.currency, gold: 10000 }, inventory: { ...s.inventory, minerio_ferro: 100, minerio_cristal: 100 } });
 
   it('as marteladas definem a qualidade em todas as combinações', () => {
     const kinds = [MISS, HIT, PERFECT];
@@ -177,13 +177,13 @@ describe('forja com qualidade', () => {
   it('aprimorar cobra materiais, sobe no máximo 1 nível e para em 3', () => {
     const item = makeItem(RECIPES[0]);
     let s: GameState = { ...rich(base(1)), items: [item] };
-    expect(upgradeCost(item)).toEqual({ ferro: 4, cristal: 0, gold: 300 });
+    expect(upgradeCost(item)).toEqual({ minerio_ferro: 4, minerio_cristal: 0, gold: 300 });
     s = upgradeItem(s, item.id!, [PERFECT, PERFECT, PERFECT], 0);
     expect(s.items[0]).toMatchObject({ quality: 'refinada', upgrades: 1, bonus: applyQuality(RECIPES[0].bonus, 'refinada') });
-    expect(s.currency).toMatchObject({ ferro: 96, cristal: 100, gold: 9700 });
+    expect({ ...s.currency, ...s.inventory }).toMatchObject({ minerio_ferro: 96, minerio_cristal: 100, gold: 9700 });
     s = upgradeItem(s, item.id!, [MISS, MISS, MISS], 0); // falhou: paga, mas não piora
     expect(s.items[0]).toMatchObject({ quality: 'refinada', upgrades: 2 });
-    expect(s.currency).toMatchObject({ ferro: 90, cristal: 98, gold: 9100 });
+    expect({ ...s.currency, ...s.inventory }).toMatchObject({ minerio_ferro: 90, minerio_cristal: 98, gold: 9100 });
     s = upgradeItem(s, item.id!, [HIT, HIT, HIT], 0);
     expect(s.items[0]).toMatchObject({ quality: 'obra_prima', upgrades: MAX_UPGRADES });
     expect(upgradeError(s, item.id!)).toContain('Limite');
@@ -275,7 +275,8 @@ describe('migração v4 → v5', () => {
     expect(s.heroes[0].equipment.weapon).toMatchObject({ id: 'w1', quality: 'comum', upgrades: 0 });
     expect(s.heroes[0].equipment.armor).not.toHaveProperty('quality'); // item inicial
     expect(s.forge).toEqual({ job: { recipeId: 'placas', progress: 10, forHeroId: null, quality: 'comum' }, crafted: 2 });
-    expect(s.currency).toEqual(raw.currency);
+    expect(s.currency).toEqual({ gold: 777, gems: 12 });
+    expect(s.inventory.minerio_ferro).toBe(5);
     expect(s.heroes.map((h) => [h.id, h.level, h.stats])).toEqual(raw.heroes!.map((h) => [h.id, h.level, h.stats]));
   });
 

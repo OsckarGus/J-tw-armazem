@@ -1,5 +1,6 @@
 import type { BuildingId, GameState } from '../../types';
 import { addFeatTo } from '../feats';
+import { addRewards, bagText } from '../inventory';
 import { addLog } from '../jarvis';
 import { onIsland } from '../availability';
 import { DIFFICULTIES } from '../../data/difficulty';
@@ -50,9 +51,11 @@ export function defenseRewards(level: number, victory: boolean, state: GameState
   const k = victory ? 1 : 0.25;
   return {
     gold: Math.round((150 + 50 * level) * d * k),
-    ferro: Math.round((3 + level / 2) * d * k),
-    cristal: level >= 6 ? Math.round((1 + level / 6) * d * k) : 0,
-    essence: victory ? 1 + Math.floor(level / 10) : 0,
+    items: {
+      minerio_ferro: Math.round((3 + level / 2) * d * k),
+      minerio_cristal: level >= 6 ? Math.round((1 + level / 6) * d * k) : 0,
+      pedra_promocao: victory ? 1 + Math.floor(level / 10) : 0,
+    },
   };
 }
 
@@ -70,14 +73,7 @@ export function resolveDefense(
   for (const b of result.destroyed) damaged[b] = { since: now, repairEndsAt: null };
   const ko = new Set(result.ko);
   let s: GameState = {
-    ...state,
-    currency: {
-      ...state.currency,
-      gold: state.currency.gold + r.gold,
-      ferro: state.currency.ferro + r.ferro,
-      cristal: state.currency.cristal + r.cristal,
-      essence: state.currency.essence + r.essence,
-    },
+    ...addRewards(state, r),
     heroes: state.heroes.map((h) => {
       let x = h;
       if (ko.has(h.id)) x = { ...x, energy: 0, satiety: Math.max(0, x.satiety - 20) };
@@ -92,7 +88,7 @@ export function resolveDefense(
   s = addLog(
     s,
     result.victory
-      ? `Fenda selada! +${r.gold} Ouro, +${r.ferro} Ferro${r.essence ? `, +${r.essence} Essência de Estrela` : ''}.`
+      ? `Fenda selada! +${r.gold} Ouro, ${bagText(r.items)}.`
       : 'A horda passou pelos defensores. A Fenda se fechou sozinha, mas deixou estragos.',
     result.victory ? 'success' : 'danger',
     now,

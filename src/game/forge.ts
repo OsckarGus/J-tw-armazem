@@ -1,6 +1,7 @@
 import type { EquipItem, GameState, Hero, ItemQuality, Relic } from '../types';
 import { addFeat } from './feats';
 import { FORGE_UNLOCK_FLOOR, RECIPES, recipeById, type Recipe } from '../data/forge';
+import { addRewards, canSpend, spend } from './inventory';
 import { addLog } from './jarvis';
 import { awayText } from './availability';
 import { uid } from './rng';
@@ -8,10 +9,7 @@ import { QUALITIES, QUALITY_NAME, applyQuality, qualityFromStrikes, qualityRank,
 
 export const forgeUnlocked = (state: GameState) => state.tower.bestCleared >= FORGE_UNLOCK_FLOOR;
 
-export function canAfford(state: GameState, r: Recipe): boolean {
-  const c = state.currency;
-  return c.ferro >= r.cost.ferro && c.cristal >= r.cost.cristal && c.gold >= r.cost.gold;
-}
+export const canAfford = (state: GameState, r: Recipe): boolean => canSpend(state, r.cost);
 
 export const canUse = (hero: Hero, item: { classes?: string[] }) => !item.classes?.length || item.classes.includes(hero.heroClass);
 
@@ -21,11 +19,10 @@ export const canUse = (hero: Hero, item: { classes?: string[] }) => !item.classe
  */
 export function startForgeJob(state: GameState, recipeId: string, forHeroId: string | null = null, quality: ItemQuality = 'comum', now = Date.now()): GameState {
   const r = recipeById(recipeId);
-  if (!r || state.forge.job || !forgeUnlocked(state) || !canAfford(state, r)) return state;
-  const c = state.currency;
+  const paid = r && spend(state, r.cost);
+  if (!paid || state.forge.job || !forgeUnlocked(state)) return state;
   const s: GameState = {
-    ...state,
-    currency: { ...c, ferro: c.ferro - r.cost.ferro, cristal: c.cristal - r.cost.cristal, gold: c.gold - r.cost.gold },
+    ...paid,
     forge: { ...state.forge, job: { recipeId, progress: 0, forHeroId, quality } },
   };
   const hasSmith = state.heroes.some((h) => h.alive && h.task?.building === 'forge');
@@ -37,10 +34,10 @@ export function cancelForgeJob(state: GameState): GameState {
   const job = state.forge.job;
   const r = job && recipeById(job.recipeId);
   if (!r) return state;
-  const c = state.currency;
+  const { gold, minerio_ferro, minerio_cristal } = r.cost;
+  const half = { gold: Math.floor(gold / 2), items: { minerio_ferro: Math.floor(minerio_ferro / 2), minerio_cristal: Math.floor(minerio_cristal / 2) } };
   return {
-    ...state,
-    currency: { ...c, ferro: c.ferro + Math.floor(r.cost.ferro / 2), cristal: c.cristal + Math.floor(r.cost.cristal / 2), gold: c.gold + Math.floor(r.cost.gold / 2) },
+    ...addRewards(state, half),
     forge: { ...state.forge, job: null },
   };
 }
@@ -90,7 +87,7 @@ export const MAX_UPGRADES = 3;
 
 export const upgradeCost = (item: EquipItem) => {
   const n = item.upgrades ?? 0;
-  return { ferro: 4 + 2 * n, cristal: 2 * n, gold: 300 * (n + 1) };
+  return { minerio_ferro: 4 + 2 * n, minerio_cristal: 2 * n, gold: 300 * (n + 1) };
 };
 
 /** Itens forjados que existem: no inventário e nos heróis vivos. */
@@ -110,10 +107,7 @@ export function upgradeError(state: GameState, itemId: string): string | null {
   if ((item.upgrades ?? 0) >= MAX_UPGRADES) return `Limite de ${MAX_UPGRADES} aprimoramentos.`;
   const away = hero && awayText(state, hero);
   if (away) return away;
-  const cost = upgradeCost(item);
-  const c = state.currency;
-  if (c.ferro < cost.ferro || c.cristal < cost.cristal || c.gold < cost.gold) return 'Faltam materiais.';
-  return null;
+  return canSpend(state, upgradeCost(item)) ? null : 'Faltam materiais.';
 }
 
 /** Qualidade depois do aprimoramento: nunca piora e sobe no máximo um nível. */
@@ -128,12 +122,9 @@ export function upgradeItem(state: GameState, itemId: string, strikes: StrikeRes
   const quality = upgradedQuality(from, qualityFromStrikes(strikes));
   const base = RECIPES.find((r) => r.name === old.name && r.slot === old.slot)?.bonus ?? stripQuality(old.bonus, from);
   const item: EquipItem = { ...old, quality, upgrades: (old.upgrades ?? 0) + 1, bonus: quality === from ? old.bonus : applyQuality(base, quality) };
-  const cost = upgradeCost(old);
-  const c = state.currency;
   const swap = (i: EquipItem) => (i.id === itemId ? item : i);
   const s: GameState = {
-    ...state,
-    currency: { ...c, ferro: c.ferro - cost.ferro, cristal: c.cristal - cost.cristal, gold: c.gold - cost.gold },
+    ...spend(state, upgradeCost(old))!,
     items: state.items.map(swap),
     heroes: state.heroes.map((h) =>
       h.equipment.weapon.id === itemId || h.equipment.armor.id === itemId

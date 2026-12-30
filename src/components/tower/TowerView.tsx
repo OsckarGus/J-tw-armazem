@@ -20,6 +20,7 @@ import { TacticPanel } from '../tactics/TacticPanel';
 import { DifficultyPicker } from './DifficultyPicker';
 import { Icon, CLASS_ICON } from '../ui/Icon';
 import { gearOf } from '../../render/heroSprite';
+import { ItemChips } from '../inventory/ItemChips';
 
 /** Previsão honesta: roda o motor real sem tela com 10 sementes. */
 function useForecast(heroes: Hero[], floor: number, opts: BattleOptions) {
@@ -124,8 +125,7 @@ export function TowerView() {
           <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-xs">
             <span className="chip py-1 text-amber-300"><Icon name="gold" /> {rewards.gold}</span>
             {rewards.gems > 0 && <span className="chip py-1 text-fuchsia-300"><Icon name="gem" /> {rewards.gems}</span>}
-            <span className="chip py-1 text-sky-300"><Icon name="tome" /> {rewards.tomes}</span>
-            <span className="chip py-1 text-lime-300"><Icon name="herb" /> {rewards.ingredients}</span>
+            <ItemChips bag={rewards.items} />
             <span className="chip py-1 text-cyan-300">XP {rewards.xp}</span>
             {first && <span className="chip py-1 text-emerald-300">1ª vitória: {BUILDING_INFO[upgradeTarget(floor)].name} +1 nível</span>}
           </div>

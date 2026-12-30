@@ -2,6 +2,7 @@ import type { BuildingId } from '../../types';
 import { useGame } from '../../store/GameProvider';
 import { AUTO_RESOLVE_MS, defenders, repairCost } from '../../game/invasion/invasion';
 import { BUILDING_INFO } from '../../game/simulation';
+import { bagText } from '../../game/inventory';
 
 /** Alerta da Fenda Instável, início da defesa, resultado e reparos. */
 export function InvasionPanel({ onStart, running }: { onStart: () => void; running: boolean }) {
@@ -27,8 +28,7 @@ export function InvasionPanel({ onStart, running }: { onStart: () => void; runni
       )}
       {inv.lastResult && !p && now - inv.lastResult.at < 10 * 60_000 && (
         <div className={`mb-2 rounded-lg border px-3 py-2 text-xs ${inv.lastResult.victory ? 'border-emerald-600/50 bg-emerald-950/30 text-emerald-200' : 'border-red-700/50 bg-red-950/30 text-red-200'}`}>
-          {inv.lastResult.victory ? 'Fenda selada!' : 'A horda passou pelos defensores.'} +{inv.lastResult.rewards.gold} Ouro · +{inv.lastResult.rewards.ferro} Ferro
-          {inv.lastResult.rewards.essence > 0 && ` · +${inv.lastResult.rewards.essence} Essência`}
+          {inv.lastResult.victory ? 'Fenda selada!' : 'A horda passou pelos defensores.'} +{inv.lastResult.rewards.gold} Ouro · {bagText(inv.lastResult.rewards.items)}
           {inv.lastResult.ko.length > 0 && ` · ${inv.lastResult.ko.length} herói(s) nocauteado(s)`}
         </div>
       )}

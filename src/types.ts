@@ -1,4 +1,6 @@
 import type { Difficulty } from './data/difficulty';
+import type { ItemId } from './data/items';
+import type { ItemBag } from './game/inventory';
 
 export type Pillar = 'comunicacao' | 'disciplina' | 'foco' | 'vitalidade' | 'coragem' | 'intelecto';
 export type Rarity = 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -203,12 +205,20 @@ export interface Expedition {
   tactic?: TacticResult;
 }
 
+/** Recompensa de batalhas e operações. O XP é por herói. */
+export interface Rewards {
+  gold: number;
+  gems: number;
+  xp: number;
+  items: ItemBag;
+}
+
 export interface ExpeditionResult {
   floor: number;
   outcome: 'victory' | 'defeat' | 'fled';
   deadIds: string[];
   survivorIds: string[];
-  rewards: { gold: number; gems: number; tomes: number; ingredients: number; xp: number; ferro: number; cristal: number; essence: number };
+  rewards: Rewards;
   relicIds: string[];
   firstClear: boolean;
   upgraded: BuildingId | null;
@@ -300,7 +310,7 @@ export interface OperationReport {
   survivorIds: string[];
   deadIds: string[];
   woundedIds: string[];
-  rewards: { gold: number; ferro: number; cristal: number; essence: number; xp: number };
+  rewards: Rewards;
   /** O jogador já viu o relatório. */
   seen: boolean;
 }
@@ -310,7 +320,10 @@ export interface GameState {
   createdAt: number;
   lastTick: number;
   master: MasterState;
-  currency: { gold: number; gems: number; tomes: number; ingredients: number; ferro: number; cristal: number; essence: number };
+  /** Só moedas. Recursos ficam em `inventory`. */
+  currency: { gold: number; gems: number };
+  /** Itens empilháveis (V6.0). */
+  inventory: Record<ItemId, number>;
   missions: { day: string; list: Mission[] };
   log: LogEntry[];
   heroes: Hero[];
@@ -335,7 +348,7 @@ export interface GameState {
     milestone: number;
     defended: number;
     damaged: Partial<Record<BuildingId, { since: number; repairEndsAt: number | null }>>;
-    lastResult: { victory: boolean; destroyed: BuildingId[]; ko: string[]; rewards: { gold: number; ferro: number; cristal: number; essence: number }; level: number; auto: boolean; at: number } | null;
+    lastResult: { victory: boolean; destroyed: BuildingId[]; ko: string[]; rewards: { gold: number; items: ItemBag }; level: number; auto: boolean; at: number } | null;
   };
   discipline: {
     log: Record<string, Record<string, 'c' | 'f'>>;

@@ -7,6 +7,7 @@ import { Modal } from '../ui/Modal';
 import { HeroAvatar } from '../heroes/HeroAvatar';
 import { Icon } from '../ui/Icon';
 import { gearOf } from '../../render/heroSprite';
+import { ItemChips } from '../inventory/ItemChips';
 
 const TITLE = {
   victory: { text: 'Vitória', color: 'text-amber-300', icon: '♛' },
@@ -44,12 +45,8 @@ export function ResultModal() {
           <div className="mt-4 flex flex-wrap justify-center gap-2 font-mono text-sm">
             {r.rewards.gold > 0 && <span className="chip py-1 text-amber-300"><Icon name="gold" /> +{r.rewards.gold}</span>}
             {r.rewards.gems > 0 && <span className="chip py-1 text-fuchsia-300"><Icon name="gem" /> +{r.rewards.gems}</span>}
-            {r.rewards.tomes > 0 && <span className="chip py-1 text-sky-300"><Icon name="tome" /> +{r.rewards.tomes} Tomos</span>}
-            {r.rewards.ingredients > 0 && <span className="chip py-1 text-lime-300"><Icon name="herb" /> +{r.rewards.ingredients}</span>}
             {r.rewards.xp > 0 && <span className="chip py-1 text-cyan-300">XP +{r.rewards.xp} cada</span>}
-            {(r.rewards.ferro ?? 0) > 0 && <span className="chip py-1 text-slate-200"><Icon name="pick" /> +{r.rewards.ferro} Ferro</span>}
-            {(r.rewards.essence ?? 0) > 0 && <span className="chip py-1 text-amber-200">✧ +{r.rewards.essence} Essência</span>}
-            {(r.rewards.cristal ?? 0) > 0 && <span className="chip py-1 text-cyan-200"><Icon name="crystal" /> +{r.rewards.cristal} Cristal</span>}
+            <ItemChips bag={r.rewards.items} prefix="+" names />
           </div>
         )}
         {r.firstClear && <p className="mt-2 text-sm text-emerald-300">Primeira conquista! Andar {r.floor + 1} desbloqueado.</p>}

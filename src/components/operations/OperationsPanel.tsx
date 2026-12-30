@@ -9,6 +9,8 @@ import { Icon } from '../ui/Icon';
 import { Stars } from '../ui/Stars';
 import { LiveBroadcast } from './LiveBroadcast';
 import { clockText } from './time';
+import { ItemChips } from '../inventory/ItemChips';
+import { scaleBag } from '../../game/inventory';
 
 /** Operações longas: escolha do modelo e do grupo, chance estimada e operações em andamento. */
 export function OperationsPanel() {
@@ -93,9 +95,7 @@ export function OperationsPanel() {
         <p className="text-sm text-slate-300">{t.desc}</p>
         <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-xs">
           <span className="chip py-1 text-amber-300"><Icon name="gold" /> {Math.round(t.rewards.gold * reward)}</span>
-          <span className="chip py-1 text-slate-200"><Icon name="pick" /> {Math.round(t.rewards.ferro * reward)}</span>
-          {t.rewards.cristal > 0 && <span className="chip py-1 text-cyan-200"><Icon name="crystal" /> {Math.round(t.rewards.cristal * reward)}</span>}
-          {t.rewards.essence > 0 && <span className="chip py-1 text-amber-200"><Icon name="star" /> {Math.round(t.rewards.essence * reward)}</span>}
+          <ItemChips bag={scaleBag(t.rewards.items, reward)} />
           <span className="chip py-1 text-cyan-300">XP {Math.round(t.rewards.xp * reward)}</span>
         </div>
         <div className="mt-3 grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">

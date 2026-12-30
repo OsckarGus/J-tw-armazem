@@ -6,6 +6,7 @@ import { addLog, jarvis } from './jarvis';
 import { gainMasterXp } from './master';
 import { grantDailyEnergy } from './personal';
 import { JARVIS_META, JARVIS_META_NAME, JARVIS_MIN_DONE, recordDone } from './discipline';
+import { addRewards } from './inventory';
 
 export function dayKey(t = Date.now()): string {
   const d = new Date(t);
@@ -114,14 +115,13 @@ export function completeMission(state: GameState, id: string, now = Date.now()):
   const attributes = { ...s.master.attributes, [m.pillar]: Math.min(100, s.master.attributes[m.pillar] + 1) };
 
   s = {
-    ...s,
-    // Cada missão real também rende 1 Ferro, para a Forja funcionar antes da Torre.
-    currency: { ...s.currency, gold: s.currency.gold + gold, gems: s.currency.gems + gems, ferro: s.currency.ferro + 1 },
+    // Cada missão real também rende 1 Minério de Ferro, para a Forja funcionar antes da Torre.
+    ...addRewards(s, { gold, gems, items: { minerio_ferro: 1 } }),
     master: { ...s.master, attributes, missionsCompleted: s.master.missionsCompleted + 1, streak: newStreak, lastMissionDay: today },
   };
   const pending = s.missions.list.filter((x) => x.status === 'pending').length;
   s = addLog(s, jarvis.missionDone(m.title, m.critical, pending), 'success', now);
-  s = addLog(s, `+${gold} Ouro · +${gems} Gemas · +1 Ferro · +${xp} XP${bonus > 1 ? ' (bônus de cronômetro +20%)' : ''}`, 'info', now);
+  s = addLog(s, `+${gold} Ouro · +${gems} Gemas · +1 Minério de Ferro · +${xp} XP${bonus > 1 ? ' (bônus de cronômetro +20%)' : ''}`, 'info', now);
   if (newStreak > streak && newStreak > 1) s = addLog(s, jarvis.streak(newStreak), 'success', now);
   const doneCount = s.missions.list.length - pending;
   if (doneCount >= JARVIS_MIN_DONE) s = recordDone(s, JARVIS_META, JARVIS_META_NAME, now);

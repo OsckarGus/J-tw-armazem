@@ -3,6 +3,7 @@ import { addFeat } from './feats';
 import { MAX_RARITY, RARITY_INFO, TRAITS } from '../data/heroData';
 import { SKILLS } from '../data/skills';
 import { baseLevelCap } from './heroes';
+import { itemCount, spend } from './inventory';
 import { addLog } from './jarvis';
 import { awayText, isAway } from './availability';
 
@@ -28,7 +29,7 @@ export function opCost(op: SynthOp, main: Hero): { essence: number; gold: number
 /** Quanto da Essência de Estrela (moeda) será usada para completar o custo. */
 export function essenceFromBank(state: GameState, main: Hero, fodder: Hero[]): number {
   const need = Math.max(0, (PROMOTE_ESSENCE[main.rarity] ?? 0) - totalEssence(fodder, main));
-  return Math.min(need, state.currency.essence);
+  return Math.min(need, itemCount(state, 'pedra_promocao'));
 }
 
 /** Chance de sucesso da transferência (%). Doadores de mais estrelas e da mesma classe transferem melhor. */
@@ -56,7 +57,7 @@ export function synthError(state: GameState, mainId: string, fodderIds: string[]
     if (main.rarity >= MAX_RARITY) return `Já está em ${MAX_RARITY}★.`;
     const cap = baseLevelCap(main.rarity);
     if (main.level < cap) return `${main.name} precisa chegar ao Nv.${cap} (máximo de ${main.rarity}★) antes de promover.`;
-    if (totalEssence(list, main) + state.currency.essence < cost.essence) return `Essência insuficiente: precisa de ${cost.essence}.`;
+    if (totalEssence(list, main) + itemCount(state, 'pedra_promocao') < cost.essence) return `Pedras de Promoção insuficientes: precisa de ${cost.essence}.`;
     return null;
   }
   if (list.length !== 1) return 'A transferência usa exatamente 1 herói doador.';
@@ -119,8 +120,7 @@ export function synthesize(state: GameState, mainId: string, fodderIds: string[]
   const relics = [...state.relics, ...fodder.flatMap((f) => (f.equipment.relic ? [f.equipment.relic] : []))];
   const gone = new Set(fodderIds);
   let s: GameState = {
-    ...state,
-    currency: { ...state.currency, gold: state.currency.gold - cost.gold, essence: state.currency.essence - bank },
+    ...spend(state, { gold: cost.gold, pedra_promocao: bank })!,
     heroes: state.heroes.filter((h) => !gone.has(h.id)).map((h) => (h.id === mainId ? next : h)),
     items,
     relics,

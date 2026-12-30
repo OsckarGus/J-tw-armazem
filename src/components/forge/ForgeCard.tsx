@@ -3,6 +3,8 @@ import { FORGE_UNLOCK_FLOOR } from '../../data/forge';
 import { forgeUnlocked } from '../../game/forge';
 import { useGame } from '../../store/GameProvider';
 import { Icon } from '../ui/Icon';
+import { itemCount } from '../../game/inventory';
+import { ItemIcon } from '../inventory/ItemChips';
 
 /** Resumo da Forja na barra lateral da ilha. */
 export function ForgeCard({ onOpen }: { onOpen: () => void }) {
@@ -22,7 +24,7 @@ export function ForgeCard({ onOpen }: { onOpen: () => void }) {
     <button onClick={onOpen} className="panel block w-full border-orange-900/50 p-3 text-left transition hover:border-orange-600/60">
       <div className="flex items-center justify-between">
         <span className="font-semibold text-orange-200"><Icon name="hammer" /> Forja</span>
-        <span className="font-mono text-[11px] text-slate-400"><Icon name="pick" size={10} />{state.currency.ferro} <Icon name="crystal" size={10} />{state.currency.cristal}</span>
+        <span className="font-mono text-[11px] text-slate-400"><ItemIcon id="minerio_ferro" size={11} /> {itemCount(state, 'minerio_ferro')} <ItemIcon id="minerio_cristal" size={11} /> {itemCount(state, 'minerio_cristal')}</span>
       </div>
       <div className="text-xs text-slate-400">{r ? `Forjando ${r.name}` : 'Sem encomenda. Toque para encomendar.'}</div>
       <div className="mt-1 text-xs text-slate-300">{smiths.length ? smiths.map((s) => s.name).join(', ') : <span className="text-slate-500">Nenhum ferreiro.</span>}</div>

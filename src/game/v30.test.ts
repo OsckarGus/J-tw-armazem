@@ -102,7 +102,7 @@ describe('dificuldade infernal', () => {
 });
 
 describe('síntese V3', () => {
-  const rich = (heroes: Hero[], essence = 0) => ({ ...createInitialState(0), heroes, currency: { ...createInitialState().currency, gold: 1e6, essence } });
+  const rich = (heroes: Hero[], essence = 0) => ({ ...createInitialState(0), heroes, currency: { ...createInitialState().currency, gold: 1e6 }, inventory: { ...createInitialState().inventory, pedra_promocao: essence } });
 
   it('promover exige o nível máximo da estrela e aceita Essência do banco', () => {
     const [main] = party(1, 5, 1, false);
@@ -114,7 +114,7 @@ describe('síntese V3', () => {
     s = synthesize(s, main.id, [], { kind: 'promote' });
     expect(s.heroes[0].rarity).toBe(2);
     expect(s.heroes[0].levelCap).toBe(20);
-    expect(s.currency.essence).toBe(10 - PROMOTE_ESSENCE[1]);
+    expect(s.inventory.pedra_promocao).toBe(10 - PROMOTE_ESSENCE[1]);
   });
 
   it('chega até 7★', () => {
@@ -229,7 +229,7 @@ describe('jarvis 3.0', () => {
     s = closeDays(s, day(2030, 4, 2));
     expect(s.discipline.monthsClosed).toContain('2030-03');
     expect(s.currency.gems).toBeGreaterThanOrEqual(gems);
-    expect(s.currency.essence).toBeGreaterThan(0);
+    expect(s.inventory.pedra_promocao).toBeGreaterThan(0);
   });
 
   it('Árvore de Maestria: pontos por nível, pré-requisitos e efeito no treino', () => {
@@ -266,7 +266,7 @@ describe('migração v3 → v4', () => {
     expect(s.settings.difficulty).toBe('inferno');
     expect(s.heroes[0].levelCap).toBe(15); // nunca abaixo do teto antigo
     expect(s.master.assessments).toHaveLength(1);
-    expect(s.currency.essence).toBe(0);
+    expect(s.inventory.pedra_promocao).toBe(0);
     expect(s.discipline.log).toEqual({});
   });
 });

@@ -15,7 +15,7 @@ import { Icon } from '../ui/Icon';
 
 type Kind = SynthOp['kind'];
 const OPS: { kind: Kind; label: string; desc: string; color: string }[] = [
-  { kind: 'promote', label: 'Promover Estrela', desc: 'No nível máximo da estrela atual, sobe 1★ (até 7★). Usa Ouro + Essência (sacrifícios e/ou Essência de Estrela).', color: '#f59e0b' },
+  { kind: 'promote', label: 'Promover Estrela', desc: 'No nível máximo da estrela atual, sobe 1★ (até 7★). Usa Ouro + Pedras de Promoção (sacrifícios contam como Pedras).', color: '#f59e0b' },
   { kind: 'transfer', label: 'Transferir Habilidade', desc: 'Sacrifica 1 doador para passar uma magia ou traço ao receptor. Pode falhar: a chance aparece antes.', color: '#a855f7' },
 ];
 
@@ -109,7 +109,7 @@ export function SynthesisRoom({ onClose }: { onClose: () => void }) {
 
           <div className="space-y-3">
             <div className="label">
-              {kind === 'transfer' ? 'Doador (escolha 1)' : `Sacrifícios opcionais (até ${MAX_FODDER}) · essência = estrelas, +1 se mesma classe · banco: ✧${state.currency.essence}`}
+              {kind === 'transfer' ? 'Doador (escolha 1)' : `Sacrifícios opcionais (até ${MAX_FODDER}) · Pedras = estrelas, +1 se mesma classe · banco: ✧${state.inventory.pedra_promocao}`}
             </div>
             <div className="grid max-h-64 grid-cols-2 gap-1.5 overflow-y-auto sm:grid-cols-3">
               {alive.filter((h) => h.id !== mainId).map((h) => {
@@ -138,7 +138,7 @@ export function SynthesisRoom({ onClose }: { onClose: () => void }) {
             {main && cost && (
               <div className="flex flex-wrap items-center gap-2 rounded-lg border border-ink-700 bg-ink-950 p-3 font-mono text-xs">
                 {kind === 'promote' && (
-                  <span className={totalEssence(fodder, main) + state.currency.essence >= cost.essence ? 'text-emerald-300' : 'text-red-300'}>
+                  <span className={totalEssence(fodder, main) + state.inventory.pedra_promocao >= cost.essence ? 'text-emerald-300' : 'text-red-300'}>
                     ✧ {totalEssence(fodder, main)} dos sacrifícios + {essenceFromBank(state, main, fodder)} do banco / {cost.essence}
                   </span>
                 )}

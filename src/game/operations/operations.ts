@@ -9,6 +9,7 @@ import { addLog } from '../jarvis';
 import { clamp, hashString, mulberry32, pick, randRange, type Rng } from '../rng';
 import { chapterIndexOf } from '../towerLore';
 import { COMBAT_TEXT, FIND_TEXT, REST_TEXT, TRAVEL_TEXT } from './texts';
+import { addRewards, bagText, scaleRewards } from '../inventory';
 
 export const MAX_ACTIVE_OPERATIONS = 2;
 export const OPERATION_MIN_ENERGY = 50;
@@ -263,10 +264,7 @@ function resolveOne(state: GameState, op: Operation): GameState {
   const survivorIds = op.heroIds.filter((id) => hp[id] > 0);
   const woundedIds = survivorIds.filter((id) => hp[id] < WOUNDED_AT);
   const k = (survivorIds.length / op.heroIds.length) * DIFFICULTIES[op.difficulty].reward;
-  const r = {
-    gold: Math.round(t.rewards.gold * k), ferro: Math.round(t.rewards.ferro * k), cristal: Math.round(t.rewards.cristal * k),
-    essence: Math.round(t.rewards.essence * k), xp: Math.round(t.rewards.xp * k),
-  };
+  const r = scaleRewards(t.rewards, k);
   let s: GameState = state;
   const heroes = state.heroes.map((h) => {
     if (!survivorIds.includes(h.id)) return h;
@@ -276,16 +274,14 @@ function resolveOne(state: GameState, op: Operation): GameState {
     return woundedIds.includes(h.id) ? addScar(done, operationPlace(t), at) : done;
   });
   const report: OperationReport = { id: op.id, templateId: op.templateId, at, survivorIds, deadIds, woundedIds, rewards: r, seen: false };
-  const c = s.currency;
   s = {
-    ...s,
+    ...addRewards(s, r),
     heroes,
-    currency: { ...c, gold: c.gold + r.gold, ferro: c.ferro + r.ferro, cristal: c.cristal + r.cristal, essence: c.essence + r.essence },
     operations: { active, reports: [...state.operations.reports, report].slice(-MAX_REPORTS) },
   };
   s = killHeroes(s, deadIds, { floor: Math.min(50, state.tower.unlocked), name: operationPlace(t), witnessIds: survivorIds }, at);
   return survivorIds.length
-    ? addLog(s, `${t.name} concluída: ${survivorIds.length} de ${op.heroIds.length} ${survivorIds.length > 1 ? 'voltaram' : 'voltou'}. +${r.gold} Ouro, +${r.ferro} Ferro${r.cristal ? `, +${r.cristal} Cristal` : ''}${r.essence ? `, +${r.essence} Essência` : ''}, +${r.xp} XP.`, 'success', at)
+    ? addLog(s, `${t.name} concluída: ${survivorIds.length} de ${op.heroIds.length} ${survivorIds.length > 1 ? 'voltaram' : 'voltou'}. +${r.gold} Ouro, ${bagText(r.items)}, +${r.xp} XP.`, 'success', at)
     : addLog(s, `${t.name} terminou em silêncio. Ninguém voltou.`, 'danger', at);
 }
 

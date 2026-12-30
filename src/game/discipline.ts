@@ -1,4 +1,5 @@
 import type { GameState } from '../types';
+import { addRewards, bagText } from './inventory';
 import { addLog } from './jarvis';
 import { dayKey } from './missions';
 
@@ -10,7 +11,7 @@ export const JARVIS_META = 'jarvis';
 export const JARVIS_META_NAME = 'Quadro do Jarvis (3 de 4 missões)';
 export const JARVIS_MIN_DONE = 3;
 export const MONTH_GOAL = 0.85;
-export const MONTH_REWARD = { gems: 80, essence: 3 };
+export const MONTH_REWARD = { gems: 80, items: { pedra_promocao: 3 } };
 const MAX_BACKFILL_DAYS = 400;
 
 export type DayStatus = 'c' | 'f';
@@ -95,7 +96,7 @@ export function disciplineStats(state: GameState, meta: string | 'all', range: '
   return { done, failed, pct: total ? done / total : 0, days };
 }
 
-/** Mês fechado com ≥ 85% de consistência rende Gemas e Essência de Estrela (uma vez por mês). */
+/** Mês fechado com ≥ 85% de consistência rende Gemas e Pedras de Promoção (uma vez por mês). */
 export function closeMonths(state: GameState, now = Date.now()): GameState {
   const current = dayKey(now).slice(0, 7);
   const months = new Set<string>();
@@ -108,8 +109,8 @@ export function closeMonths(state: GameState, now = Date.now()): GameState {
     const ok = st.done + st.failed >= 10 && st.pct >= MONTH_GOAL;
     s = { ...s, discipline: { ...s.discipline, monthsClosed: [...s.discipline.monthsClosed, month] } };
     if (ok) {
-      s = { ...s, currency: { ...s.currency, gems: s.currency.gems + MONTH_REWARD.gems, essence: s.currency.essence + MONTH_REWARD.essence } };
-      s = addLog(s, `Mês ${month} fechado com ${Math.round(st.pct * 100)}% de consistência! +${MONTH_REWARD.gems} Gemas e +${MONTH_REWARD.essence} Essência de Estrela.`, 'success', now);
+      s = addRewards(s, { gold: 0, ...MONTH_REWARD });
+      s = addLog(s, `Mês ${month} fechado com ${Math.round(st.pct * 100)}% de consistência! +${MONTH_REWARD.gems} Gemas, ${bagText(MONTH_REWARD.items)}.`, 'success', now);
     } else if (st.done + st.failed > 0) {
       s = addLog(s, `Mês ${month} fechado com ${Math.round(st.pct * 100)}% de consistência. A meta é 85%.`, 'warn', now);
     }

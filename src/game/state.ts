@@ -1,15 +1,17 @@
-import type { EquipItem, GameState, Pillar } from '../types';
+import type { EquipItem, GameState, OperationReport, Pillar } from '../types';
 import { PILLARS } from '../data/pillars';
 import { migrateCodex } from './codex';
 import { featsFromHistory } from './feats';
 import { baseLevelCap } from './heroes';
+import { addItems, emptyInventory, legacyRewardsToItems } from './inventory';
 import { DEFAULT_DIFFICULTY } from '../data/difficulty';
 
 /**
  * v1 = 1.1–1.4; v2 = V2.1 (Códice); v3 = V2.2 (Síntese, Forja, Laços); v4 = V3.0 (7★, dificuldade, Arco 2, invasões, Disciplina, Maestria);
  * v5 = V4.0 (sprites HD, iluminação, ilha 480×360, Mão do Mestre, forja com qualidade);
- * v6 = V5.0 (operações longas, táticas antes do chefe, cicatrizes e feitos). */
-export const SAVE_VERSION = 6;
+ * v6 = V5.0 (operações longas, táticas antes do chefe, cicatrizes e feitos);
+ * v7 = V6.0 (inventário, masmorras diárias, câmaras separadas, presentes, ilha isométrica). */
+export const SAVE_VERSION = 7;
 
 const zeroAttrs = (): Record<Pillar, number> =>
   Object.fromEntries(PILLARS.map((p) => [p, 0])) as Record<Pillar, number>;
@@ -33,7 +35,8 @@ export function createInitialState(now = Date.now()): GameState {
       mastery: {},
       assessments: [],
     },
-    currency: { gold: 0, gems: 0, tomes: 0, ingredients: 0, ferro: 0, cristal: 0, essence: 0 },
+    currency: { gold: 0, gems: 0 },
+    inventory: emptyInventory(),
     missions: { day: '', list: [] },
     log: [],
     heroes: [],
@@ -79,6 +82,10 @@ export function validateSave(data: unknown): string | null {
 /** Itens forjados antes da V4.0 viram Comuns; itens iniciais (sem `id`) ficam como estão. */
 const withQuality = (i: EquipItem): EquipItem => (i?.id ? { ...i, quality: i.quality ?? 'comum', upgrades: i.upgrades ?? 0 } : i);
 
+/** Relatórios até a v6 guardavam cada recurso solto na recompensa. */
+const withItems = (r: OperationReport): OperationReport =>
+  r.rewards.items ? r : { ...r, rewards: { gold: r.rewards.gold, gems: 0, xp: r.rewards.xp, items: legacyRewardsToItems(r.rewards as unknown as Record<string, unknown>) } };
+
 /** Mescla o save carregado com os padrões, preenchendo campos que faltarem (saves antigos). */
 export function normalizeState(raw: Partial<GameState>): GameState {
   const base = createInitialState(raw.createdAt ?? Date.now());
@@ -93,7 +100,7 @@ export function normalizeState(raw: Partial<GameState>): GameState {
       // Saves antigos: o diagnóstico existente vira a primeira avaliação do histórico.
       assessments: raw.master?.assessments ?? (raw.master?.diagnosedAt ? [{ at: raw.master.diagnosedAt, attributes: { ...base.master.attributes, ...raw.master.attributes } }] : []),
     },
-    currency: { ...base.currency, ...raw.currency },
+    currency: { gold: raw.currency?.gold ?? 0, gems: raw.currency?.gems ?? 0 },
     missions: { ...base.missions, ...raw.missions },
     island: {
       ...base.island,
@@ -133,12 +140,15 @@ export function normalizeState(raw: Partial<GameState>): GameState {
     },
     discipline: { ...base.discipline, ...raw.discipline },
     tactic: raw.tactic ?? null,
-    operations: { active: raw.operations?.active ?? [], reports: raw.operations?.reports ?? [] },
+    operations: { active: raw.operations?.active ?? [], reports: (raw.operations?.reports ?? []).map(withItems) },
     memorial: raw.memorial ?? [],
     expedition: raw.expedition ?? null,
-    lastResult: raw.lastResult ?? null,
+    // O resultado aberto de um save antigo tem outro formato: some junto com a janela.
+    lastResult: (raw.version ?? 0) < 7 ? null : (raw.lastResult ?? null),
     version: SAVE_VERSION,
   };
+  // Até a v6 os recursos ficavam soltos em `currency`.
+  s.inventory = addItems({ ...s, inventory: { ...base.inventory, ...raw.inventory } }, legacyRewardsToItems(raw.currency)).inventory;
   if (!s.lastTick) s.lastTick = Date.now();
   return migrateCodex(s);
 }
