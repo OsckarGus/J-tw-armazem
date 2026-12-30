@@ -43,8 +43,7 @@ src/
     forgeQuality.ts   Qualidade dos itens a partir das marteladas do minigame
     invasion/         Defesa do Portal (motor próprio) e regras da Fenda
     tower.ts, towerLore.ts, codex.ts, gacha.ts, heroes.ts, synthesis.ts, forge.ts, bonds.ts,
-    personal.ts, discipline.ts, mastery.ts, missions.ts, master.ts, jarvis.ts (log), rng.ts,
-    islandMap.ts (posições da ilha, usadas pelo render e pela defesa), powers.ts, forgeQuality.ts
+    personal.ts, discipline.ts, mastery.ts, missions.ts, master.ts, jarvis.ts (log), rng.ts
   store/              reducer.ts (ações → funções de game/), GameProvider (IndexedDB, autosave, tick 2 s), db.ts
   render/             Desenho em Canvas 2D: heroSprite, monsterSprite, dungeon (arena), biomes, particles,
                       aura, summonScene, ritualScene, lighting (LightLayer), forgeMinigame,
