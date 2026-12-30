@@ -19,7 +19,7 @@ npm run build      # tsc -b (inclui os testes) + vite build: deve terminar sem e
 ## Regras de trabalho (obrigatórias)
 1. **Nunca faça commit nem push na `main`.** Todo push na `main` publica o jogo no ar automaticamente
    (`.github/workflows/deploy.yml`). Trabalhe num branch novo e abra um Pull Request para a `main`.
-2. **Não toque** no branch `backup-v3` nem na tag `v3.0.0` (backup congelado e protegido).
+2. **Não toque** nos branches `backup-v3`/`backup-v4` nem nas tags `v3.0.0`/`v4.0.0` (backups congelados).
 3. **Não edite** `.github/workflows/` sem pedido explícito do dono do repositório.
 4. Antes de abrir o PR: `npm test` e `npm run build` limpos. Não desative nem apague testes para passar.
    Se uma mudança intencional alterar um resultado esperado, atualize o teste e explique no PR.
@@ -43,7 +43,8 @@ src/
     forgeQuality.ts   Qualidade dos itens a partir das marteladas do minigame
     invasion/         Defesa do Portal (motor próprio) e regras da Fenda
     tower.ts, towerLore.ts, codex.ts, gacha.ts, heroes.ts, synthesis.ts, forge.ts, bonds.ts,
-    personal.ts, discipline.ts, mastery.ts, missions.ts, master.ts, jarvis.ts (log), rng.ts
+    personal.ts, discipline.ts, mastery.ts, missions.ts, master.ts, jarvis.ts (log), rng.ts,
+    islandMap.ts (posições da ilha, usadas pelo render e pela defesa), powers.ts, forgeQuality.ts
   store/              reducer.ts (ações → funções de game/), GameProvider (IndexedDB, autosave, tick 2 s), db.ts
   render/             Desenho em Canvas 2D: heroSprite, monsterSprite, dungeon (arena), biomes, particles,
                       aura, summonScene, ritualScene, lighting (LightLayer), forgeMinigame,
@@ -77,7 +78,7 @@ src/
 - `layout.ts` usa proporções de `ISLAND_W/H`: não volte a escrever limites fixos.
 - Na arena, desenhe textos e barras **depois** de `composeLights`, senão a escuridão do bioma os apaga.
 - `tsc -b` compila os testes: não use `process`/APIs de Node nos testes (sem `@types/node`).
-- Balanceamento: os testes de `v30.test.ts` garantem a curva da Torre (recém-invocados perdem o Andar 1 no
+- Balanceamento: os testes de `v30.test.ts` e `v40.test.ts` garantem a curva da Torre (recém-invocados perdem o Andar 1 no
   Inferno; grupo 7★ Nv80 vence o 50). Mudanças em stats/itens podem quebrá-los: isso é informação, não ruído.
 - Saves vivem no IndexedDB do navegador. Quem joga deve exportar o JSON (aba Save) antes de testar versão nova.
 
