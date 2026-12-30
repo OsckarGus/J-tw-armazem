@@ -1,4 +1,5 @@
 import type { BuildingId, GameState } from '../../types';
+import { addFeatTo } from '../feats';
 import { addLog } from '../jarvis';
 import { onIsland } from '../availability';
 import { DIFFICULTIES } from '../../data/difficulty';
@@ -85,6 +86,7 @@ export function resolveDefense(
     }),
     invasion: { ...state.invasion, pending: null, lastAt: now, defended: state.invasion.defended + (result.victory ? 1 : 0), damaged, lastResult: { ...result, rewards: r, level: p.level, auto, at: now } },
   };
+  if (result.victory) s = addFeatTo(s, defenders(state).map((h) => h.id), { at: now, kind: 'fenda', text: `Defendeu a ilha da Fenda de nível ${p.level}.` });
   const names = { training: 'Campo de Treino', library: 'Biblioteca', kitchen: 'Cozinha', forge: 'Forja' } as Record<BuildingId, string>;
   if (auto) s = addLog(s, 'A Fenda ficou aberta por 24h. Os heróis da ilha defenderam sozinhos.', 'warn', now);
   s = addLog(

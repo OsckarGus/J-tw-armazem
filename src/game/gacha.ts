@@ -1,4 +1,5 @@
 import type { GameState, Hero, Rarity, SummonSource } from '../types';
+import { addFeat } from './feats';
 import { generateHero, lookKey } from './heroes';
 import { addLog, jarvis } from './jarvis';
 import type { Rng } from './rng';
@@ -60,7 +61,7 @@ export function applySummon(state: GameState, source: SummonSource, hero: Hero, 
   const s: GameState = {
     ...state,
     currency,
-    heroes: [...state.heroes, hero],
+    heroes: [...state.heroes, addFeat(hero, { at: now, kind: 'invocado', text: `Respondeu ao chamado do Altar com ${rarity}★.` })],
     gacha: { pulls: state.gacha.pulls + 1, pityGem },
   };
   return addLog(s, jarvis.summon(hero.name, rarity), rarity >= 4 ? 'success' : 'info', now);

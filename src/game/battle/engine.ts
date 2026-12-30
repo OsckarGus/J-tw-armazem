@@ -6,6 +6,7 @@ import { effectiveStats, hasTrait, traitAdd } from '../heroes';
 import { floorConfig, type FloorConfig } from '../tower';
 import { mulberry32, randRange, type Rng } from '../rng';
 import { bossAct } from './bossAi';
+import { SCAR_HP } from '../feats';
 import { DIFFICULTIES, ENEMY_BASE, type Difficulty } from '../../data/difficulty';
 import { PARTNER_BONUS, VONTADE_CRIT, vontadeChapters } from '../bonds';
 
@@ -61,6 +62,8 @@ export interface Unit {
   echo?: { name: string; heroClass: Hero['heroClass']; appearance: Hero['appearance'] };
   /** Fração do dano refletida de volta ao atacante. */
   reflect: number;
+  /** Menor fração de vida na batalha (cicatrizes). */
+  minHpRatio: number;
 }
 
 export type BattleEvent =
@@ -163,6 +166,11 @@ export class BattleEngine {
     return this.heroes.filter((u) => u.dead).map((u) => u.hero!.id);
   }
 
+  /** Sobreviventes que chegaram a ficar abaixo de `threshold` da vida. */
+  lowHpHeroIds(threshold: number) {
+    return this.heroes.filter((u) => !u.dead && u.minHpRatio < threshold).map((u) => u.hero!.id);
+  }
+
   private makeHero(h: Hero, i: number, formX: number): Unit {
     const st = effectiveStats(h);
     if (this.opts.partnered?.has(h.id)) {
@@ -182,7 +190,7 @@ export class BattleEngine {
       crit: 0.05 + st.agi * 0.004 + traitAdd(h, 'crit') + (vontadeChapters(h).has(this.cfg.chapter) ? VONTADE_CRIT : 0),
       shield: 0, taunt: 0, poison: null, dead: false, deathT: 0, attackT: 0, hurtT: 0, castT: 0, walkT: 0,
       fleeing: false, coward: hasTrait(h, 'medroso'), berserk: hasTrait(h, 'berserker'), slamCd: 0,
-      elite: false, summoned: false, phase: 1, baseDef: st.def, buffT: 0, timers: {}, reflect: 0,
+      elite: false, summoned: false, phase: 1, baseDef: st.def, buffT: 0, timers: {}, reflect: 0, minHpRatio: 1,
     };
   }
 
@@ -197,7 +205,7 @@ export class BattleEngine {
       range: d.range, speed: d.speed, size: d.size, cd: randRange(this.rng, 0.5, 1.5), skills: [],
       crit: 0.05, shield: 0, taunt: 0, poison: null, dead: false, deathT: 0, attackT: 0, hurtT: 0, castT: 0, walkT: 0,
       fleeing: false, coward: false, berserk: false, slamCd: 6,
-      elite: false, summoned: false, phase: 1, baseDef: d.def * Math.sqrt(sc), buffT: 0, timers: {}, reflect: 0,
+      elite: false, summoned: false, phase: 1, baseDef: d.def * Math.sqrt(sc), buffT: 0, timers: {}, reflect: 0, minHpRatio: 1,
     };
   }
 
@@ -482,6 +490,7 @@ export class BattleEngine {
       dmg -= absorbed;
     }
     target.hp -= dmg;
+    target.minHpRatio = Math.min(target.minHpRatio, Math.max(0, target.hp / target.maxHp));
     target.hurtT = 0.18;
     if (!silent) {
       this.events.push({ type: 'damage', x: target.x, y: target.y - target.size, amount: Math.round(raw), crit, side: target.side });
@@ -578,11 +587,11 @@ export class BattleEngine {
 }
 
 /** Resolve a batalha sem tela, em passos fixos (usado quando a página fecha durante o combate). */
-export function simulateBattle(heroes: Hero[], floor: number, seed: number, opts: BattleOptions = {}): { phase: Phase; deadIds: string[]; time: number } {
+export function simulateBattle(heroes: Hero[], floor: number, seed: number, opts: BattleOptions = {}): { phase: Phase; deadIds: string[]; time: number; lowHpIds: string[] } {
   const eng = new BattleEngine(heroes, floor, seed, opts);
   while (!eng.done) {
     eng.update(1 / 30);
     eng.events.length = 0;
   }
-  return { phase: eng.phase, deadIds: eng.deadHeroIds, time: eng.time };
+  return { phase: eng.phase, deadIds: eng.deadHeroIds, time: eng.time, lowHpIds: eng.lowHpHeroIds(SCAR_HP) };
 }

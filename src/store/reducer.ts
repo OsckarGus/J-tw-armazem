@@ -33,7 +33,7 @@ export type Action =
   | { type: 'OPERATION_START'; templateId: string; heroIds: string[] }
   | { type: 'OPERATION_SUPPLY' | 'OPERATION_SEEN'; id: string }
   | { type: 'EXPEDITION_BATTLE' }
-  | { type: 'RESOLVE_EXPEDITION'; outcome: ExpeditionResult['outcome']; deadIds: string[] }
+  | { type: 'RESOLVE_EXPEDITION'; outcome: ExpeditionResult['outcome']; deadIds: string[]; lowHpIds: string[] }
   | { type: 'CLEAR_RESULT' }
   | { type: 'SYNTHESIZE'; mainId: string; fodderIds: string[]; op: SynthOp; roll: number }
   | { type: 'FORGE_START'; recipeId: string; forHeroId: string | null; quality: ItemQuality }
@@ -99,7 +99,7 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
     case 'EXPEDITION_BATTLE':
       return setExpeditionPhase(state, 'battle');
     case 'RESOLVE_EXPEDITION':
-      return resolveExpedition(state, action.outcome, action.deadIds, false, now);
+      return resolveExpedition(state, action.outcome, action.deadIds, false, now, action.lowHpIds);
     case 'CLEAR_RESULT':
       return { ...state, lastResult: null };
     case 'SYNTHESIZE':

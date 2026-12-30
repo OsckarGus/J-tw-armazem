@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Appearance, HeroClass, WeaponStyle } from '../../types';
+import type { Gear } from '../heroSprite';
+import { PORTRAIT_FRAMES, PORTRAIT_LETTERS, PORTRAIT_SIZE, buildPortraitGrid } from './portraitGrid';
+import type { Appearance, HeroClass, ScarKind, WeaponStyle } from '../../types';
 import type { MonsterKind } from '../../data/monsters';
 import { FRAME_COUNT, HERO_LETTERS, buildHeroGrid, type Anim, type SpriteSize } from './heroGrid';
 import { CHAPTER_BOSSES, MONSTER_LETTERS, buildMonsterGrid } from './monsterGrid';
@@ -41,6 +43,35 @@ describe('sprites dos heróis', () => {
     expect(base({ gear: { weapon: 'aco' } })).not.toBe(base());
     const hairs = SIZES.map((size) => new Set(Array.from({ length: 6 }, (_, h) => text(buildHeroGrid(look(h), 'guerreiro', { size, anim: 'idle', frame: 0 })))).size);
     expect(hairs).toEqual([6, 6, 6]);
+  });
+});
+
+describe('retrato 48×48', () => {
+  const SCARS: ScarKind[] = ['corte_rosto', 'olho', 'queimadura', 'braco', 'cabelo_branco'];
+  it('toda combinação tem o tamanho exato e só usa letras conhecidas', () => {
+    for (const cls of CLASSES) for (let hair = 0; hair < 6; hair++) for (let frame = 0; frame < PORTRAIT_FRAMES; frame++) {
+      for (const gear of [undefined, { weapon: FORGED[cls], armor: 'placas' as const }, { armor: 'manto' as const }]) {
+        const g = buildPortraitGrid(look(hair), cls, gear, frame, hair % 2 ? SCARS : []);
+        expect(g).toHaveLength(PORTRAIT_SIZE);
+        expect(g.every((r) => r.length === PORTRAIT_SIZE)).toBe(true);
+        expect(stray(g, PORTRAIT_LETTERS)).toEqual([]);
+      }
+    }
+  });
+  it('respirar, balançar a mecha, piscar, penteado e arma mudam a grade', () => {
+    for (const cls of CLASSES) {
+      const at = (hair: number, frame: number, gear?: Gear) => text(buildPortraitGrid(look(hair), cls, gear, frame));
+      for (let hair = 0; hair < 6; hair++) expect(new Set([0, 1, 2, 4].map((f) => at(hair, f))).size).toBe(4);
+      expect(new Set([0, 1, 2, 3, 4, 5].map((h) => at(h, 0))).size).toBe(6);
+      expect(at(0, 0, { weapon: FORGED[cls] })).not.toBe(at(0, 0));
+    }
+  });
+  it('cada cicatriz aparece no retrato e no boneco', () => {
+    for (const cls of CLASSES) for (const k of SCARS) {
+      expect(text(buildPortraitGrid(look(0), cls, undefined, 0, [k]))).not.toBe(text(buildPortraitGrid(look(0), cls, undefined, 0)));
+    }
+    const small = (scars?: string) => text(buildHeroGrid(look(0), 'guerreiro', { size: 24, anim: 'idle', frame: 0, gear: { scars } }));
+    for (const k of SCARS) expect(small(k)).not.toBe(small());
   });
 });
 

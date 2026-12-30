@@ -148,7 +148,7 @@ export function advanceTime(state: GameState, now = Date.now()): { state: GameSt
     const heroes = ctx.state.heroes.map((h) => (home.has(h.id) ? stepHero(h, t, t1, ctx) : h));
     ctx.state = { ...ctx.state, heroes };
     serveMeals(ctx);
-    ctx.state = advanceForge(accrueBonds(ctx.state, ctx.work), ctx.forge, now);
+    ctx.state = advanceForge(accrueBonds(ctx.state, ctx.work, t1), ctx.forge, now);
     t = t1;
   }
   return { state: { ...ctx.state, lastTick: now }, summary };

@@ -3,6 +3,7 @@ import { DIFFICULTIES } from '../../data/difficulty';
 import { operationById, operationPlace, type OperationBlock, type OperationTemplate } from '../../data/operations';
 import { awayText } from '../availability';
 import { killHeroes } from '../death';
+import { addFeat, addScar } from '../feats';
 import { effectiveStats, gainHeroXp } from '../heroes';
 import { addLog } from '../jarvis';
 import { clamp, hashString, mulberry32, pick, randRange, type Rng } from '../rng';
@@ -271,7 +272,8 @@ function resolveOne(state: GameState, op: Operation): GameState {
     if (!survivorIds.includes(h.id)) return h;
     const g = gainHeroXp({ ...h, energy: 20 }, r.xp);
     if (g.levels) s = addLog(s, `${h.name} subiu para o nível ${g.hero.level} em ${t.name}!`, 'success', at);
-    return g.hero;
+    const done = addFeat(g.hero, { at, kind: 'operacao', text: `Voltou de ${operationPlace(t)}.` });
+    return woundedIds.includes(h.id) ? addScar(done, operationPlace(t), at) : done;
   });
   const report: OperationReport = { id: op.id, templateId: op.templateId, at, survivorIds, deadIds, woundedIds, rewards: r, seen: false };
   const c = s.currency;

@@ -7,6 +7,7 @@ import { clamp, mulberry32, pick, randInt } from './rng';
 import { addLog } from './jarvis';
 import { gainHeroXp } from './heroes';
 import { recordFloor } from './codex';
+import { addFeat, addScar, floorFeat, floorPlace } from './feats';
 import { awayReason } from './availability';
 
 export const MAX_PARTY = 5;
@@ -101,6 +102,8 @@ export function resolveExpedition(
   deadIds: string[],
   auto = false,
   now = Date.now(),
+  /** Sobreviventes que passaram por um triz (menos de 20% da vida). */
+  lowHpIds: string[] = [],
 ): GameState {
   const exp = state.expedition;
   if (!exp) return state;
@@ -124,6 +127,8 @@ export function resolveExpedition(
     };
     const r = gainHeroXp(hero, rewards.xp);
     hero = r.hero;
+    if (victory && !h.floorsSurvived.some((f) => f.victory && f.floor === floor)) hero = addFeat(hero, floorFeat(floor, now));
+    if (lowHpIds.includes(h.id)) hero = addScar(hero, floorPlace(floor), now);
     if (r.levels) s = addLog(s, `${hero.name} subiu para o nível ${hero.level} na Torre!`, 'success', now);
     return hero;
   });

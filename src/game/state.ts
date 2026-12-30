@@ -1,6 +1,7 @@
 import type { EquipItem, GameState, Pillar } from '../types';
 import { PILLARS } from '../data/pillars';
 import { migrateCodex } from './codex';
+import { featsFromHistory } from './feats';
 import { baseLevelCap } from './heroes';
 import { DEFAULT_DIFFICULTY } from '../data/difficulty';
 
@@ -107,6 +108,8 @@ export function normalizeState(raw: Partial<GameState>): GameState {
       floorsSurvived: h.floorsSurvived ?? [],
       skills: h.skills ?? [],
       marks: h.marks ?? [],
+      scars: h.scars ?? [],
+      feats: h.feats ?? featsFromHistory(h),
       // Saves antigos: o teto nunca fica abaixo do nível já alcançado.
       // V3.0: tetos novos por estrela; nunca abaixo do nível atual nem do teto antigo.
       levelCap: Math.max(baseLevelCap(h.rarity), h.level, h.levelCap ?? 0),

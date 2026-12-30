@@ -3,9 +3,14 @@ import type { GameState, Hero, Operation } from '../types';
 import { OPERATIONS } from '../data/operations';
 import { isAway, onIsland } from './availability';
 import { bootState } from './boot';
-import { PARTNER_MIN, bondKey } from './bonds';
+import { PARTNER_MIN, accrueBonds, bondKey } from './bonds';
+import { MAX_FEATS, addFeat, addScar } from './feats';
+import { equipItem, makeItem } from './forge';
+import { applySummon } from './gacha';
+import { synthesize } from './synthesis';
+import { RECIPES } from '../data/forge';
 import { gainHeroXp, generateHero, heroXpToNext } from './heroes';
-import { defenders } from './invasion/invasion';
+import { defenders, resolveDefense } from './invasion/invasion';
 import {
   MAX_ACTIVE_OPERATIONS, OPERATION_ENERGY_COST, draftOperation, operationError, operationHp, operationTimeline, resolveOperations, sendSupply, startOperation, successChance, supplyError,
 } from './operations/operations';
@@ -344,5 +349,85 @@ describe('Preparação antes do chefe', () => {
     expect(exp.tactic).toBeNull();
     expect(battleOptionsFor(exp, ids).tactic).toEqual(win);
     expect('tactic' in startExpedition(s, 5, ids, undefined, 1000).expedition!).toBe(false);
+  });
+});
+
+describe('Feitos e cicatrizes', () => {
+  const kinds = (h: Hero) => h.feats.map((f) => f.kind);
+  const tower = (floor: number): GameState => ({
+    ...withHeroes(squad(3, 22, 3, 11)),
+    tower: { unlocked: floor, bestCleared: floor - 1, clears: 0 },
+    expedition: { floor, heroIds: ['h0', 'h1'], seed: 1, startedAt: 0, phase: 'battle' },
+  });
+
+  it('a linha do tempo guarda 40 feitos, em ordem, e descarta os mais antigos', () => {
+    let h = squad(1, 1, 1, 1)[0];
+    for (let i = 0; i < 55; i++) h = addFeat(h, { at: i, kind: 'andar', text: `${i}` });
+    expect(h.feats).toHaveLength(MAX_FEATS);
+    expect(h.feats.map((f) => f.at)).toEqual(Array.from({ length: 40 }, (_, i) => i + 15));
+  });
+
+  it('quem vence por um fio ganha cicatriz e o feito; os outros, não', () => {
+    const r = resolveExpedition(tower(5), 'victory', [], false, 1000, ['h0']);
+    expect(r.heroes[0].scars).toHaveLength(1);
+    expect(r.heroes[0].scars[0].from).toMatch(/^Andar 5, contra /);
+    expect(kinds(r.heroes[0])).toEqual(['chefe', 'quase_morte']);
+    expect(r.heroes[1].scars).toHaveLength(0);
+    expect(kinds(r.heroes[1])).toEqual(['chefe']);
+    expect(r.heroes[2].feats).toHaveLength(0);
+    // vencer de novo o mesmo andar não repete o feito
+    const again = resolveExpedition({ ...r, expedition: tower(5).expedition }, 'victory', [], false, 2000);
+    expect(kinds(again.heroes[1])).toEqual(['chefe']);
+    expect(kinds(resolveExpedition(tower(3), 'victory', [], false, 1000).heroes[0])).toEqual(['andar']);
+  });
+
+  it('o motor aponta quem ficou abaixo de 20% e sobreviveu', () => {
+    const eng = new BattleEngine(squad(3, 22, 3, 11), 3, 7);
+    const [a, b, c] = eng.heroes;
+    a.minHpRatio = 0.1;
+    b.minHpRatio = 0.5;
+    c.minHpRatio = 0;
+    c.dead = true;
+    expect(eng.lowHpHeroIds(0.2)).toEqual([a.hero!.id]);
+    // numa batalha de verdade: alguém que apanhou muito aparece, ninguém morto aparece
+    const runs = Array.from({ length: 8 }, (_, i) => simulateBattle(squad(5, 22, 3, i + 1), 10, i * 77 + 5, { difficulty: 'inferno' }));
+    expect(runs.some((r) => r.lowHpIds.length > 0)).toBe(true);
+    for (const r of runs) expect(r.lowHpIds.filter((id) => r.deadIds.includes(id))).toEqual([]);
+  });
+
+  it('no máximo 5 cicatrizes, todas diferentes', () => {
+    let h = squad(1, 1, 1, 1)[0];
+    for (let i = 0; i < 8; i++) h = addScar(h, `Andar ${i}`, i);
+    expect(new Set(h.scars.map((s) => s.kind)).size).toBe(5);
+    expect(h.scars).toHaveLength(5);
+    expect(h.feats).toHaveLength(8);
+    expect(addScar(squad(1, 1, 1, 1)[0], 'x', 9).scars).toEqual(addScar(squad(1, 1, 1, 1)[0], 'x', 9).scars);
+  });
+
+  it('Operação concluída, Fenda, invocação, promoção, item Lendário e Parceiro registram feitos', () => {
+    const op = startOperation(withHeroes(squad(2, 40, 4, 9)), 'patrulha_costa', ['h0', 'h1'], 1000);
+    expect(kinds(resolveOperations(op, op.operations.active[0].endsAt).heroes[0])).toEqual(['operacao']);
+
+    const base = withHeroes(squad(2, 40, 4, 9));
+    const inv: GameState = { ...base, invasion: { ...base.invasion, pending: { level: 1, since: 0, seed: 1 } } };
+    expect(kinds(resolveDefense(inv, { victory: true, destroyed: [], ko: [] }, 5).heroes[0])).toEqual(['fenda']);
+
+    const rich: GameState = { ...base, currency: { ...base.currency, gold: 1e6, essence: 99 } };
+    const extra = { ...squad(1, 1, 2, 77)[0], id: 'novo' };
+    expect(kinds(applySummon(rich, 'gold', extra, 5).heroes[2])).toEqual(['invocado']);
+
+    const ready: GameState = { ...rich, heroes: rich.heroes.map((h) => ({ ...h, level: 80 })) };
+    const up = synthesize(ready, 'h0', [], { kind: 'promote' }, 5).heroes[0];
+    expect(up.rarity).toBe(5);
+    expect(up.feats).toEqual([{ at: 5, kind: 'promovido', text: 'Ascendeu para 5★.' }]);
+
+    const recipe = RECIPES.find((r) => r.slot === 'weapon' && (!r.classes || r.classes.includes('escudeiro')))!;
+    const item = makeItem(recipe, 'lendaria');
+    const armed = equipItem({ ...base, items: [item] }, 'h0', item.id!, 5);
+    expect(kinds(armed.heroes[0])).toEqual(['lendaria']);
+
+    const met = accrueBonds(base, new Map([['h0', { building: 'training', min: PARTNER_MIN }], ['h1', { building: 'training', min: PARTNER_MIN }]]), 5);
+    expect(met.heroes[0].feats[0]).toMatchObject({ kind: 'parceiro', at: 5 });
+    expect(kinds(met.heroes[1])).toEqual(['parceiro']);
   });
 });

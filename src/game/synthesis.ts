@@ -1,4 +1,5 @@
 import type { GameState, Hero, Rarity, Stats, TraitId } from '../types';
+import { addFeat } from './feats';
 import { MAX_RARITY, RARITY_INFO, TRAITS } from '../data/heroData';
 import { SKILLS } from '../data/skills';
 import { baseLevelCap } from './heroes';
@@ -95,6 +96,7 @@ export function synthesize(state: GameState, mainId: string, fodderIds: string[]
   if (op.kind === 'promote') {
     bank = essenceFromBank(state, main, fodder);
     next = promote(main);
+    next = addFeat(next, { at: now, kind: 'promovido', text: `Ascendeu para ${next.rarity}★.` });
     text = `${main.name} ascendeu para ${next.rarity}★ ${RARITY_INFO[next.rarity].label}! Novo nível máximo: ${next.levelCap}.`;
   } else {
     const chance = transferChance(main, fodder[0], op);

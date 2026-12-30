@@ -1,4 +1,5 @@
 import type { EquipItem, GameState, Hero, ItemQuality, Relic } from '../types';
+import { addFeat } from './feats';
 import { FORGE_UNLOCK_FLOOR, RECIPES, recipeById, type Recipe } from '../data/forge';
 import { addLog } from './jarvis';
 import { awayText } from './availability';
@@ -73,10 +74,14 @@ export function equipItem(state: GameState, heroId: string, itemId: string, now 
   const old = hero.equipment[item.slot];
   const items = state.items.filter((i) => i.id !== itemId);
   if (old.id) items.push(old);
+  const next = { ...hero, equipment: { ...hero.equipment, [item.slot]: item } };
+  // trocar e recolocar o mesmo item não repete o feito
+  const feat = { at: now, kind: 'lendaria' as const, text: `Recebeu ${item.name}, obra Lendária da Forja.` };
+  const isNew = item.quality === 'lendaria' && !hero.feats.some((f) => f.kind === feat.kind && f.text === feat.text);
   const s = {
     ...state,
     items,
-    heroes: state.heroes.map((h) => (h.id === heroId ? { ...h, equipment: { ...h.equipment, [item.slot!]: item } } : h)),
+    heroes: state.heroes.map((h) => (h.id === heroId ? (isNew ? addFeat(next, feat) : next) : h)),
   };
   return addLog(s, `${hero.name} equipou ${item.name}.`, 'info', now);
 }

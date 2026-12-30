@@ -100,6 +100,8 @@ export function generateHero(
     task: null,
     levelCap: baseLevelCap(rarity),
     marks: [],
+    scars: [],
+    feats: [],
     createdAt: now,
   };
 }

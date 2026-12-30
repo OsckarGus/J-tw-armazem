@@ -84,6 +84,24 @@ export interface FloorRecord {
   victory: boolean;
 }
 
+/** Marca permanente de quem escapou por pouco (V5.0). */
+export type ScarKind = 'corte_rosto' | 'olho' | 'queimadura' | 'braco' | 'cabelo_branco';
+export interface Scar {
+  id: string;
+  kind: ScarKind;
+  /** Onde aconteceu (ex.: "Andar 15, contra General Vane"). */
+  from: string;
+  at: number;
+}
+
+export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda';
+/** Um momento da história do herói (V5.0). */
+export interface Feat {
+  at: number;
+  kind: FeatKind;
+  text: string;
+}
+
 export interface Hero {
   id: string;
   name: string;
@@ -105,6 +123,8 @@ export interface Hero {
   /** Nível máximo (sobe na Síntese). */
   levelCap: number;
   marks: HeroMark[];
+  scars: Scar[];
+  feats: Feat[];
   createdAt: number;
   diedAt?: number;
 }
