@@ -46,7 +46,7 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
   }
 
   if (raw && (raw.version ?? 1) < 7) {
-    s = addLog(s, 'A ilha virou um Santuário: nenhum monstro entra mais. As hordas foram para as Masmorras Diárias, na aba Torre.', 'system', now);
+    s = addLog(s, 'Atualização 6.0 instalada: a ilha, agora em vista isométrica, virou um Santuário, e as hordas foram para as Masmorras Diárias (aba Torre). Seus recursos estão na aba Inventário. A Câmara de Promoção sobe estrelas com Pedras e Ouro; a de Síntese transfere e infunde. Nas Operações, envie Rações, Poções e Pergaminhos ao vivo. Heróis e monstros ganharam sprites novos. Se o celular travar, mude a Qualidade gráfica na aba Save.', 'system', now);
   }
 
   // Quem voltou de uma Operação no meio da ausência descansa na ilha pelo resto do tempo.

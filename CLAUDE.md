@@ -31,31 +31,35 @@ npm run build      # tsc -b (inclui os testes) + vite build: deve terminar sem e
 ```
 src/
   types.ts            Tipos do domínio. GameState é o save inteiro.
-  data/               Conteúdo estático: perguntas, missões, heróis, traços, habilidades, monstros, receitas, dificuldade
+  data/               Conteúdo estático: perguntas, missões, heróis, itens, masmorras, traços, habilidades, monstros, receitas, dificuldade
   game/               REGRAS PURAS (sem React, sem DOM). Tudo testado com Vitest.
     state.ts          SAVE_VERSION, createInitialState, validateSave, normalizeState (migração de saves)
-    boot.ts           Ao abrir: normaliza, progresso offline, batalha/defesa interrompida, worldTick
-    worldTick.ts      Rotinas do relógio: missões do dia, Disciplina, reparos, invasões
+    boot.ts           Ao abrir: normaliza, progresso offline, batalha interrompida, worldTick
+    worldTick.ts      Rotinas do relógio: missões do dia, Disciplina, operações
     simulation.ts     Tempo da ilha (tarefas, energia, fome, refeições, Forja, Laços), online e offline
     battle/engine.ts  Motor de combate determinístico (seed). bossAi.ts = chefes
     availability.ts   Quem está fora da ilha: na Torre ou em Operação (`awayReason`, `isAway`, `onIsland`)
     death.ts          Morte permanente (Memorial, Relíquia, luto), para a Torre e as Operações
     feats.ts          Feitos e cicatrizes dos heróis
-    operations/       Operações longas: linha do tempo pura por blocos de 15 min, suprimentos e desfecho
+    operations/       Operações longas: linha do tempo pura por blocos de 15 min, presentes e desfecho
     tactics/          Preparação antes do chefe: stealth (Reconhecimento), siege (Cerco), tactics (regra de uso)
-    islandMap.ts      Posições da ilha (fonte única para o desenho e para a Defesa), rio e pontes
+    islandMap.ts      Posições da ilha (fonte única, em coordenadas de mundo): prédios, rio, pontes, setores murados
     powers.ts         Poderes da Mão do Mestre (Bênção, Chuva)
     forgeQuality.ts   Qualidade dos itens a partir das marteladas do minigame
-    invasion/         Defesa do Portal (motor próprio) e regras da Fenda
-    tower.ts, towerLore.ts, codex.ts, gacha.ts, heroes.ts, synthesis.ts, forge.ts, bonds.ts,
+    inventory.ts      Itens da mochila (`addItems`, `canSpend`, `spend`)
+    dungeons.ts       Masmorras Diárias: níveis, entradas por dia, prêmios e fim de batalha
+    promotion.ts      Câmara de Promoção (Pedras + Ouro); synthesis.ts = Transferir e Infundir
+    tower.ts, towerLore.ts, codex.ts, gacha.ts, heroes.ts, forge.ts, bonds.ts,
     personal.ts, discipline.ts, mastery.ts, missions.ts, master.ts, jarvis.ts (log), rng.ts
   store/              reducer.ts (ações → funções de game/), GameProvider (IndexedDB, autosave, tick 2 s), db.ts
   render/             Desenho em Canvas 2D: heroSprite, monsterSprite, dungeon (arena), biomes, particles,
                       projection (profundidade), elements, weather (clima do dia), operationScene, tacticScene,
                       aura, summonScene, ritualScene, lighting (LightLayer), forgeMinigame,
-                      sprites/ (heroGrid, portraitGrid, monsterGrid: grades puras), island/ (layout, terrain, nature, props, agents, IslandScene)
-  components/         UI React por área (missions, master, heroes, summon, island, tower, operations, tactics, codex, forge,
-                      synthesis, save, ui)
+                      sprites/ (heroGrid, heroicGrid, portraitGrid, monsterGrid: grades puras),
+                      island/ (layout, terrain = água, nature = céu, props, agents, IslandScene),
+                      iso/ (projection, isoGrid = elevação, isoTerrain, isoNature, isoBuildings, model, pix, shadow)
+  components/         UI React por área (missions, master, heroes, summon, island, tower, dungeons, inventory, chambers,
+                      operations, tactics, codex, forge, save, ui)
 ```
 
 ## Princípios da arquitetura (não quebre)
@@ -79,8 +83,11 @@ src/
 6. Escreva um teste de migração (save da versão anterior → atual) como os de `v30.test.ts`.
 
 ## Armadilhas conhecidas
-- Posições da ilha ficam só em `src/game/islandMap.ts`; `layout.ts` e `DEFENSE_MAP` leem dali. Mudar distâncias entre
-  portal e prédios muda a dificuldade das invasões (a horda anda em velocidade fixa).
+- Posições da ilha ficam só em `src/game/islandMap.ts`; `layout.ts` e `render/iso/` leem dali.
+- A ilha é desenhada em iso, mas a lógica é em coordenadas de mundo: nunca use coordenada de tela em `src/game/`. No desenho, passe
+  todo ponto por `worldToIso`; no ponteiro, por `isoToWorld`.
+- Recursos são `inventory` (só Ouro e Gemas ficam em `currency`). Gaste com `spend`, some com `addItems`.
+- Masmorras usam `expedition.dungeon` e o motor da Torre: morte, cicatriz e Memorial só valem quando `dungeon` está vazio.
 - `layout.ts` usa proporções de `ISLAND_W/H`: não volte a escrever limites fixos.
 - Na arena, desenhe textos e barras **depois** de `composeLights`, senão a escuridão do bioma os apaga.
 - `tsc -b` compila os testes: não use `process`/APIs de Node nos testes (sem `@types/node`).
@@ -93,7 +100,5 @@ src/
 - Sem `tactic`, a Torre deve dar o mesmo resultado da V4.0 (impressões digitais em `v50.test.ts`).
 
 ## Documentação
-Especificações de cada versão em `docs/spec/`. A V5 está em `docs/spec/v5.0.md` e a V4 em `docs/spec/v4.0.md`
-(os pedidos originais são `v5.0-prompt-claude-code.md` e `v4.0-prompt-claude-code.md`, na mesma pasta).
-
-**Próxima tarefa (V6.0):** `docs/spec/v6.0-prompt-claude-code.md`.
+Especificações de cada versão em `docs/spec/`. A V6 está em `docs/spec/v6.0.md`, a V5 em `docs/spec/v5.0.md` e a V4 em
+`docs/spec/v4.0.md` (os pedidos originais são os `*-prompt-claude-code.md`, na mesma pasta).

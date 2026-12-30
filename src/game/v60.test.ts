@@ -401,3 +401,76 @@ describe('Provação dos Gêmeos de Elite', () => {
     expect(startOperation(two, 'provacao_gemeos', ['h0', 'h1'], 5)).toBe(two);
   });
 });
+
+describe('save v6 completo → v7', () => {
+  const MIN = 60_000;
+  /** Save como a V5.0 gravava: recursos em `currency`, Fenda aberta, prédio danificado, operação com suprimento. */
+  const save = () => {
+    const heroes = squad(4, 20, 2).map((h, i): Hero => ({
+      ...h, levelCap: baseLevelCap(h.rarity),
+      scars: i === 1 ? [{ id: 'c1', kind: 'olho', from: 'Andar 5', at: 7 }] : [],
+      feats: [{ at: 3, kind: 'chefe', text: 'Venceu o Andar 5' }],
+      floorsSurvived: [{ floor: 5, at: 3, victory: true }],
+    }));
+    const base = withHeroes(heroes, {
+      version: 6,
+      codex: { entries: { 1: { floor: 1, at: 2, text: 'Pista' } as unknown as GameState['codex']['entries'][number] } },
+      bonds: { 'h0|h1': 40 },
+    });
+    base.master = { ...base.master, level: 8, xp: 77, mastery: { fortificacoes: 2 } };
+    base.discipline = { ...base.discipline, log: { '2026-06': { d1: 'c' } }, names: { d1: 'Treino' }, lastClosedDay: '2026-06-09' };
+    base.island = { ...base.island, buildings: { training: 3, library: 4, kitchen: 2, forge: 1 } };
+    const started = NOW - 90 * MIN;
+    const op = draftOperation(base, 'ruinas_vale', ['h2', 'h3'], started)!;
+    const { gifts: _g, ...old } = { ...op, seed: 14 };
+    const { inventory: _i, dungeons: _d, ...rest } = base;
+    return {
+      op: old, base,
+      raw: JSON.parse(JSON.stringify({
+        ...rest,
+        heroes: heroes.map(({ infusions: _n, ...h }) => h),
+        currency: { gold: 90_000, gems: 321, tomes: 4, ingredients: 13, ferro: 55, cristal: 21, essence: 12 },
+        operations: { active: [{ ...old, supplies: [{ at: started + 50 * MIN }] }], reports: [] },
+        invasion: { pending: { level: 10, since: NOW - HOUR, seed: 3, started: true }, lastAt: 1, milestone: 2, defended: 4, damaged: { kitchen: { since: NOW - HOUR, repairEndsAt: NOW + HOUR } }, lastResult: null },
+        lastResult: { floor: 9, victory: true, rewards: { gold: 5, tomes: 1 } },
+      })) as Partial<GameState>,
+    };
+  };
+
+  it('recursos, operação e regras novas entram; Fenda e dano saem', () => {
+    const { raw, op } = save();
+    expect(validateSave(raw)).toBeNull();
+    const s = normalizeState(raw);
+    expect(s.version).toBe(7);
+    expect(s.currency).toEqual({ gold: 90_000, gems: 321 });
+    expect(s.inventory).toEqual({ livro_habilidade: 4, racao: 13, minerio_ferro: 55, minerio_cristal: 21, pedra_promocao: 12, pocao: 0, pergaminho: 0 });
+    expect(s).not.toHaveProperty('invasion');
+    expect(s.lastResult).toBeNull();
+    expect(s.dungeons).toEqual({ day: '', runs: {}, best: {} });
+    expect(s.heroes.every((h) => h.infusions === 0)).toBe(true);
+    const moved = s.operations.active[0];
+    const gifts = [{ at: op.startedAt + 50 * MIN, item: 'racao' as const, targetId: null }];
+    expect(moved).toEqual({ ...op, gifts });
+    expect(operationTimeline(moved, moved.endsAt)).toEqual(operationTimeline({ ...op, gifts }, op.endsAt));
+  });
+
+  it('heróis, Códice, Disciplina, Maestria, feitos, cicatrizes e prédios ficam intactos', () => {
+    const { raw, base } = save();
+    const s = normalizeState(raw);
+    expect(s.heroes).toEqual(base.heroes);
+    for (const k of ['codex', 'discipline', 'bonds', 'island', 'tower', 'memorial', 'relics', 'missions', 'settings', 'gacha', 'powers'] as const) expect(s[k]).toEqual(normalizeState(JSON.parse(JSON.stringify(base)))[k]);
+    expect(s.master).toEqual(base.master);
+    expect(s.discipline.log).toEqual({ '2026-06': { d1: 'c' } });
+    expect(s.codex.entries).toHaveProperty('1');
+  });
+
+  it('abre com um só aviso, promove quem está no máximo e reabre igual', () => {
+    const s = bootState(save().raw, NOW);
+    expect(s.log.filter((l) => l.text.startsWith('Atualização 6.0'))).toHaveLength(1);
+    expect(promoteError(s, 'h0')).toBeNull();
+    expect(promote(s, 'h0').heroes[0].rarity).toBe(3);
+    const again = bootState(JSON.parse(JSON.stringify(s)), NOW);
+    expect(again.inventory).toEqual(s.inventory);
+    expect(again.log.filter((l) => l.text.startsWith('Atualização 6.0'))).toHaveLength(1);
+  });
+});
