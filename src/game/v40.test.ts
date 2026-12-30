@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { simulateDefense as simulateDefenseR } from './invasion/defense';
+import { mulberry32 as mulberry32R } from './rng';
+import { gainHeroXp as gainHeroXpR, generateHero as generateHeroR, heroXpToNext as heroXpToNextR } from './heroes';
 import type { GameState, Hero } from '../types';
 import { SAVE_VERSION, createInitialState, normalizeState } from './state';
 import { bootState } from './boot';
@@ -287,5 +290,25 @@ describe('migração v4 → v5', () => {
     expect(again.items).toEqual(done.items);
     expect(again.settings.graphics).toBe('baixo');
     expect(again.powers).toEqual({ lastUsed: { chuva: 5 } });
+  });
+});
+
+describe('invasões no mapa maior (revisão da V4)', () => {
+  const toLv = (lv: number) => { let x = 0; for (let l = 1; l < lv; l++) x += heroXpToNextR(l); return x; };
+  const squad = (n: number, lvl: number, rarity: number, seed: number) => {
+    const rng = mulberry32R(seed);
+    const cls = ['escudeiro', 'guerreiro', 'arqueiro', 'mago', 'assassino'] as const;
+    return Array.from({ length: n }, (_, i) =>
+      gainHeroXpR({ ...generateHeroR(rng, rarity as 1, new Set(), 0, cls[i]), traits: ['sortudo', 'teimoso'] as never, levelCap: 80 }, toLv(lvl)).hero,
+    );
+  };
+  const wins = (n: number, lvl: number, rarity: number, level: number) =>
+    Array.from({ length: 12 }, (_, s) => simulateDefenseR(squad(n, lvl, rarity, s), { level, difficulty: 'inferno', buildings: ['training', 'library', 'kitchen', 'forge'] }, s).victory).filter(Boolean).length;
+
+  it('grupo fraco continua perdendo a Fenda do nível 5 no Inferno (como na V3)', () => {
+    expect(wins(3, 8, 3, 5)).toBeLessThanOrEqual(4);
+  });
+  it('grupo preparado continua vencendo', () => {
+    expect(wins(4, 20, 3, 5)).toBe(12);
   });
 });

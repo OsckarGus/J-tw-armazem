@@ -5,7 +5,13 @@ import { DIFFICULTIES, ENEMY_BASE, type Difficulty } from '../../data/difficulty
 import { effectiveStats } from '../heroes';
 import { floorScale } from '../tower';
 import { chapterIndexOf } from '../towerLore';
-import { DEFENSE_MAP } from '../islandMap';
+import { DEFENSE_MAP, ISLAND_W } from '../islandMap';
+
+/**
+ * A ilha da V4.0 é 1,5x maior que a da V3 (320 px). Velocidades e alcances escalam junto,
+ * para que a horda leve o mesmo tempo para chegar aos prédios (mesmo balanceamento da V3).
+ */
+const MAP_SCALE = ISLAND_W / 320;
 import { mulberry32, randRange, type Rng } from '../rng';
 
 /** Alvos e portal vêm do mapa compartilhado da ilha. */
@@ -95,9 +101,9 @@ export class DefenseEngine {
       const a = (i / Math.max(1, heroes.length)) * Math.PI * 2;
       this.units.push({
         id: `d${this.id++}`, side: 'hero', heroId: h.id,
-        x: DEFENSE_MAP.rally.x + Math.cos(a) * 18, y: DEFENSE_MAP.rally.y + Math.sin(a) * 12,
+        x: DEFENSE_MAP.rally.x + Math.cos(a) * 18 * MAP_SCALE, y: DEFENSE_MAP.rally.y + Math.sin(a) * 12 * MAP_SCALE,
         hp: st.hp, maxHp: st.hp, atk: h.heroClass === 'mago' ? Math.max(st.atk, st.int) : st.atk, def: st.def,
-        range: ranged ? 60 : 11, speed: 34, cd: this.rng(), rate: 1.3 * (12 / (12 + st.agi)),
+        range: (ranged ? 60 : 11) * MAP_SCALE, speed: 34 * MAP_SCALE, cd: this.rng(), rate: 1.3 * (12 / (12 + st.agi)),
         down: false, attackT: 0, hurtT: 0, facing: 1,
       });
     });
@@ -120,9 +126,9 @@ export class DefenseEngine {
       const hp = d.hp * this.scale * this.diff.hp * ENEMY_BASE.hp * (1 + 0.15 * this.wave);
       this.units.push({
         id: `d${this.id++}`, side: 'enemy', kind,
-        x: DEFENSE_MAP.portal.x + randRange(this.rng, -14, 14), y: DEFENSE_MAP.portal.y + 8 + randRange(this.rng, 0, 10),
+        x: DEFENSE_MAP.portal.x + randRange(this.rng, -14, 14) * MAP_SCALE, y: DEFENSE_MAP.portal.y + (8 + randRange(this.rng, 0, 10)) * MAP_SCALE,
         hp, maxHp: hp, atk: d.atk * this.scale * this.diff.atk * ENEMY_BASE.atk, def: d.def * Math.sqrt(this.scale),
-        range: d.range > 30 ? 40 : 10, speed: 14 + d.speed * 0.35, cd: this.rng() * 1.5, rate: 1.5 * (12 / (12 + d.agi + this.diff.agi)),
+        range: (d.range > 30 ? 40 : 10) * MAP_SCALE, speed: (14 + d.speed * 0.35) * MAP_SCALE, cd: this.rng() * 1.5, rate: 1.5 * (12 / (12 + d.agi + this.diff.agi)),
         down: false, attackT: 0, hurtT: 0, facing: 1,
         target: targets.length ? targets[(i + this.wave) % targets.length].id : undefined,
       });
@@ -184,7 +190,7 @@ export class DefenseEngine {
       if (!t) {
         tx = DEFENSE_MAP.rally.x;
         ty = DEFENSE_MAP.rally.y;
-        range = 20;
+        range = 20 * MAP_SCALE;
       } else {
         tx = t.unit.x;
         ty = t.unit.y;
@@ -195,14 +201,14 @@ export class DefenseEngine {
       const h = this.nearestUnit(u, 'hero');
       const standing = this.buildings.filter((x) => x.hp > 0);
       const b = standing.find((x) => x.id === u.target) ?? standing.sort((p, q) => Math.hypot(p.x - u.x, p.y - u.y) - Math.hypot(q.x - u.x, q.y - u.y))[0];
-      if (h && h.dist < 28) {
+      if (h && h.dist < 28 * MAP_SCALE) {
         tx = h.unit.x;
         ty = h.unit.y;
         attack = () => this.damage(h.unit, u.atk);
       } else if (b) {
         tx = b.x;
         ty = b.y;
-        range = u.range + 10;
+        range = u.range + 10 * MAP_SCALE;
         attack = () => this.damageBuilding(b, u.atk);
       } else return;
     }
