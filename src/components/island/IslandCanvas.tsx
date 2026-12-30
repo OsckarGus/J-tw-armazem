@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import type { BuildingId } from '../../types';
 import { useGame } from '../../store/GameProvider';
 import { IslandScene } from '../../render/island/IslandScene';
+import { powerError } from '../../game/powers';
+import type { MasterTool } from './MasterToolbar';
 import { ISLAND_H, ISLAND_W } from '../../render/island/layout';
 
 import type { DefenseEngine } from '../../game/invasion/defense';
@@ -9,22 +11,27 @@ import type { DefenseEngine } from '../../game/invasion/defense';
 interface Props {
   defense?: DefenseEngine | null;
   onDefenseEnd?: (e: DefenseEngine) => void;
+  tool: MasterTool;
+  /** Poder usado: a ilha volta para a Mão. */
+  onToolDone: () => void;
   onHeroClick: (id: string) => void;
   onAssign: (heroId: string, building: BuildingId) => void;
   onBuildingClick: (b: BuildingId) => void;
   onMarchDone: () => void;
 }
 
-const DRAG_THRESHOLD = 4;
+const DRAG_THRESHOLD = 6;
 
-export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDone, defense = null, onDefenseEnd }: Props) {
-  const { stateRef } = useGame();
+export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDone, defense = null, onDefenseEnd, tool, onToolDone }: Props) {
+  const { stateRef, dispatch } = useGame();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<IslandScene | null>(null);
   const cb = useRef({ onHeroClick, onAssign, onBuildingClick, onMarchDone, onDefenseEnd });
   cb.current = { onHeroClick, onAssign, onBuildingClick, onMarchDone, onDefenseEnd };
   const defenseRef = useRef(defense);
   defenseRef.current = defense;
+  const toolRef = useRef(tool);
+  toolRef.current = tool;
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -38,6 +45,7 @@ export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDo
       last = now;
       const d = defenseRef.current;
       scene.defense = d;
+      scene.tool = toolRef.current;
       if (d && !d.done) {
         d.update(dt);
         if (d.done) setTimeout(() => cb.current.onDefenseEnd?.(d), 2200);
@@ -58,10 +66,25 @@ export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDo
     return { x: ((e.clientX - r.left) / r.width) * ISLAND_W, y: ((e.clientY - r.top) / r.height) * ISLAND_H };
   };
 
+  /** Bênção no herói tocado; Chuva em qualquer ponto da ilha. */
+  const usePowerAt = (s: IslandScene, p: { x: number; y: number }) => {
+    const id = toolRef.current;
+    if (id === 'mao') return;
+    const target = id === 'bencao' ? (s.agents.hitTest(p.x, p.y)?.id ?? null) : null;
+    const err = powerError(stateRef.current, id, target, Date.now());
+    if (err) return s.say(p.x, p.y, err);
+    dispatch({ type: 'USE_POWER', id, targetId: target });
+    if (target) s.bless(target);
+    else s.rain();
+    onToolDone();
+  };
+
   const onDown = (e: React.PointerEvent) => {
     const s = sceneRef.current;
     if (!s || defenseRef.current) return;
     const p = toWorld(e);
+    s.pointer = { ...p, down: true };
+    if (toolRef.current !== 'mao') return usePowerAt(s, p);
     const a = s.agents.hitTest(p.x, p.y);
     press.current = { id: a?.id ?? null, x: p.x, y: p.y, dragging: false };
     canvasRef.current!.setPointerCapture(e.pointerId);
@@ -72,10 +95,10 @@ export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDo
     if (!s) return;
     const p = toWorld(e);
     const pr = press.current;
+    s.pointer = { ...p, down: !!pr };
     if (!pr) {
       const a = s.agents.hitTest(p.x, p.y);
       s.hoverId = a?.id ?? null;
-      canvasRef.current!.style.cursor = a ? 'grab' : s.buildingAt(p.x, p.y) ? 'pointer' : 'default';
       return;
     }
     if (pr.id && !pr.dragging && Math.hypot(p.x - pr.x, p.y - pr.y) > DRAG_THRESHOLD) {
@@ -86,7 +109,6 @@ export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDo
       s.heldPos = { x: p.x, y: p.y + 4 };
       s.dropTarget = s.buildingAt(p.x, p.y);
       s.hoverId = pr.id;
-      canvasRef.current!.style.cursor = 'grabbing';
     }
   };
 
@@ -94,15 +116,24 @@ export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDo
     const s = sceneRef.current;
     const pr = press.current;
     press.current = null;
+    if (s) s.pointer = e.pointerType === 'mouse' ? { ...toWorld(e), down: false } : null;
     if (!s || !pr) return;
     const p = toWorld(e);
     if (pr.dragging && pr.id) {
       const target = s.buildingAt(p.x, p.y);
+      const damaged = !!target && !!stateRef.current.invasion.damaged[target];
       s.agents.drop(pr.id, p.x, p.y + 4);
       s.heldId = null;
       s.heldPos = null;
       s.dropTarget = null;
-      if (target) cb.current.onAssign(pr.id, target);
+      if (target && damaged) s.say(p.x, p.y, 'Em reparo');
+      else if (target && (stateRef.current.heroes.find((h) => h.id === pr.id)?.energy ?? 0) < 5) {
+        s.say(p.x, p.y, 'Exausto demais');
+        cb.current.onAssign(pr.id, target);
+      } else if (target) {
+        cb.current.onAssign(pr.id, target);
+        s.accept(pr.id, target);
+      }
       return;
     }
     if (pr.id) cb.current.onHeroClick(pr.id);
@@ -116,6 +147,7 @@ export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDo
     const s = sceneRef.current;
     const pr = press.current;
     press.current = null;
+    if (s) s.pointer = null;
     if (s && pr?.dragging && pr.id) {
       const a = s.agents.agents.get(pr.id);
       s.agents.drop(pr.id, a?.x ?? 0, a?.y ?? 0);
@@ -130,12 +162,17 @@ export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDo
       ref={canvasRef}
       width={ISLAND_W}
       height={ISLAND_H}
-      className="pixel block aspect-[4/3] w-full touch-none rounded-xl border border-ink-700 bg-[#1e5296]"
+      className="pixel block aspect-[4/3] w-full cursor-none touch-none rounded-xl border border-ink-700 bg-[#1e5296]"
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
       onPointerCancel={onCancel}
-      onPointerLeave={() => sceneRef.current && !press.current && (sceneRef.current.hoverId = null)}
+      onPointerLeave={() => {
+        const s = sceneRef.current;
+        if (!s || press.current) return;
+        s.hoverId = null;
+        s.pointer = null;
+      }}
     />
   );
 }

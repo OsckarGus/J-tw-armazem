@@ -1,13 +1,16 @@
 import type { BattleEngine, BattleEvent, Unit } from '../game/battle/engine';
-import { gearOf, heroSprite, type Pose } from './heroSprite';
+import { attackFrame, castFrame, drawWeaponQuality, gearOf, heroSprite, trailColor, type Anim } from './heroSprite';
 import { drawAura } from './aura';
 import { monsterSprite } from './monsterSprite';
 import { Particles } from './particles';
 import { ARENA_H, ARENA_W, BiomeScenery } from './biomes';
 import { CHAPTERS } from '../game/towerLore';
 import { shade } from './palette';
+import { LightLayer, prefersReducedMotion, type GraphicsQuality } from './lighting';
 
 export { ARENA_W, ARENA_H };
+/** O canvas tem o dobro da resolução lógica: chefes em escala 1,5 continuam nítidos. */
+export const ARENA_SCALE = 2;
 
 
 interface Floater {
@@ -27,6 +30,20 @@ interface Ring {
   t: number;
 }
 
+/** Escurece as bordas; pintada uma vez por andar. */
+function makeVignette(edge: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = ARENA_W;
+  c.height = ARENA_H;
+  const ctx = c.getContext('2d')!;
+  const v = ctx.createRadialGradient(ARENA_W / 2, ARENA_H / 2, 60, ARENA_W / 2, ARENA_H / 2, 200);
+  v.addColorStop(0, 'rgba(0,0,0,0)');
+  v.addColorStop(1, `rgba(0,0,0,${edge})`);
+  ctx.fillStyle = v;
+  ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+  return c;
+}
+
 /** Desenha a arena e transforma eventos do motor em efeitos visuais. */
 export class DungeonRenderer {
   private scenery: BiomeScenery;
@@ -40,13 +57,56 @@ export class DungeonRenderer {
   private redFlash = 0;
   private lastWalk = new Map<string, number>();
   private graves: { x: number; y: number; name: string }[] = [];
+  /** Clarões curtos (críticos, áreas, conjurações), em coordenadas do mundo. */
+  private flashes: { x: number; y: number; r: number; color: string; t: number; dur: number }[] = [];
+  /** Só existe na qualidade alta; criada uma vez por andar. */
+  private lights: LightLayer | null;
+  private vignette: HTMLCanvasElement;
+  private calm = prefersReducedMotion();
   t = 0;
 
-  constructor(private eng: BattleEngine) {
+  constructor(private eng: BattleEngine, quality: GraphicsQuality = 'alto') {
     const ch = CHAPTERS[eng.cfg.chapter];
-    this.scenery = new BiomeScenery(ch.biome);
+    this.scenery = new BiomeScenery(ch.biome, quality);
+    this.lights = quality === 'alto' ? new LightLayer(ARENA_W, ARENA_H) : null;
+    this.vignette = makeVignette(quality === 'alto' ? 0.35 : 0.6);
+    this.particles.density = quality === 'alto' ? 1 : 0.5;
     this.accent = this.scenery.def.accent;
     this.banner = { text: `ANDAR ${eng.cfg.floor}`, sub: ch.title, color: this.accent, t: 0 };
+  }
+
+  private flash(x: number, y: number, r: number, color: string, dur = 0.3) {
+    if (this.lights) this.flashes.push({ x, y, r, color, t: 0, dur });
+  }
+
+  /** Escuridão do bioma furada pelas luzes do cenário, do grupo e da magia. */
+  private composeLights(ctx: CanvasRenderingContext2D, cam: number, dt: number) {
+    const L = this.lights;
+    if (!L) return;
+    const { ambient, darkness, torch } = this.scenery.def.light;
+    L.begin(ambient, darkness);
+    for (const l of this.scenery.lights) L.add(l, this.t);
+    // lanterna do grupo: a ação nunca fica no breu
+    const alive = this.eng.heroes.filter((h) => !h.dead);
+    if (alive.length) {
+      const cx = alive.reduce((s, h) => s + h.x, 0) / alive.length - cam;
+      L.add({ x: cx + 24, y: 134, r: 110, color: '#000000', intensity: 0.5 }, this.t);
+    }
+    for (const u of this.eng.units) {
+      if (u.dead) continue;
+      const casting = u.castT > 0;
+      const r = casting ? 34 : u.boss ? 40 : 20;
+      L.add({ x: u.x - cam, y: u.y - (u.boss ? 22 : 11), r, color: u.boss ? torch : '#000000', intensity: casting ? 0.8 : 0.55 }, this.t);
+    }
+    for (const h of alive) if (h.hero?.equipment.weapon.quality === 'lendaria') L.add({ x: h.x + 6 - cam, y: h.y - 10, r: 24, color: '#fde047', intensity: 0.6, flicker: 0.06 }, this.t);
+    for (const p of this.eng.projectiles) if (p.magic) L.add({ x: p.x - cam, y: p.y, r: 20, color: p.color, intensity: 0.9 }, this.t);
+    for (const f of this.flashes) {
+      f.t += dt;
+      const k = Math.max(0, 1 - f.t / f.dur);
+      L.add({ x: f.x - cam, y: f.y, r: f.r * (0.6 + 0.4 * k), color: f.color, intensity: k }, this.t);
+    }
+    this.flashes = this.flashes.filter((f) => f.t < f.dur);
+    L.composite(ctx);
   }
 
   private consume(events: BattleEvent[]) {
@@ -55,7 +115,10 @@ export class DungeonRenderer {
         case 'damage':
           this.floaters.push({ x: e.x, y: e.y, text: e.crit ? `${e.amount}!` : String(e.amount), color: e.side === 'hero' ? '#f87171' : e.crit ? '#fde047' : '#f8fafc', t: 0, big: e.crit });
           this.particles.emit(e.x, e.y + 6, e.crit ? 8 : 3, e.side === 'hero' ? ['#ef4444', '#b91c1c'] : ['#ffffff', '#fde68a'], { speed: 40, life: 0.35 });
-          if (e.crit) this.shake = Math.max(this.shake, 0.12);
+          if (e.crit) {
+            this.shake = Math.max(this.shake, 0.12);
+            this.flash(e.x, e.y + 8, 30, '#fde047', 0.22);
+          }
           break;
         case 'heal':
           this.floaters.push({ x: e.x, y: e.y, text: `+${e.amount}`, color: '#4ade80', t: 0, big: false });
@@ -66,11 +129,13 @@ export class DungeonRenderer {
           break;
         case 'aoe':
           this.rings.push({ x: e.x, y: e.y, r: e.radius, color: e.color, t: 0 });
+          this.flash(e.x, e.y - 6, e.radius * 1.5 + 14, e.color, 0.45);
           this.particles.emit(e.x, e.y, 30, [e.color, '#ffffff'], { speed: 90, life: 0.5 });
           this.shake = Math.max(this.shake, 0.25);
           break;
         case 'cast':
           this.casts.push({ unit: e.unit, name: e.skill.name, color: e.skill.color, t: 0 });
+          this.flash(e.unit.x, e.unit.y - 12, 36, e.skill.color, 0.45);
           this.particles.emit(e.unit.x, e.unit.y - 10, 10, [e.skill.color, '#ffffff'], { speed: 30, life: 0.5 });
           break;
         case 'death':
@@ -86,6 +151,7 @@ export class DungeonRenderer {
           break;
         case 'bossSkill':
           this.casts.push({ unit: e.unit, name: e.name, color: e.color, t: 0 });
+          this.flash(e.unit.x, e.unit.y - 20, 60, e.color, 0.6);
           this.particles.emit(e.unit.x, e.unit.y - 20, 18, [e.color, '#ffffff'], { speed: 50, life: 0.6 });
           break;
         case 'order':
@@ -129,8 +195,9 @@ export class DungeonRenderer {
     const cam = this.eng.camX;
 
     ctx.save();
+    ctx.setTransform(ARENA_SCALE, 0, 0, ARENA_SCALE, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    if (this.shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * 6 * this.shake), Math.round((Math.random() - 0.5) * 6 * this.shake));
+    if (this.shake > 0 && !this.calm) ctx.translate(Math.round((Math.random() - 0.5) * 6 * this.shake), Math.round((Math.random() - 0.5) * 6 * this.shake));
     ctx.fillStyle = '#05060a';
     ctx.fillRect(-6, -6, ARENA_W + 12, ARENA_H + 12);
 
@@ -164,7 +231,7 @@ export class DungeonRenderer {
       const f = this.eng.focusTarget();
       if (f) {
         const fx = Math.round(f.x - cam);
-        const fy = Math.round(f.y - (f.boss || f.elite ? 40 : 28));
+        const fy = Math.round(f.y - (f.boss ? 52 : 30));
         const pulse = Math.floor(this.t * 6) % 2;
         ctx.fillStyle = '#f97316';
         ctx.fillRect(fx - 4 - pulse, fy, 3, 1);
@@ -197,6 +264,17 @@ export class DungeonRenderer {
 
     this.particles.draw(ctx, cam, 0);
     this.scenery.drawAmbient(ctx);
+    this.composeLights(ctx, cam, dt);
+
+    // vinheta, antes dos textos (mais leve quando há iluminação)
+    ctx.drawImage(this.vignette, 0, 0, ARENA_W, ARENA_H);
+    if (this.redFlash > 0) {
+      ctx.fillStyle = `rgba(220,38,38,${this.redFlash * 0.35})`;
+      ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+    }
+
+    // daqui em diante é HUD: nada escurece
+    for (const u of units) this.drawUnitBar(ctx, u, cam);
 
     // números flutuantes
     ctx.textAlign = 'center';
@@ -225,17 +303,6 @@ export class DungeonRenderer {
 
     this.drawBossBar(ctx);
     this.drawBanner(ctx, dt);
-
-    // vinheta
-    const v = ctx.createRadialGradient(ARENA_W / 2, ARENA_H / 2, 60, ARENA_W / 2, ARENA_H / 2, 200);
-    v.addColorStop(0, 'rgba(0,0,0,0)');
-    v.addColorStop(1, 'rgba(0,0,0,0.6)');
-    ctx.fillStyle = v;
-    ctx.fillRect(0, 0, ARENA_W, ARENA_H);
-    if (this.redFlash > 0) {
-      ctx.fillStyle = `rgba(220,38,38,${this.redFlash * 0.35})`;
-      ctx.fillRect(0, 0, ARENA_W, ARENA_H);
-    }
     ctx.restore();
   }
 
@@ -253,36 +320,37 @@ export class DungeonRenderer {
       }
     }
 
-    const scale = u.boss || u.elite ? 3 : 2;
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.fillRect(sx - 5 * scale, sy - 1, 10 * scale, 3);
+    const scale = u.boss ? 1.5 : 1;
+    this.drawShadow(ctx, sx, sy, u.boss ? 36 : 20);
+    if (u.elite && !u.dead) this.drawEliteRing(ctx, sx, sy);
 
     let spr: HTMLCanvasElement;
-    let w: number;
-    let h: number;
+    const walking = u.walkT !== (this.lastWalk.get(u.id) ?? 0);
+    this.lastWalk.set(u.id, u.walkT);
+    const { anim, frame } = this.animOf(u, walking);
     if (u.hero) {
-      const prev = this.lastWalk.get(u.id) ?? 0;
-      const walking = u.walkT !== prev;
-      this.lastWalk.set(u.id, u.walkT);
-      const pose: Pose = u.dead ? 'stand' : u.attackT > 0 || u.castT > 0 ? 'attack' : walking ? (Math.floor(u.walkT / 0.14) % 2 ? 'walk' : 'stand') : 'stand';
-      spr = heroSprite(u.hero.appearance, u.hero.heroClass, { size: 12, pose, gray: u.dead && u.deathT > 0.15, gear: gearOf(u.hero) });
-      w = 12;
-      h = 12;
+      const blink = !u.dead && (this.t + u.formX) % 3.7 < 0.12;
+      spr = heroSprite(u.hero.appearance, u.hero.heroClass, { size: 24, anim, frame, blink, gray: u.dead && u.deathT > 0.15, gear: gearOf(u.hero) });
     } else if (u.echo) {
-      spr = heroSprite(u.echo.appearance, u.echo.heroClass, { size: 12, pose: u.attackT > 0 ? 'attack' : 'stand', gray: true });
-      w = 12;
-      h = 12;
+      spr = heroSprite(u.echo.appearance, u.echo.heroClass, { size: 24, anim, frame, gray: true });
     } else {
-      spr = monsterSprite(u.monster!, this.eng.cfg.chapter, u.hurtT > 0.1 || (u.dead && u.deathT < 0.15));
-      w = spr.width;
-      h = spr.height;
+      const strike = !u.dead && (u.attackT > 0 || u.castT > 0);
+      const beat = Math.floor((this.t + u.x * 0.01) / (walking ? 0.16 : 0.35));
+      spr = monsterSprite(u.monster!, this.eng.cfg.chapter, u.hurtT > (u.boss ? 0.15 : 0.1) || (u.dead && u.deathT < 0.15), strike ? 'attack' : 'idle', beat);
     }
+    const w = spr.width;
+    const h = spr.height;
 
-    if (u.hero && !u.dead) drawAura(ctx, u.hero.rarity, sx, sy, this.t, scale);
+    if (u.hero && !u.dead) drawAura(ctx, u.hero.rarity, sx, sy, this.t, 24);
     // aura de conjuração
     if (u.castT > 0 && !u.dead) {
-      ctx.fillStyle = 'rgba(192,132,252,0.25)';
-      ctx.fillRect(sx - 8 * (scale / 2) - 2, sy - h * scale, 16 * (scale / 2) + 4, h * scale);
+      // círculo de runas girando no chão
+      const r = (w * scale) / 2 + 2;
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2 + this.t * 3;
+        ctx.fillStyle = i % 4 ? 'rgba(192,132,252,0.75)' : '#f5d0fe';
+        ctx.fillRect(Math.round(sx + Math.cos(a) * r), Math.round(sy - 1 + Math.sin(a) * r * 0.35), i % 4 ? 1 : 2, 1);
+      }
     }
     // eco: brilho fantasmagórico; reflexo: espelho
     if (u.echo && !u.dead) {
@@ -300,7 +368,7 @@ export class DungeonRenderer {
     }
 
     ctx.save();
-    const lunge = u.attackT > 0 ? (u.side === 'hero' ? 2 : -2) : 0;
+    const lunge = u.attackT > 0 ? (u.side === 'hero' ? 4 : -3) : 0;
     ctx.translate(sx + lunge, sy);
     if (u.dead && u.side === 'hero') {
       // queda dramática
@@ -312,8 +380,9 @@ export class DungeonRenderer {
     if (u.side === 'enemy') ctx.scale(-1, 1);
     if (u.hero && u.hurtT > 0) ctx.globalAlpha = 0.55;
     if (u.fleeing) ctx.scale(-1, 1);
-    const bob = !u.dead && !u.hero ? (Math.floor((this.t + u.x * 0.01) / 0.3) % 2) : 0;
-    ctx.drawImage(spr, Math.round((-w * scale) / 2), -h * scale + bob, w * scale, h * scale);
+    if (u.attackT > 0 && !u.dead && (u.hero || u.echo)) this.drawTrail(ctx, u);
+    ctx.drawImage(spr, (-w * scale) / 2, -h * scale + 1, w * scale, h * scale);
+    if (u.hero && !u.dead) drawWeaponQuality(ctx, spr, u.hero.equipment.weapon.quality, -w / 2, -h + 1, this.t + u.formX);
     ctx.restore();
     ctx.globalAlpha = 1;
 
@@ -331,27 +400,99 @@ export class DungeonRenderer {
       ctx.fillRect(sx + 1, ay + 1, 1, 1);
       ctx.globalAlpha = 1;
     }
+  }
 
-    // barra de vida
-    if (!u.dead && !u.boss) {
-      const bw = u.hero ? 18 : 16;
-      const by = sy - h * scale - 5;
-      ctx.fillStyle = '#0b0b12';
-      ctx.fillRect(sx - bw / 2 - 1, by - 1, bw + 2, 4);
-      ctx.fillStyle = '#3f1d1d';
-      ctx.fillRect(sx - bw / 2, by, bw, 2);
-      const pct = u.hp / u.maxHp;
-      ctx.fillStyle = u.side === 'hero' ? (pct > 0.5 ? '#22c55e' : pct > 0.25 ? '#facc15' : '#ef4444') : '#ef4444';
-      ctx.fillRect(sx - bw / 2, by, Math.ceil(bw * pct), 2);
-      if (u.shield > 1) {
-        ctx.fillStyle = '#bfdbfe';
-        ctx.fillRect(sx - bw / 2, by - 1, Math.min(bw, Math.ceil(bw * (u.shield / u.maxHp))), 1);
+  /** Barra de vida, desenhada depois da iluminação. */
+  private drawUnitBar(ctx: CanvasRenderingContext2D, u: Unit, cam: number) {
+    if (u.dead || u.boss) return;
+    const sx = Math.round(u.x - cam);
+    if (sx < -60 || sx > ARENA_W + 60) return;
+    const bw = u.hero ? 18 : 16;
+    const by = Math.round(u.y) - 29;
+    ctx.fillStyle = '#0b0b12';
+    ctx.fillRect(sx - bw / 2 - 1, by - 1, bw + 2, 4);
+    ctx.fillStyle = '#3f1d1d';
+    ctx.fillRect(sx - bw / 2, by, bw, 2);
+    const pct = u.hp / u.maxHp;
+    ctx.fillStyle = u.side === 'hero' ? (pct > 0.5 ? '#22c55e' : pct > 0.25 ? '#facc15' : '#ef4444') : '#ef4444';
+    ctx.fillRect(sx - bw / 2, by, Math.ceil(bw * pct), 2);
+    if (u.shield > 1) {
+      ctx.fillStyle = '#bfdbfe';
+      ctx.fillRect(sx - bw / 2, by - 1, Math.min(bw, Math.ceil(bw * (u.shield / u.maxHp))), 1);
+    }
+    if (u.poison) {
+      ctx.fillStyle = '#84cc16';
+      ctx.fillRect(sx + bw / 2 + 2, by, 2, 2);
+    }
+  }
+
+  /** Sombra em elipse achatada, projetada para o lado oposto à luz de cenário mais próxima. */
+  private drawShadow(ctx: CanvasRenderingContext2D, x: number, y: number, w: number) {
+    let off = 0;
+    let best = 130;
+    for (const l of this.scenery.lights) {
+      const d = Math.abs(l.x - x);
+      // só luzes de parede projetam (as do chão iluminam por baixo)
+      if (l.y > 100 || d >= best) continue;
+      best = d;
+      off = (x >= l.x ? 1 : -1) * Math.min(4, 2 + d / 30);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    const cx = Math.round(x + off);
+    for (const [dy, k] of [[-2, 0.55], [-1, 0.85], [0, 1], [1, 0.8], [2, 0.45]]) {
+      const rw = Math.round(w * k);
+      ctx.fillRect(cx - Math.round(rw / 2), y + dy, rw, 1);
+    }
+  }
+
+  /** Animação do herói (ou eco) conforme o estado da unidade no motor. */
+  private animOf(u: Unit, walking: boolean): { anim: Anim; frame: number } {
+    if (u.dead) return { anim: 'idle', frame: 0 };
+    if (u.castT > 0) return { anim: 'cast', frame: castFrame(u.castT) };
+    if (u.attackT > 0) return { anim: 'attack', frame: attackFrame(u.attackT) };
+    if (walking) return { anim: 'walk', frame: Math.floor(u.walkT / 0.12) };
+    return { anim: 'idle', frame: Math.floor((this.t + u.formX * 0.03) / 0.3) };
+  }
+
+  /** Rastro do golpe, já no espaço da unidade (x para a frente). Some conforme `attackT` acaba. */
+  private drawTrail(ctx: CanvasRenderingContext2D, u: Unit) {
+    const cls = u.hero?.heroClass ?? u.echo!.heroClass;
+    const k = Math.min(1, 1 - u.attackT / 0.25);
+    const base = ctx.globalAlpha;
+    ctx.fillStyle = trailColor(cls, u.hero && gearOf(u.hero));
+    if (cls === 'arqueiro') {
+      // arco não corta: risco da flecha saindo
+      for (let i = 0; i < 12; i++) {
+        ctx.globalAlpha = base * (1 - k) * (i / 12) * 0.8;
+        ctx.fillRect(6 + i, -12, 1, 1);
       }
-      if (u.poison) {
-        ctx.fillStyle = '#84cc16';
-        ctx.fillRect(sx + bw / 2 + 2, by, 2, 2);
+    } else {
+      // arco de 4 px de largura, de trás da cabeça até a frente dos pés
+      const sweep = -2.2 + Math.min(1, k * 1.8) * 2.7;
+      const steps = 26;
+      for (let i = 0; i < steps; i++) {
+        const back = i / steps;
+        const a = sweep - back * 1.9;
+        if (a < -2.2) break;
+        const width = Math.max(1, Math.round(4 * (1 - back)));
+        for (let r = 0; r < width; r++) {
+          ctx.globalAlpha = base * (1 - back) * (1 - k * 0.5) * (r === 0 ? 1 : 0.7);
+          ctx.fillRect(Math.round(1 + Math.cos(a) * (15 - r)), Math.round(-10 + Math.sin(a) * (13 - r)), 1, 1);
+        }
       }
     }
+    ctx.globalAlpha = base;
+  }
+
+  /** Elites usam a mesma escala dos comuns: um anel âmbar no chão os destaca. */
+  private drawEliteRing(ctx: CanvasRenderingContext2D, x: number, y: number) {
+    ctx.fillStyle = '#f59e0b';
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2 + this.t;
+      ctx.globalAlpha = 0.45 + 0.4 * Math.sin(this.t * 5 + i);
+      ctx.fillRect(Math.round(x + Math.cos(a) * 15), Math.round(y + Math.sin(a) * 5), 2, 1);
+    }
+    ctx.globalAlpha = 1;
   }
 
   private drawGrave(ctx: CanvasRenderingContext2D, x: number, y: number) {

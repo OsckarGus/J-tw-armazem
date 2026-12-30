@@ -26,6 +26,15 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
     );
   }
 
+  if (raw && (raw.version ?? 1) < 5) {
+    s = addLog(
+      s,
+      'Atualização 4.0 instalada: heróis e monstros redesenhados e animados, luz dinâmica na Torre, ilha maior com rio e noite, poderes da Mão do Mestre (Bênção e Chuva) e têmpera na Forja com 4 qualidades. Se o celular travar, mude a Qualidade gráfica na aba Save.',
+      'system',
+      now,
+    );
+  }
+
   const { state, summary } = advanceTime(s, now);
   s = state;
   if (raw && summary.minutes >= 5) {

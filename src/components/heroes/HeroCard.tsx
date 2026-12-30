@@ -43,7 +43,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
               style={{ borderColor: hero.alive ? r.color : '#3f3f46' }}
             >
               <div className="flex justify-center">
-                <HeroAvatar appearance={hero.appearance} heroClass={hero.heroClass} gear={gearOf(hero)} rarity={hero.rarity} scale={12} animated={hero.alive} gray={!hero.alive} glow={hero.alive ? r.color : undefined} className="max-w-full" />
+                <HeroAvatar appearance={hero.appearance} heroClass={hero.heroClass} gear={gearOf(hero)} rarity={hero.rarity} scale={6} animated={hero.alive} gray={!hero.alive} glow={hero.alive ? r.color : undefined} className="max-w-full" />
               </div>
               <div className="absolute top-2 left-2 chip" style={{ color: r.color }}>{r.label}</div>
               {!hero.alive && <div className="absolute inset-x-0 bottom-3 text-center font-mono text-sm font-bold tracking-[0.3em] text-red-400">✝ MORTO</div>}

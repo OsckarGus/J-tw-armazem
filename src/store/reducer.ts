@@ -1,10 +1,10 @@
-import type { BuildingId, ExpeditionResult, GameState, Hero, Pillar, SummonSource } from '../types';
+import type { BuildingId, ExpeditionResult, GameState, Hero, ItemQuality, Pillar, PowerId, SummonSource } from '../types';
 import { synthesize, type SynthOp } from '../game/synthesis';
 import type { Difficulty } from '../data/difficulty';
 import { resolveDefense, startDefense, startRepair } from '../game/invasion/invasion';
 import { investMastery, respecMastery, type MasteryId } from '../game/mastery';
 import { worldTick } from '../game/worldTick';
-import { cancelForgeJob, equipItem, equipRelic, startForgeJob, unequipRelic } from '../game/forge';
+import { cancelForgeJob, equipItem, equipRelic, startForgeJob, unequipRelic, upgradeItem } from '../game/forge';
 import { addPersonalMission, completePersonalMission, removePersonalMission, spendMasterEnergy } from '../game/personal';
 import { applyDiagnosis, type Answers } from '../game/master';
 import { completeMission, ensureDailyMissions, pauseTimer, resetTimer, startTimer } from '../game/missions';
@@ -12,6 +12,8 @@ import { applySummon } from '../game/gacha';
 import { advanceTime, assignTask, cancelTask, feedHero, readTome } from '../game/simulation';
 import { resolveExpedition, setExpeditionPhase, startExpedition } from '../game/tower';
 import { addLog } from '../game/jarvis';
+import { usePower } from '../game/powers';
+import type { StrikeResult } from '../game/forgeQuality';
 import { createInitialState } from '../game/state';
 
 export type Action =
@@ -28,7 +30,8 @@ export type Action =
   | { type: 'RESOLVE_EXPEDITION'; outcome: ExpeditionResult['outcome']; deadIds: string[] }
   | { type: 'CLEAR_RESULT' }
   | { type: 'SYNTHESIZE'; mainId: string; fodderIds: string[]; op: SynthOp; roll: number }
-  | { type: 'FORGE_START'; recipeId: string; forHeroId: string | null }
+  | { type: 'FORGE_START'; recipeId: string; forHeroId: string | null; quality: ItemQuality }
+  | { type: 'FORGE_UPGRADE'; itemId: string; strikes: StrikeResult[] }
   | { type: 'FORGE_CANCEL' }
   | { type: 'EQUIP_ITEM'; heroId: string; itemId: string }
   | { type: 'EQUIP_RELIC'; heroId: string; relicId: string }
@@ -36,7 +39,9 @@ export type Action =
   | { type: 'PERSONAL_ADD'; title: string; description: string; pillar: Pillar; difficulty: 1 | 2 | 3 }
   | { type: 'PERSONAL_REMOVE' | 'PERSONAL_COMPLETE'; id: string }
   | { type: 'SPEND_MASTER_ENERGY' }
+  | { type: 'USE_POWER'; id: PowerId; targetId: string | null }
   | { type: 'SET_DIFFICULTY'; difficulty: Difficulty }
+  | { type: 'SET_GRAPHICS'; graphics: GameState['settings']['graphics'] }
   | { type: 'DEFENSE_RESOLVE'; victory: boolean; destroyed: BuildingId[]; ko: string[] }
   | { type: 'REPAIR'; building: BuildingId }
   | { type: 'DEFENSE_START' }
@@ -84,7 +89,9 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
     case 'SYNTHESIZE':
       return synthesize(state, action.mainId, action.fodderIds, action.op, now, action.roll);
     case 'FORGE_START':
-      return startForgeJob(state, action.recipeId, action.forHeroId, now);
+      return startForgeJob(state, action.recipeId, action.forHeroId, action.quality, now);
+    case 'FORGE_UPGRADE':
+      return upgradeItem(state, action.itemId, action.strikes, now);
     case 'FORGE_CANCEL':
       return cancelForgeJob(state);
     case 'EQUIP_ITEM':
@@ -101,8 +108,12 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
       return completePersonalMission(state, action.id, now);
     case 'SPEND_MASTER_ENERGY':
       return spendMasterEnergy(state);
+    case 'USE_POWER':
+      return usePower(state, action.id, action.targetId, now);
     case 'SET_DIFFICULTY':
       return state.expedition ? state : { ...state, settings: { ...state.settings, difficulty: action.difficulty } };
+    case 'SET_GRAPHICS':
+      return { ...state, settings: { ...state.settings, graphics: action.graphics } };
     case 'DEFENSE_RESOLVE':
       return resolveDefense(state, action, now);
     case 'DEFENSE_START':

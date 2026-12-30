@@ -1,8 +1,9 @@
 import { GROUND_TOP } from '../game/battle/engine';
 import type { BiomeId } from '../game/towerLore';
 import { mulberry32 } from '../game/rng';
-import { shade } from './palette';
+import { rgba, shade } from './palette';
 import { Particles } from './particles';
+import type { GraphicsQuality, Light } from './lighting';
 
 export const ARENA_W = 320;
 export const ARENA_H = 180;
@@ -16,19 +17,21 @@ export interface BiomeDef {
   pillar: string;
   /** Céu atrás da parede (muralha quebrada). */
   sky?: [string, string];
+  /** Iluminação da sala: cor e força da escuridão, cor das luzes do cenário. */
+  light: { ambient: string; darkness: number; torch: string };
 }
 
 export const BIOMES: Record<BiomeId, BiomeDef> = {
-  porto: { wall: '#4a4038', floor: '#6b5440', accent: '#f97316', pillar: '#5c4a3a' },
-  minas: { wall: '#28303c', floor: '#3a3f4a', accent: '#67e8f9', pillar: '#4a3a2a' },
-  muralha: { wall: '#6b6257', floor: '#5c5348', accent: '#f59e0b', pillar: '#7a7064', sky: ['#1e1b4b', '#f97316'] },
-  catedral: { wall: '#2e3a4a', floor: '#3a4656', accent: '#38bdf8', pillar: '#4a5a6e' },
-  trono: { wall: '#3a2430', floor: '#4a2e38', accent: '#fbbf24', pillar: '#6b5a2e' },
-  arquivo: { wall: '#3b2f25', floor: '#4a3b2c', accent: '#fde68a', pillar: '#5c4632' },
-  pantano: { wall: '#1f2e22', floor: '#2f3d2a', accent: '#84cc16', pillar: '#3a3a2a', sky: ['#0a1a10', '#1f3a24'] },
-  invertida: { wall: '#2e2a3a', floor: '#3f4a32', accent: '#a78bfa', pillar: '#4a4458', sky: ['#1e1033', '#4c1d95'] },
-  altar: { wall: '#d6d3d1', floor: '#e7e5e4', accent: '#facc15', pillar: '#f5f5f4' },
-  nucleo: { wall: '#050b14', floor: '#0b1624', accent: '#22d3ee', pillar: '#0e2a3a' },
+  porto: { wall: '#4a4038', floor: '#6b5440', accent: '#f97316', pillar: '#5c4a3a', light: { ambient: '#120a08', darkness: 0.45, torch: '#f97316' } },
+  minas: { wall: '#28303c', floor: '#3a3f4a', accent: '#67e8f9', pillar: '#4a3a2a', light: { ambient: '#05101c', darkness: 0.6, torch: '#67e8f9' } },
+  muralha: { wall: '#6b6257', floor: '#5c5348', accent: '#f59e0b', pillar: '#7a7064', sky: ['#1e1b4b', '#f97316'], light: { ambient: '#120c18', darkness: 0.3, torch: '#fb923c' } },
+  catedral: { wall: '#2e3a4a', floor: '#3a4656', accent: '#38bdf8', pillar: '#4a5a6e', light: { ambient: '#060d18', darkness: 0.5, torch: '#38bdf8' } },
+  trono: { wall: '#3a2430', floor: '#4a2e38', accent: '#fbbf24', pillar: '#6b5a2e', light: { ambient: '#12060e', darkness: 0.4, torch: '#fbbf24' } },
+  arquivo: { wall: '#3b2f25', floor: '#4a3b2c', accent: '#fde68a', pillar: '#5c4632', light: { ambient: '#0e0804', darkness: 0.6, torch: '#fde68a' } },
+  pantano: { wall: '#1f2e22', floor: '#2f3d2a', accent: '#84cc16', pillar: '#3a3a2a', sky: ['#0a1a10', '#1f3a24'], light: { ambient: '#05100a', darkness: 0.55, torch: '#84cc16' } },
+  invertida: { wall: '#2e2a3a', floor: '#3f4a32', accent: '#a78bfa', pillar: '#4a4458', sky: ['#1e1033', '#4c1d95'], light: { ambient: '#0c0618', darkness: 0.5, torch: '#a78bfa' } },
+  altar: { wall: '#d6d3d1', floor: '#e7e5e4', accent: '#facc15', pillar: '#f5f5f4', light: { ambient: '#2a2418', darkness: 0.15, torch: '#fef9c3' } },
+  nucleo: { wall: '#050b14', floor: '#0b1624', accent: '#22d3ee', pillar: '#0e2a3a', light: { ambient: '#00060c', darkness: 0.65, torch: '#22d3ee' } },
 };
 
 const px = (ctx: Ctx, x: number, y: number, w: number, h: number, c: string) => {
@@ -171,15 +174,32 @@ export class BiomeScenery {
   private wall: HTMLCanvasElement;
   private floor: HTMLCanvasElement;
   private ambient = new Particles();
+  /** Luzes desenhadas neste quadro (coordenadas de tela). */
+  readonly lights: Light[] = [];
 
-  constructor(readonly id: BiomeId) {
+  constructor(readonly id: BiomeId, readonly quality: GraphicsQuality = 'alto') {
     this.def = BIOMES[id];
     this.wall = makeWall(id);
     this.floor = makeFloor(id);
   }
 
+  private light(x: number, y: number, r: number, intensity: number, color = this.def.light.torch, flicker = 0) {
+    this.lights.push({ x, y, r, color, intensity, flicker });
+  }
+
+  /** Brilho pintado direto na parede: só na qualidade baixa (na alta, quem ilumina é a LightLayer). */
+  private glow(ctx: Ctx, x: number, y: number, r: number, color: string, a: number) {
+    if (this.quality === 'alto') return;
+    const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+    g.addColorStop(0, rgba(color, a));
+    g.addColorStop(1, rgba(color, 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
   drawBack(ctx: Ctx, cam: number, t: number) {
     const b = this.def;
+    this.lights.length = 0;
     if (b.sky) {
       const g = ctx.createLinearGradient(0, 0, 0, GROUND_TOP);
       g.addColorStop(0, b.sky[0]);
@@ -219,14 +239,87 @@ export class BiomeScenery {
     const fo = -Math.floor(cam % 32);
     for (let x = fo - 32; x < ARENA_W + 32; x += 32) ctx.drawImage(this.floor, x, GROUND_TOP);
     if (this.id === 'catedral') this.water(ctx, cam, t);
+
+    // runas, cristais e brasas no chão (fixos no mundo, posição sorteada pelo índice)
+    const f0 = Math.floor(cam / 74);
+    for (let i = f0 - 1; i < f0 + 6; i++) {
+      const k = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
+      this.floorDecor(ctx, Math.round(i * 74 + k * 40 - cam), GROUND_TOP + 14 + Math.round(((k * 7) % 1) * 48), t, i);
+    }
+  }
+
+  /** Decoração de piso que pulsa e ilumina, uma por bioma. */
+  private floorDecor(ctx: Ctx, x: number, y: number, t: number, i: number) {
+    if (x < -30 || x > ARENA_W + 30) return;
+    const c = this.def.light.torch;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 2 + i * 1.7);
+    const dots = (list: [number, number, number, number][], color: string) => list.forEach(([dx, dy, w, h]) => px(ctx, x + dx, y + dy, w, h, color));
+    switch (this.id) {
+      case 'trono':
+      case 'nucleo':
+      case 'invertida':
+      case 'altar': {
+        // selo rúnico achatado
+        ctx.globalAlpha = 0.35 + 0.5 * pulse;
+        const line = this.id === 'altar' ? '#eab308' : c;
+        for (let k = 0; k < 28; k++) {
+          const a = (k / 28) * Math.PI * 2;
+          if (this.id !== 'nucleo' || k % 7) px(ctx, x + Math.cos(a) * 12, y + Math.sin(a) * 4, 1, 1, line);
+        }
+        if (this.id === 'nucleo') dots([[-6, 0, 13, 1], [0, -2, 1, 5], [-6, -2, 1, 2], [6, 1, 1, 2]], line);
+        else if (this.id === 'trono') dots([[0, -3, 1, 6], [-3, -1, 7, 1], [-5, 1, 2, 1], [4, 1, 2, 1]], line);
+        else dots([[-3, -2, 7, 1], [-1, -1, 1, 3], [2, -1, 1, 3], [-4, 2, 3, 1]], line);
+        ctx.globalAlpha = 1;
+        this.light(x, y, 18 + 6 * pulse, 0.3 + 0.35 * pulse);
+        break;
+      }
+      case 'minas': {
+        dots([[-4, -5, 2, 6], [-1, -9, 3, 10], [3, -4, 2, 5]], '#67e8f9');
+        dots([[-4, -5, 1, 6], [-1, -9, 1, 10]], '#ecfeff');
+        dots([[-5, 1, 11, 1]], 'rgba(0,0,0,0.35)');
+        this.light(x, y - 4, 20 + 5 * pulse, 0.4 + 0.3 * pulse);
+        break;
+      }
+      case 'arquivo': {
+        // velas derretidas no chão
+        dots([[-4, -4, 2, 5], [0, -6, 2, 7], [4, -3, 2, 4]], '#f5f5f4');
+        const f = Math.sin(t * 11 + i) > 0 ? 1 : 0;
+        dots([[-4, -6 - f, 1, 2 + f], [0, -8 - f, 1, 2 + f], [4, -5 - f, 1, 2 + f]], '#fbbf24');
+        dots([[-6, 1, 14, 1]], 'rgba(253,230,138,0.35)');
+        this.light(x, y - 6, 24, 0.6, c, 0.12);
+        break;
+      }
+      case 'pantano': {
+        // cogumelos luminosos
+        dots([[-4, -2, 1, 3], [1, -4, 1, 5], [5, -1, 1, 2]], '#d9f99d');
+        dots([[-6, -4, 5, 2], [-1, -6, 5, 2], [4, -2, 3, 1]], pulse > 0.5 ? '#a3e635' : '#65a30d');
+        this.light(x, y - 4, 18 + 6 * pulse, 0.35 + 0.3 * pulse);
+        break;
+      }
+      case 'catedral': {
+        // luz colorida do vitral refletida na água
+        const col = ['#f472b6', '#38bdf8', '#fde047', '#a78bfa'][((i % 4) + 4) % 4];
+        ctx.globalAlpha = 0.18 + 0.15 * pulse;
+        dots([[-8, -2, 5, 2], [-2, -2, 5, 2], [4, -2, 5, 2], [-9, 1, 5, 2], [-3, 1, 5, 2], [3, 1, 5, 2]], col);
+        ctx.globalAlpha = 1;
+        this.light(x, y, 20, 0.35 + 0.15 * pulse, col);
+        break;
+      }
+      default: {
+        // porto e muralha: brasas entre as tábuas e as pedras
+        dots([[-5, 0, 11, 2], [-3, -1, 6, 1]], '#1c1917');
+        dots([[-3, 0, 2, 1], [1, 0, 3, 1], [-1, 1, 1, 1]], pulse > 0.4 ? '#f97316' : '#b45309');
+        if (pulse > 0.7) dots([[2, 0, 1, 1]], '#fde047');
+        this.light(x, y, 16 + 4 * pulse, 0.3 + 0.25 * pulse, c, 0.1);
+      }
+    }
   }
 
   private torch(ctx: Ctx, x: number, t: number, i: number, color = '#f97316') {
-    const g = ctx.createRadialGradient(x, 48, 1, x, 48, 30);
-    g.addColorStop(0, 'rgba(255,160,60,0.35)');
-    g.addColorStop(1, 'rgba(255,160,60,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(x - 30, 18, 60, 60);
+    this.glow(ctx, x, 48, 30, '#ffa03c', 0.35);
+    this.light(x, 48, 36, 0.95, color, 0.12);
+    // clarão que a tocha joga no chão
+    this.light(x, GROUND_TOP + 8, 30, 0.45, color, 0.12);
     px(ctx, x - 1, 50, 3, 8, '#4b5563');
     const f = Math.sin(t * 12 + i) > 0 ? 1 : 0;
     px(ctx, x - 1, 45 - f, 3, 5 + f, color);
@@ -252,11 +345,8 @@ export class BiomeScenery {
       case 'minas': {
         // aglomerado de cristal que pulsa
         const glow = 0.25 + 0.2 * Math.sin(t * 2 + i);
-        const g = ctx.createRadialGradient(x, 60, 1, x, 60, 26);
-        g.addColorStop(0, `rgba(103,232,249,${glow})`);
-        g.addColorStop(1, 'rgba(103,232,249,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(x - 26, 34, 52, 52);
+        this.glow(ctx, x, 60, 26, '#67e8f9', glow);
+        this.light(x, 60, 34, 0.55 + glow);
         for (const [dx, h] of [[-5, 10], [0, 16], [5, 8], [9, 5]] as const) {
           px(ctx, x + dx - 1, 70 - h, 3, h, '#a5f3fc');
           px(ctx, x + dx - 1, 70 - h, 1, h, '#ecfeff');
@@ -279,19 +369,31 @@ export class BiomeScenery {
           px(ctx, x + 15 + w, 36, 6, 3, '#1e3a8a');
           px(ctx, x + 18, 32, 2, 2, '#fbbf24');
         }
+        if (i % 2) {
+          // braseiro de cerco
+          px(ctx, x + 18, GROUND_TOP - 16, 1, 16, '#44403c');
+          px(ctx, x + 14, GROUND_TOP - 19, 9, 3, '#57534e');
+          const f = Math.round(Math.sin(t * 12 + i) + 1);
+          px(ctx, x + 16, GROUND_TOP - 22 - f, 5, 3 + f, '#f97316');
+          px(ctx, x + 18, GROUND_TOP - 21 - f, 2, 2 + f, '#fde047');
+          this.glow(ctx, x + 18, GROUND_TOP - 20, 28, '#f97316', 0.3);
+          this.light(x + 18, GROUND_TOP - 20, 40, 0.9, undefined, 0.14);
+        }
         break;
       }
       case 'catedral': {
         // vitral
         const cols = ['#f472b6', '#38bdf8', '#fde047', '#a78bfa'];
         px(ctx, x - 9, 14, 18, 34, '#1e293b');
-        for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) px(ctx, x - 8 + c * 6, 16 + r * 8, 5, 7, cols[(r + c + i) % 4]);
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) px(ctx, x - 8 + c * 6, 16 + r * 8, 5, 7, cols[(((r + c + i) % 4) + 4) % 4]);
         px(ctx, x - 9, 12, 18, 2, '#64748b');
         const g = ctx.createLinearGradient(0, 48, 0, GROUND_TOP);
         g.addColorStop(0, 'rgba(186,230,253,0.18)');
         g.addColorStop(1, 'rgba(186,230,253,0)');
         ctx.fillStyle = g;
         ctx.fillRect(x - 9, 48, 18, GROUND_TOP - 48);
+        this.light(x, 30, 30, 0.8, cols[((i % 4) + 4) % 4]);
+        this.light(x, GROUND_TOP - 16, 26, 0.45, '#bae6fd');
         break;
       }
       case 'arquivo': {
@@ -301,11 +403,8 @@ export class BiomeScenery {
         px(ctx, x - 1, 54, 2, 8, '#f5f5f4');
         const f = Math.sin(t * 10 + i) > 0 ? 1 : 0;
         px(ctx, x - 1, 50 - f, 2, 4 + f, '#fbbf24');
-        const g = ctx.createRadialGradient(x, 52, 1, x, 52, 22);
-        g.addColorStop(0, 'rgba(253,230,138,0.3)');
-        g.addColorStop(1, 'rgba(253,230,138,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(x - 22, 30, 44, 44);
+        this.glow(ctx, x, 52, 22, '#fde68a', 0.3);
+        this.light(x, 52, 32, 0.9, undefined, 0.12);
         break;
       }
       case 'pantano': {
@@ -318,6 +417,9 @@ export class BiomeScenery {
           px(ctx, x + 19, GROUND_TOP - 19, 1, 1, '#1a2e05');
           ctx.globalAlpha = 1;
         }
+        // vaga-lumes: luz errante
+        this.light(x + Math.sin(t * 0.7 + i) * 18, 66 + Math.cos(t * 0.9 + i) * 10, 24, 0.65, undefined, 0.1);
+        px(ctx, x + Math.sin(t * 0.7 + i) * 18, 66 + Math.cos(t * 0.9 + i) * 10, 2, 2, '#d9f99d');
         break;
       }
       case 'invertida': {
@@ -325,6 +427,7 @@ export class BiomeScenery {
         px(ctx, x - 6, 6, 13, 3, '#6b7280');
         px(ctx, x - 3, 9, 7, 5 + Math.round(Math.sin(t * 2 + i)), '#4b5563');
         if (i % 2) px(ctx, x + 18, GROUND_TOP - 20, 10, 20, '#57534e');
+        this.light(x + 1, 12, 30, 0.6 + 0.2 * Math.sin(t * 2 + i));
         break;
       }
       case 'altar': {
@@ -335,12 +438,14 @@ export class BiomeScenery {
         ctx.fillStyle = g;
         ctx.fillRect(x - 8, 0, 16, GROUND_TOP);
         px(ctx, x - 1, 40 + Math.round(Math.sin(t + i) * 4), 2, 6, '#facc15');
+        this.light(x, 50, 44, 0.9);
         break;
       }
       case 'nucleo': {
         // monólito de dados
         px(ctx, x - 6, 30, 12, GROUND_TOP - 30, '#0e2a3a');
         for (let k = 0; k < 6; k++) if (Math.sin(t * 6 + k + i) > 0) px(ctx, x - 4 + (k % 3) * 3, 36 + k * 6, 2, 2, '#22d3ee');
+        this.light(x, 54, 32, 0.6 + 0.25 * Math.sin(t * 3 + i));
         break;
       }
       case 'trono': {
@@ -369,8 +474,10 @@ export class BiomeScenery {
   }
 
   /** Partículas ambientes (cinza, poeira de cristal, brasas, gotas, pó dourado). */
-  updateAmbient(dt: number) {
+  updateAmbient(real: number) {
     const a = this.ambient;
+    // mais densas na qualidade alta, metade na baixa
+    const dt = real * (this.quality === 'alto' ? 1.8 : 0.5);
     const r = Math.random;
     switch (this.id) {
       case 'porto':
@@ -404,7 +511,7 @@ export class BiomeScenery {
         if (r() < dt * 6) a.emit(r() * ARENA_W, r() * GROUND_TOP, 1, ['#fde68a', '#fbbf24'], { speed: 4, life: 4, spread: Math.PI * 2 });
         break;
     }
-    a.update(dt);
+    a.update(real);
   }
 
   drawAmbient(ctx: Ctx) {

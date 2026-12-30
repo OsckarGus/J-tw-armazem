@@ -60,7 +60,7 @@ export function HeroList() {
               className="panel group flex flex-col items-center p-2 text-left transition hover:-translate-y-0.5"
               style={{ borderColor: r.color + '66' }}
             >
-              <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} rarity={h.rarity} scale={4} glow={r.color} />
+              <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} rarity={h.rarity} scale={2} glow={r.color} />
               <div className="w-full truncate text-center text-sm font-semibold">{h.name}</div>
               <Stars rarity={h.rarity} className="text-xs" />
               <div className="mt-0.5 flex w-full justify-between font-mono text-[11px] text-slate-400">

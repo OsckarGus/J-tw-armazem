@@ -29,6 +29,9 @@ export interface Appearance {
 /** Visual da arma no sprite (V2.2: itens forjados mudam cor e formato). */
 export type WeaponStyle = 'basico' | 'aco' | 'runico' | 'pesado' | 'longo' | 'placas' | 'manto';
 
+/** Qualidade decidida no minigame de têmpera da Forja (V4.0). */
+export type ItemQuality = 'comum' | 'refinada' | 'obra_prima' | 'lendaria';
+
 export interface EquipItem {
   name: string;
   bonus: Partial<Stats>;
@@ -37,6 +40,10 @@ export interface EquipItem {
   style?: WeaponStyle;
   slot?: 'weapon' | 'armor';
   classes?: HeroClass[];
+  /** Qualidade da têmpera (V4.0). Itens iniciais não têm. */
+  quality?: ItemQuality;
+  /** Quantas vezes já foi aprimorado. */
+  upgrades?: number;
 }
 
 export interface Relic {
@@ -180,6 +187,8 @@ export interface ForgeJob {
   progress: number;
   /** Herói que vai receber o item ao terminar (opcional). */
   forHeroId: string | null;
+  /** Decidida no minigame de têmpera, antes de pagar. */
+  quality: ItemQuality;
 }
 
 export interface MasterState {
@@ -199,6 +208,9 @@ export interface MasterState {
   /** Diagnósticos e Reavaliações Mensais (histórico para o gráfico comparativo). */
   assessments: { at: number; attributes: Record<Pillar, number> }[];
 }
+
+/** Poderes da Mão do Mestre na ilha (V4.0). */
+export type PowerId = 'bencao' | 'chuva';
 
 export interface CodexEntry {
   floor: number;
@@ -233,7 +245,9 @@ export interface GameState {
   forge: { job: ForgeJob | null; crafted: number };
   /** Afinidade entre pares de heróis (chave "idA|idB" ordenada), em minutos juntos. */
   bonds: Record<string, number>;
-  settings: { difficulty: Difficulty };
+  settings: { difficulty: Difficulty; graphics: 'alto' | 'baixo' };
+  /** Último uso de cada poder do Mestre (para a recarga). */
+  powers: { lastUsed: Partial<Record<PowerId, number>> };
   invasion: {
     pending: { level: number; since: number; seed: number; started?: boolean } | null;
     lastAt: number;

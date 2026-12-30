@@ -3,7 +3,7 @@ import type { BossKind } from '../../data/monsters';
 import { monsterSprite } from '../../render/monsterSprite';
 
 /** Retrato do chefe ampliado. `defeated` desbota e escurece. */
-export function BossPortrait({ kind, chapter, scale = 5, defeated = false }: { kind: BossKind; chapter: number; scale?: number; defeated?: boolean }) {
+export function BossPortrait({ kind, chapter, scale = 3, defeated = false }: { kind: BossKind; chapter: number; scale?: number; defeated?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const spr = monsterSprite(kind, chapter);
   useEffect(() => {

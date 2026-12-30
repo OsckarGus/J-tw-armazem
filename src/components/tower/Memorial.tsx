@@ -28,7 +28,7 @@ export function Memorial() {
               className="group flex flex-col items-center rounded-t-[40px] rounded-b-lg border border-zinc-700 bg-gradient-to-b from-zinc-800 to-zinc-900 px-2 pt-4 pb-3 transition hover:border-zinc-500"
             >
               <div className="text-xs text-zinc-500">✝</div>
-              <HeroAvatar appearance={m.appearance} heroClass={m.heroClass} scale={4} gray />
+              <HeroAvatar appearance={m.appearance} heroClass={m.heroClass} scale={2} gray />
               <div className="mt-1 w-full truncate text-center text-sm font-semibold text-zinc-200">{m.name}</div>
               <Stars rarity={m.rarity} className="text-[11px] opacity-60 grayscale" />
               <div className="font-mono text-[11px] text-zinc-400">{CLASS_INFO[m.heroClass].name} · Nv.{m.level}</div>

@@ -21,7 +21,7 @@ export function ChapterSection({ ch }: { ch: Chapter }) {
       <header className="flex items-center gap-3 border-b border-ink-700 p-3" style={{ background: `linear-gradient(90deg, ${accent}22, transparent)` }}>
         <div className="shrink-0 rounded-md bg-ink-950/60 p-1" title={reached ? ch.bossName : 'Chefe desconhecido'}>
           <div className={reached ? '' : 'brightness-0'}>
-            <BossPortrait kind={ch.boss as BossKind} chapter={ch.index} scale={2} defeated={bossDown} />
+            <BossPortrait kind={ch.boss as BossKind} chapter={ch.index} scale={1} defeated={bossDown} />
           </div>
         </div>
         <div className="min-w-0 flex-1">

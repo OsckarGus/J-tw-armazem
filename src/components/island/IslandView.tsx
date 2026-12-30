@@ -4,6 +4,7 @@ import { useGame } from '../../store/GameProvider';
 import { useUI } from '../../store/UIContext';
 import { BUILDING_INFO, MEAL_COST, TASK_DURATIONS, buildingMult } from '../../game/simulation';
 import { IslandCanvas } from './IslandCanvas';
+import { MasterToolbar, type MasterTool } from './MasterToolbar';
 import { IslandRoster } from './IslandRoster';
 import { InvasionPanel } from './InvasionPanel';
 import { DefenseEngine } from '../../game/invasion/defense';
@@ -17,6 +18,7 @@ export function IslandView() {
   const [dur, setDur] = useState(1);
   const [selected, setSelected] = useState<BuildingId | null>(null);
   const [forgeOpen, setForgeOpen] = useState(false);
+  const [tool, setTool] = useState<MasterTool>('mao');
   const [defense, setDefense] = useState<DefenseEngine | null>(null);
 
   const startDefense = () => {
@@ -61,7 +63,8 @@ export function IslandView() {
           </div>
         )}
         <InvasionPanel onStart={startDefense} running={!!defense} />
-        <IslandCanvas defense={defense} onDefenseEnd={endDefense} onHeroClick={openHero} onAssign={onAssign} onBuildingClick={(b) => (b === 'forge' ? setForgeOpen(true) : setSelected(b))} onMarchDone={onMarchDone} />
+        {!defense && <MasterToolbar tool={tool} onChange={setTool} />}
+        <IslandCanvas tool={defense ? 'mao' : tool} onToolDone={() => setTool('mao')} defense={defense} onDefenseEnd={endDefense} onHeroClick={openHero} onAssign={onAssign} onBuildingClick={(b) => (b === 'forge' ? setForgeOpen(true) : setSelected(b))} onMarchDone={onMarchDone} />
         <p className="mt-2 text-xs text-slate-500">
           Clique num boneco para abrir a ficha. Arraste-o até um prédio para designar uma tarefa de{' '}
           <span className="text-slate-300">{TASK_DURATIONS[dur].label}</span>. O progresso continua com o app fechado.

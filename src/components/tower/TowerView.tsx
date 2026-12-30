@@ -149,7 +149,7 @@ export function TowerView() {
                   className={`flex items-center gap-2 rounded-lg border p-2 transition ${sel ? 'border-fuchsia-500 bg-fuchsia-500/10' : 'border-ink-700 bg-ink-900'} ${reason ? 'opacity-50' : ''}`}
                 >
                   <button onClick={() => openHero(h.id)} title="Ver ficha">
-                    <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} rarity={h.rarity} scale={2} glow={RARITY_INFO[h.rarity].color} />
+                    <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} rarity={h.rarity} scale={1} glow={RARITY_INFO[h.rarity].color} />
                   </button>
                   <button className="min-w-0 flex-1 text-left" disabled={!!reason} onClick={() => toggle(h.id)}>
                     <div className="truncate text-sm">

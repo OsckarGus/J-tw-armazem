@@ -48,7 +48,7 @@ describe('forja e relíquias', () => {
     const c = { ...createInitialState().currency, ferro: 20, cristal: 5, gold: 2000 };
     let s = withHeroes([smith], { currency: c });
     expect(forgeUnlocked(s)).toBe(true);
-    s = startForgeJob(s, 'espada_aco', smith.id, 0);
+    s = startForgeJob(s, 'espada_aco', smith.id, 'comum', 0);
     expect(s.currency.ferro).toBe(14);
     s = assignTask(s, smith.id, 'forge', 2 * 3600_000, 0);
     s = advanceTime(s, 2 * 3600_000).state;
@@ -61,7 +61,7 @@ describe('forja e relíquias', () => {
 
   it('item de outra classe não equipa', () => {
     const mage = hero(1, 2, 'mago');
-    let s = withHeroes([mage], { forge: { job: { recipeId: 'espada_aco', progress: 0, forHeroId: null }, crafted: 0 } });
+    let s = withHeroes([mage], { forge: { job: { recipeId: 'espada_aco', progress: 0, forHeroId: null, quality: 'comum' }, crafted: 0 } });
     s = advanceForge(s, 999, 0);
     expect(s.items).toHaveLength(1);
     expect(equipItem(s, mage.id, s.items[0].id!)).toBe(s);

@@ -1,11 +1,13 @@
-import type { GameState, Pillar } from '../types';
+import type { EquipItem, GameState, Pillar } from '../types';
 import { PILLARS } from '../data/pillars';
 import { migrateCodex } from './codex';
 import { baseLevelCap } from './heroes';
 import { DEFAULT_DIFFICULTY } from '../data/difficulty';
 
-/** v1 = 1.1–1.4; v2 = V2.1 (Códice); v3 = V2.2 (Síntese, Forja, Laços); v4 = V3.0 (7★, dificuldade, Arco 2, invasões, Disciplina, Maestria). */
-export const SAVE_VERSION = 4;
+/**
+ * v1 = 1.1–1.4; v2 = V2.1 (Códice); v3 = V2.2 (Síntese, Forja, Laços); v4 = V3.0 (7★, dificuldade, Arco 2, invasões, Disciplina, Maestria);
+ * v5 = V4.0 (sprites HD, iluminação, ilha 480×360, Mão do Mestre, forja com qualidade). */
+export const SAVE_VERSION = 5;
 
 const zeroAttrs = (): Record<Pillar, number> =>
   Object.fromEntries(PILLARS.map((p) => [p, 0])) as Record<Pillar, number>;
@@ -43,7 +45,8 @@ export function createInitialState(now = Date.now()): GameState {
     items: [],
     forge: { job: null, crafted: 0 },
     bonds: {},
-    settings: { difficulty: DEFAULT_DIFFICULTY },
+    settings: { difficulty: DEFAULT_DIFFICULTY, graphics: 'alto' },
+    powers: { lastUsed: {} },
     invasion: { pending: null, lastAt: now, milestone: 0, defended: 0, damaged: {}, lastResult: null },
     discipline: { log: {}, names: {}, lastClosedDay: null, monthsClosed: [] },
     expedition: null,
@@ -68,6 +71,9 @@ export function validateSave(data: unknown): string | null {
   }
   return null;
 }
+
+/** Itens forjados antes da V4.0 viram Comuns; itens iniciais (sem `id`) ficam como estão. */
+const withQuality = (i: EquipItem): EquipItem => (i?.id ? { ...i, quality: i.quality ?? 'comum', upgrades: i.upgrades ?? 0 } : i);
 
 /** Mescla o save carregado com os padrões, preenchendo campos que faltarem (saves antigos). */
 export function normalizeState(raw: Partial<GameState>): GameState {
@@ -102,14 +108,15 @@ export function normalizeState(raw: Partial<GameState>): GameState {
       // Saves antigos: o teto nunca fica abaixo do nível já alcançado.
       // V3.0: tetos novos por estrela; nunca abaixo do nível atual nem do teto antigo.
       levelCap: Math.max(baseLevelCap(h.rarity), h.level, h.levelCap ?? 0),
-      equipment: { ...h.equipment, relic: h.equipment?.relic ?? null },
+      equipment: { ...h.equipment, weapon: withQuality(h.equipment?.weapon), armor: withQuality(h.equipment?.armor), relic: h.equipment?.relic ?? null },
     })),
     personalMissions: raw.personalMissions ?? [],
     relics: raw.relics ?? [],
-    items: raw.items ?? [],
-    forge: { ...base.forge, ...raw.forge },
+    items: (raw.items ?? []).map(withQuality),
+    forge: { ...base.forge, ...raw.forge, job: raw.forge?.job ? { ...raw.forge.job, quality: raw.forge.job.quality ?? 'comum' } : null },
     bonds: raw.bonds ?? {},
     settings: { ...base.settings, ...raw.settings },
+    powers: { ...base.powers, ...raw.powers, lastUsed: { ...raw.powers?.lastUsed } },
     invasion: {
       ...base.invasion,
       ...raw.invasion,

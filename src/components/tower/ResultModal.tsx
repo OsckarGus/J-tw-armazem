@@ -63,7 +63,7 @@ export function ResultModal() {
                 const h = byId.get(id);
                 return h ? (
                   <button key={id} onClick={() => openHero(id)} className="flex flex-col items-center">
-                    <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} scale={3} gray />
+                    <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} scale={2} gray />
                     <span className="text-xs text-red-300">✝ {h.name}</span>
                   </button>
                 ) : null;
@@ -82,7 +82,7 @@ export function ResultModal() {
                 const h = byId.get(id);
                 return h ? (
                   <button key={id} onClick={() => openHero(id)} className="flex flex-col items-center">
-                    <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} scale={3} />
+                    <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} scale={2} />
                     <span className="text-xs">{h.name} <span className="text-slate-500">Nv.{h.level}</span></span>
                   </button>
                 ) : null;
