@@ -1,8 +1,10 @@
 import type { BuildingId, GameState, Hero } from '../../types';
-import { ANVIL, BONFIRE, BUILDINGS, PORTAL, bridgeRoute, isWalkable, randomWalkPoint, type Point } from './layout';
+import { ANVIL, BONFIRE, BUILDINGS, CAULDRON, PORTAL, bridgeRoute, isWalkable, randomWalkPoint, type Point } from './layout';
 import type { EmoteKind } from './props';
 import { traitAdd } from '../../game/heroes';
 import { awayReason } from '../../game/availability';
+import { heightAt } from '../iso/isoGrid';
+import { isoDepth, worldToIso } from '../iso/projection';
 
 export type AgentMode = 'idle' | 'walk' | 'chat' | 'rest' | 'work' | 'march' | 'queue' | 'enter' | 'gone' | 'held' | 'door';
 type Intent = 'wander' | 'rest' | 'chat' | 'work' | 'march' | 'enter';
@@ -47,6 +49,9 @@ export interface AgentEvents {
   settled?: (a: Agent) => void;
   marchDone?: () => void;
 }
+
+/** Lado para onde o boneco olha na vista isométrica (na tela, leste e norte ficam à direita). */
+const toward = (a: Point, b: Point): 1 | -1 => (b.x - b.y > a.x - a.y ? 1 : -1);
 
 /** IA visual dos bonecos. Não altera o estado do jogo: apenas reflete tarefas e expedição. */
 export class AgentSystem {
@@ -226,7 +231,7 @@ export class AgentSystem {
         case 'chat': {
           a.timer -= dt;
           const p = a.partner ? this.agents.get(a.partner) : null;
-          if (p) a.facing = p.x > a.x ? 1 : -1;
+          if (p) a.facing = toward(a, p);
           if (!a.emote && Math.random() < dt * 0.9) a.emote = { kind: pickOne(CHAT_EMOTES), t: 0, dur: 1.3 };
           if (a.timer <= 0 || !p) {
             this.freeSocial(a);
@@ -236,7 +241,7 @@ export class AgentSystem {
         }
         case 'rest':
           a.timer -= dt;
-          a.facing = BONFIRE.x > a.x ? 1 : -1;
+          a.facing = toward(a, BONFIRE);
           if (!a.emote && Math.random() < dt * 0.25) a.emote = { kind: (h?.energy ?? 100) < 60 ? 'zzz' : 'note', t: 0, dur: 1.6 };
           if (a.timer <= 0) {
             a.seat = -1;
@@ -248,9 +253,9 @@ export class AgentSystem {
             a.facing = 1;
             if (Math.floor(a.actT / 0.32) !== Math.floor((a.actT - dt) / 0.32) && Math.floor(a.actT / 0.32) % 2 === 0) this.ev.hit?.(a.slot);
           } else if (a.work === 'forge') {
-            a.facing = ANVIL.x > a.x ? 1 : -1;
+            a.facing = toward(a, ANVIL);
           } else if (a.work === 'kitchen') {
-            a.facing = BUILDINGS.kitchen.door.x > a.x ? 1 : -1;
+            a.facing = toward(a, CAULDRON);
             if (!a.emote && Math.random() < dt * 0.08) a.emote = { kind: 'food', t: 0, dur: 1.4 };
           } else {
             a.facing = a.slot % 2 ? -1 : 1;
@@ -302,7 +307,7 @@ export class AgentSystem {
     const dy = a.ty - a.y;
     const d = Math.hypot(dx, dy);
     a.walkT += dt;
-    if (Math.abs(dx) > 0.5) a.facing = dx > 0 ? 1 : -1;
+    if (Math.abs(dx - dy) > 0.5) a.facing = dx > dy ? 1 : -1;
     if (d <= speed * dt || d < 0.5) {
       a.x = a.tx;
       a.y = a.ty;
@@ -393,11 +398,13 @@ export class AgentSystem {
     a.timer = 0.6;
   }
 
-  hitTest(x: number, y: number): Agent | null {
+  /** Boneco tocado em (sx, sy) da tela isométrica: o sprite fica acima do pé. */
+  hitTest(sx: number, sy: number): Agent | null {
     let best: Agent | null = null;
     for (const a of this.agents.values()) {
       if (a.mode === 'gone' || a.mode === 'door') continue;
-      if (x >= a.x - 10 && x <= a.x + 10 && y >= a.y - 20 && y <= a.y + 5 && (!best || a.y > best.y)) best = a;
+      const p = worldToIso(a.x, a.y, heightAt(a.x, a.y));
+      if (Math.abs(sx - p.sx) <= 9 && sy >= p.sy - 24 && sy <= p.sy + 4 && (!best || isoDepth(a.x, a.y) > isoDepth(best.x, best.y))) best = a;
     }
     return best;
   }

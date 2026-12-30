@@ -1,17 +1,20 @@
 import { BRIDGES, ISLAND_H, RIVER, RIVER_HALF, inRect, riverX } from './layout';
+import { heightAt } from '../iso/isoGrid';
+import { LIFT, worldToIso } from '../iso/projection';
 
 type Ctx = CanvasRenderingContext2D;
 
 /** Quem está até aqui da margem aparece refletido. */
-export const REFLECT_DIST = 14;
+export const REFLECT_DIST = 16;
 
 export interface Mirror {
-  /** Base do objeto (onde encosta no chão). */
+  /** Base do objeto no mundo (onde encosta no chão). */
   x: number;
   y: number;
   sprite: HTMLCanvasElement;
-  /** Altura da base dentro do sprite (o resto é margem). */
+  /** Base dentro do sprite, em pixels dele (o resto é margem), e coluna do pé. */
   foot: number;
+  ax: number;
   flip?: boolean;
 }
 
@@ -19,45 +22,51 @@ export interface Mirror {
 export const bankDistance = (x: number, y: number) => (y < RIVER[0].y ? Infinity : Math.max(0, Math.abs(x - riverX(y)) - RIVER_HALF));
 
 let mask: Path2D | null = null;
-/** Polígono do rio com as pontes recortadas (regra par-ímpar). */
+/** Lâmina d'água do rio na tela, com as pontes recortadas (regra par-ímpar). */
 function riverMask(): Path2D {
   if (mask) return mask;
   const p = new Path2D();
   const ys: number[] = [];
-  for (let y = RIVER[0].y; y <= ISLAND_H - 30; y += 4) ys.push(y);
-  ys.forEach((y, i) => (i ? p.lineTo(riverX(y) - RIVER_HALF + 1, y) : p.moveTo(riverX(y) - RIVER_HALF + 1, y)));
-  for (const y of [...ys].reverse()) p.lineTo(riverX(y) + RIVER_HALF - 1, y);
+  for (let y = RIVER[0].y; y <= ISLAND_H - 30 && heightAt(riverX(y), y) > 0; y += 4) ys.push(y);
+  const line = (x: number, y: number, first: boolean, z = 0.5) => {
+    const s = worldToIso(x, y, z);
+    if (first) p.moveTo(s.sx, s.sy);
+    else p.lineTo(s.sx, s.sy);
+  };
+  ys.forEach((y, i) => line(riverX(y) - RIVER_HALF + 2, y, !i));
+  for (const y of [...ys].reverse()) line(riverX(y) + RIVER_HALF - 1, y, false);
   p.closePath();
-  for (const b of BRIDGES) p.rect(b.x - 2, b.y - 3, b.w + 4, b.h + 6);
+  for (const b of BRIDGES) {
+    [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h + 3], [b.x, b.y + b.h + 3]].forEach(([x, y], i) => line(x, y, !i, 1));
+    p.closePath();
+  }
   mask = p;
   return p;
 }
 
-const STRIP = 2;
+/** Fatia do reflexo, em pixels do sprite. */
+const STRIP = 4;
 
-/** Reflexos tremidos no rio: um só recorte por quadro, sprites já prontos em cache. */
+/** Reflexos tremidos no rio: um só recorte por quadro, sprites (em dobro da resolução lógica) já prontos em cache. */
 export function drawReflections(ctx: Ctx, list: Mirror[], t: number) {
   const near = list.filter((m) => bankDistance(m.x, m.y) <= REFLECT_DIST);
   if (!near.length) return;
   ctx.save();
   ctx.clip(riverMask(), 'evenodd');
-  ctx.globalAlpha = 0.25;
+  ctx.globalAlpha = 0.3;
   for (const m of near) {
-    const w = m.sprite.width;
-    // da margem, a imagem se deita para dentro do rio
-    const side = Math.sign(riverX(m.y) - m.x);
-    const cx = Math.round(m.x + side * Math.min(bankDistance(m.x, m.y) + 3, Math.abs(riverX(m.y) - m.x)));
-    const bridge = BRIDGES.find((b) => inRect(b, m.x, m.y, 2));
-    const base = Math.round(bridge ? bridge.y + bridge.h + 2 : m.y);
-    for (let k = 0; k < m.foot; k += STRIP) {
-      const y = base + k;
-      const sy = m.foot - k - STRIP;
+    const p = worldToIso(m.x, m.y, 1);
+    // o espelho fica meio nível abaixo do pé; sob a ponte, a imagem sai do outro lado dela
+    const bridge = BRIDGES.some((b) => inRect(b, m.x, m.y, 2));
+    const base = Math.round(p.sy + (bridge ? 0.5 : 0.25) * LIFT);
+    for (let k = 0; k * 2 < m.foot; k += STRIP / 2) {
+      const sy = m.foot - k * 2 - STRIP;
       if (sy < 0) break;
-      const dx = Math.round(Math.sin(t * 2 + y * 0.3));
+      const dx = Math.round(Math.sin(t * 2 + (base + k) * 0.3) * 2) / 2;
       ctx.save();
-      ctx.translate(cx + dx, y + STRIP);
+      ctx.translate(p.sx + dx, base + k + STRIP / 2);
       ctx.scale(m.flip ? -1 : 1, -1);
-      ctx.drawImage(m.sprite, 0, sy, w, STRIP, -Math.floor(w / 2), 0, w, STRIP);
+      ctx.drawImage(m.sprite, 0, sy, m.sprite.width, STRIP, -m.ax / 2, 0, m.sprite.width / 2, STRIP / 2);
       ctx.restore();
     }
   }

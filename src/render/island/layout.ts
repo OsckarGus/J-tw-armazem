@@ -1,5 +1,5 @@
 import { mulberry32 } from '../../game/rng';
-import { BONFIRE, BRIDGES, BUILDINGS, HILL, ISLAND_H, ISLAND_W, PATHS, PORTAL, RIVER_HALF, RIVER, inRect, onBridge, riverX } from '../../game/islandMap';
+import { BONFIRE, BRIDGES, BUILDINGS, HILL, ISLAND_H, ISLAND_W, PATHS, PORTAL, RIVER_HALF, RIVER, inRect, nearSector, onBridge, riverX } from '../../game/islandMap';
 
 export * from '../../game/islandMap';
 
@@ -124,6 +124,7 @@ export function getIslandMap(): IslandMap {
     Math.hypot(x - PORTAL.x, y - PORTAL.y) < 30 ||
     Object.values(BUILDINGS).some((b) => b.slots.some((p) => Math.hypot(x - p.x, y - p.y) < 13)) ||
     inRect(HILL, x, y, pad + 6) ||
+    nearSector(x, y, pad + 3) ||
     (y > RIVER[0].y - 10 && Math.abs(x - riverX(y)) < RIVER_HALF + 8) ||
     BRIDGES.some((b) => inRect(b, x, y, 10));
   const groundAt = (x: number, y: number) => ground[Math.floor(y / CELL) * GW + Math.floor(x / CELL)] ?? Ground.Deep;
