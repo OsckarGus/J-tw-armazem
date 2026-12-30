@@ -1,4 +1,4 @@
-import type { EquipItem, GameState, OperationReport, Pillar } from '../types';
+import type { EquipItem, GameState, Operation, OperationReport, Pillar } from '../types';
 import { PILLARS } from '../data/pillars';
 import { migrateCodex } from './codex';
 import { featsFromHistory } from './feats';
@@ -86,6 +86,12 @@ const withQuality = (i: EquipItem): EquipItem => (i?.id ? { ...i, quality: i.qua
 const withItems = (r: OperationReport): OperationReport =>
   r.rewards.items ? r : { ...r, rewards: { gold: r.rewards.gold, gems: 0, xp: r.rewards.xp, items: legacyRewardsToItems(r.rewards as unknown as Record<string, unknown>) } };
 
+/** Os suprimentos da V5 viram Rações, com o mesmo efeito: a operação em andamento não muda. */
+function withGifts(op: Operation & { supplies?: { at: number }[] }): Operation {
+  const { supplies, ...rest } = op;
+  return { ...rest, gifts: op.gifts ?? (supplies ?? []).map((s) => ({ at: s.at, item: 'racao', targetId: null })) };
+}
+
 /** Mescla o save carregado com os padrões, preenchendo campos que faltarem (saves antigos). */
 export function normalizeState(raw: Partial<GameState>): GameState {
   const base = createInitialState(raw.createdAt ?? Date.now());
@@ -134,7 +140,7 @@ export function normalizeState(raw: Partial<GameState>): GameState {
     dungeons: { ...base.dungeons, ...raw.dungeons },
     discipline: { ...base.discipline, ...raw.discipline },
     tactic: raw.tactic ?? null,
-    operations: { active: raw.operations?.active ?? [], reports: (raw.operations?.reports ?? []).map(withItems) },
+    operations: { active: (raw.operations?.active ?? []).map(withGifts), reports: (raw.operations?.reports ?? []).map(withItems) },
     memorial: raw.memorial ?? [],
     expedition: raw.expedition ?? null,
     // O resultado aberto de um save antigo tem outro formato: some junto com a janela.

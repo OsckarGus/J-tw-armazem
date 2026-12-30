@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { GameState, Hero, TraitId } from '../types';
+import type { GameState, Hero, Operation, TraitId } from '../types';
 import { DUNGEONS, type DungeonId } from '../data/dungeons';
 import { ITEMS, ITEM_ORDER } from '../data/items';
 import { addItems, bagText, canSpend, spend } from './inventory';
@@ -10,9 +10,11 @@ import { simulateBattle } from './battle/engine';
 import { bootState } from './boot';
 import { dungeonConfig, dungeonError, dungeonRewards, dungeonRuns, resolveDungeon, startDungeon } from './dungeons';
 import { baseLevelCap, gainHeroXp, generateHero, heroXpToNext } from './heroes';
-import { startOperation } from './operations/operations';
 import { PROMOTE_STONES, promote, promoteError, promoteGold } from './promotion';
-import { mulberry32 } from './rng';
+import { hashString, mulberry32 } from './rng';
+import {
+  MAX_GIFTS, draftOperation, giftError, operationHp, operationTimeline, sendGift, startOperation, successChance,
+} from './operations/operations';
 import { MAX_INFUSIONS, synthError, synthesize } from './synthesis';
 import { worldTick } from './worldTick';
 
@@ -275,5 +277,127 @@ describe('Câmara de Síntese: infundir', () => {
     const r = synthesize(s, 'h0', ['h1'], infuse);
     expect(r.heroes[0].infusions).toBe(MAX_INFUSIONS);
     expect(synthError(r, 'h0', ['h2'], infuse)).toMatch(/já recebeu/);
+  });
+});
+
+describe('Presentes nas Operações', () => {
+  const MIN = 60_000;
+  const op: Operation = {
+    id: 'op1', templateId: 'ruinas_vale', heroIds: ['h0', 'h1'], startedAt: 1000, endsAt: 1000 + 4 * HOUR, seed: 1, difficulty: 'inferno', chapter: 0,
+    snapshot: [
+      { heroId: 'h0', name: 'Pyasan', hp: 330, atk: 44, def: 25, agi: 15, int: 9 },
+      { heroId: 'h1', name: 'Noae', hp: 190, atk: 12, def: 10, agi: 14, int: 40 },
+    ],
+    gifts: [],
+  };
+  /** Estado com a operação em andamento e a mochila cheia. */
+  const live = (o: Operation = op): GameState => {
+    const s = withHeroes(squad(2, 10, 2));
+    return addItems({ ...s, operations: { ...s.operations, active: [o] } }, { racao: 9, pocao: 9, pergaminho: 9 });
+  };
+  const seeds = Array.from({ length: 40 }, (_, i) => i + 1);
+
+  it('os suprimentos da V5 viram Rações e a linha do tempo fica idêntica à gravada na V5', () => {
+    const { gifts: _, ...v5 } = op;
+    // hash da linha do tempo inteira, gravado rodando o código da V5.0
+    for (const [seed, hash] of [[1, 43250893], [4, 949260155], [7, 2398866131], [9, 984855516], [13, 3797944984], [14, 2529649268], [21, 351820906], [30, 1492973586], [39, 2335125275]]) {
+      const raw = { ...createInitialState(0), version: 6, operations: { active: [{ ...v5, seed, supplies: [{ at: 1000 + 50 * MIN }, { at: 1000 + 125 * MIN }] }], reports: [] } };
+      const moved = normalizeState(JSON.parse(JSON.stringify(raw))).operations.active[0];
+      expect(moved.gifts).toEqual([{ at: 1000 + 50 * MIN, item: 'racao', targetId: null }, { at: 1000 + 125 * MIN, item: 'racao', targetId: null }]);
+      expect('supplies' in moved).toBe(false);
+      expect(hashString(JSON.stringify(operationTimeline(moved, moved.endsAt)))).toBe(hash);
+    }
+  });
+
+  it('um presente não muda o passado, e pedir mais tempo só acrescenta eventos', () => {
+    const mid = 1000 + 100 * MIN;
+    for (const seed of seeds.slice(0, 12)) {
+      const o = { ...op, seed };
+      const past = operationTimeline(o, mid - 1);
+      for (const item of ['racao', 'pocao', 'pergaminho'] as const) {
+        const g = { ...o, gifts: [{ at: mid, item, targetId: item === 'pocao' ? 'h0' : null }] };
+        const full = operationTimeline(g, g.endsAt);
+        expect(full.slice(0, past.length)).toEqual(past);
+        for (let t = g.startedAt; t < g.endsAt; t += 11 * MIN) {
+          const part = operationTimeline(g, t);
+          expect(full.slice(0, part.length)).toEqual(part);
+        }
+      }
+    }
+  });
+
+  it('a Poção cura só o alvo', () => {
+    const o = { ...op, seed: 4 };
+    const at = 1000 + 100 * MIN;
+    const before = operationHp(o, at);
+    const after = operationHp({ ...o, gifts: [{ at, item: 'pocao', targetId: 'h1' }] }, at);
+    expect(after.h1).toBeCloseTo(Math.min(1, before.h1 + 0.6), 9);
+    expect(after.h0).toBe(before.h0);
+  });
+
+  it('o Pergaminho corta 40% do dano por 1 hora, e só depois de enviado', () => {
+    let seen = 0;
+    for (const seed of seeds) {
+      const o = { ...op, seed };
+      const gifts = [{ at: 1000 + 1, item: 'pergaminho' as const, targetId: null }];
+      const bare = operationTimeline(o, 1000 + 59 * MIN).find((e) => e.kind === 'combate');
+      if (!bare) continue;
+      const guarded = operationTimeline({ ...o, gifts }, 1000 + 59 * MIN).find((e) => e.kind === 'combate')!;
+      if (bare.hp.h0 <= 0.01 || bare.hp.h0 === 1) continue;
+      expect(1 - guarded.hp.h0).toBeCloseTo((1 - bare.hp.h0) * 0.6, 9);
+      seen++;
+    }
+    expect(seen).toBeGreaterThan(3);
+  });
+
+  it('Poção no meio do combate salva quem acabou de cair', () => {
+    let saved = 0;
+    for (const seed of seeds) {
+      const o = { ...op, seed, snapshot: op.snapshot.map((h) => ({ ...h, hp: 90 })) };
+      const fall = operationTimeline(o, o.endsAt).find((e) => e.kind === 'queda');
+      if (!fall) continue;
+      const g = { ...o, gifts: [{ at: fall.at - 2 * MIN, item: 'pocao' as const, targetId: fall.heroId! }] };
+      expect(operationHp(g, fall.at)[fall.heroId!]).toBeGreaterThan(0);
+      saved++;
+    }
+    expect(saved).toBeGreaterThan(5);
+  });
+
+  it('gasta o item, respeita o limite e recusa sem estoque, sem ferido e com alvo errado', () => {
+    const s = live();
+    expect(giftError(s, 'op1', 'racao', null, 1000)).toMatch(/ferido/);
+    expect(giftError(s, 'op1', 'pocao', 'h0', 1000)).toMatch(/ferido/);
+    expect(giftError(s, 'op1', 'pergaminho', null, 1000)).toBeNull();
+    expect(sendGift(s, 'nada', 'pergaminho', null, 2000)).toBe(s);
+    // momento em que há alguém ferido
+    const at = operationTimeline({ ...op, seed: 4 }, op.endsAt).find((e) => e.kind === 'combate')!.at + MIN;
+    const w = live({ ...op, seed: 4 });
+    expect(giftError(w, 'op1', 'pocao', null, at)).toMatch(/Escolha/);
+    expect(giftError(w, 'op1', 'pocao', 'h9', at)).toMatch(/Escolha/);
+    expect(giftError({ ...w, inventory: { ...w.inventory, pocao: 0 } }, 'op1', 'pocao', 'h1', at)).toMatch(/inventário/);
+    let r = sendGift(w, 'op1', 'pocao', 'h1', at);
+    expect(r.inventory.pocao).toBe(8);
+    expect(r.master.energy).toBe(w.master.energy);
+    expect(r.operations.active[0].gifts).toEqual([{ at, item: 'pocao', targetId: 'h1' }]);
+    while (r.operations.active[0].gifts.length < MAX_GIFTS) r = sendGift(r, 'op1', 'pergaminho', null, at + 1);
+    expect(giftError(r, 'op1', 'pergaminho', null, at + 2)).toMatch(/Limite de 5/);
+  });
+});
+
+describe('Provação dos Gêmeos de Elite', () => {
+  it('sempre tem o duelo e é mais letal que a Provação das Ruínas', () => {
+    let twins = 0;
+    let ruins = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const s = withHeroes(squad(1, 16, 2, seed));
+      const g = draftOperation(s, 'provacao_gemeos', ['h0'], 1000)!;
+      twins += successChance(g);
+      ruins += successChance(draftOperation(s, 'provacao_ruinas', ['h0'], 1000)!);
+      const strong = { ...g, snapshot: g.snapshot.map((h) => ({ ...h, hp: 1e6 })) };
+      expect(operationTimeline(strong, g.endsAt).some((e) => e.kind === 'elite')).toBe(true);
+    }
+    expect(twins).toBeLessThan(ruins);
+    const two = withHeroes(squad(2, 24, 3));
+    expect(startOperation(two, 'provacao_gemeos', ['h0', 'h1'], 5)).toBe(two);
   });
 });

@@ -1,14 +1,24 @@
-import { useEffect, useMemo, useRef } from 'react';
-import type { Hero } from '../../types';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { GiftItem, Hero } from '../../types';
+import { ITEMS } from '../../data/items';
 import { operationById } from '../../data/operations';
-import { MAX_SUPPLIES, operationTimeline, supplyError } from '../../game/operations/operations';
+import { MAX_GIFTS, giftError, operationTimeline } from '../../game/operations/operations';
 import { prefersReducedMotion } from '../../render/lighting';
 import { OperationScene, SCENE_H, SCENE_SCALE, SCENE_W } from '../../render/operationScene';
 import { useGame } from '../../store/GameProvider';
-import { Icon } from '../ui/Icon';
+import { ItemIcon } from '../inventory/ItemChips';
+import { itemCount } from '../../game/inventory';
 import { Modal } from '../ui/Modal';
 import { OperationLog } from './OperationLog';
 import { clockText } from './time';
+
+const GIFTS: { item: GiftItem; hint: string }[] = [
+  { item: 'racao', hint: '+35% de vida para todos' },
+  { item: 'pocao', hint: '+60% de vida para 1 herói' },
+  { item: 'pergaminho', hint: '−40% de dano por 1 h' },
+];
+
+const SHORT: Record<GiftItem, string> = { racao: 'Ração', pocao: 'Poção', pergaminho: 'Pergaminho' };
 
 /** Transmissão ao Vivo: encena o último evento da linha do tempo no horário real. */
 export function LiveBroadcast({ operationId, onClose }: { operationId: string; onClose: () => void }) {
@@ -16,8 +26,10 @@ export function LiveBroadcast({ operationId, onClose }: { operationId: string; o
   const op = state.operations.active.find((o) => o.id === operationId);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<OperationScene | null>(null);
+  /** Poção aberta: esperando o toque na barra de vida de quem vai receber. */
+  const [aiming, setAiming] = useState(false);
   const now = Date.now();
-  // o TICK do jogo (2 s) re-renderiza; a linha do tempo só é refeita quando muda o minuto ou chega suprimento
+  // o TICK do jogo (2 s) re-renderiza; a linha do tempo só é refeita quando muda o minuto ou chega presente
   const minute = Math.floor(now / 10_000);
   const events = useMemo(() => (op ? operationTimeline(op, Date.now()) : []), [op, minute]); // eslint-disable-line react-hooks/exhaustive-deps
   const eventsRef = useRef(events);
@@ -52,11 +64,16 @@ export function LiveBroadcast({ operationId, onClose }: { operationId: string; o
   if (!op) return null;
   const t = operationById(op.templateId)!;
   const hp = events[events.length - 1]?.hp ?? {};
-  const error = supplyError(state, op.id, now);
-  const supply = () => {
-    dispatch({ type: 'OPERATION_SUPPLY', id: op.id });
-    sceneRef.current?.drop();
+  const wounded = op.heroIds.filter((id) => (hp[id] ?? 1) > 0 && (hp[id] ?? 1) < 1);
+  const errorOf = (item: GiftItem) => giftError(state, op.id, item, item === 'pocao' ? wounded[0] ?? null : null, now);
+  const aim = aiming && !errorOf('pocao');
+  const send = (item: GiftItem, targetId: string | null) => {
+    dispatch({ type: 'OPERATION_GIFT', id: op.id, item, targetId });
+    sceneRef.current?.drop(item, targetId);
+    setAiming(false);
   };
+  const notes = GIFTS.map((g) => ({ item: g.item, error: errorOf(g.item) })).filter((x) => x.error);
+  const shared = notes.length === GIFTS.length && notes.every((n) => n.error === notes[0].error) ? notes[0].error : null;
 
   return (
     <Modal onClose={onClose} className="max-w-4xl">
@@ -75,26 +92,54 @@ export function LiveBroadcast({ operationId, onClose }: { operationId: string; o
             {op.snapshot.map((h) => {
               const v = hp[h.heroId] ?? 1;
               return (
-                <li key={h.heroId} className="rounded-md border border-ink-700 bg-ink-900 px-2 py-1 text-xs">
-                  <div className="flex justify-between">
-                    <span className={`truncate ${v > 0 ? '' : 'text-red-300 line-through'}`}>{h.name}</span>
-                    <span className="font-mono text-slate-400">{v > 0 ? `${Math.max(1, Math.round(v * 100))}%` : 'caiu'}</span>
-                  </div>
-                  <div className="mt-0.5 h-1.5 overflow-hidden rounded bg-ink-950">
-                    <div className="h-full transition-[width]" style={{ width: `${v * 100}%`, background: v > 0.5 ? '#22c55e' : v > 0.3 ? '#facc15' : '#ef4444' }} />
-                  </div>
+                <li key={h.heroId}>
+                  <button
+                    disabled={!aim || !wounded.includes(h.heroId)}
+                    onClick={() => send('pocao', h.heroId)}
+                    className={`block min-h-10 w-full rounded-md border bg-ink-900 px-2 py-1 text-left text-xs ${aim && wounded.includes(h.heroId) ? 'border-red-400 bg-red-500/10' : 'border-ink-700'}`}
+                  >
+                    <span className="flex justify-between">
+                      <span className={`truncate ${v > 0 ? '' : 'text-red-300 line-through'}`}>{h.name}</span>
+                      <span className="font-mono text-slate-400">{v > 0 ? `${Math.max(1, Math.round(v * 100))}%` : 'caiu'}</span>
+                    </span>
+                    <span className="mt-0.5 block h-1.5 overflow-hidden rounded bg-ink-950">
+                      <span className="block h-full transition-[width]" style={{ width: `${v * 100}%`, background: v > 0.5 ? '#22c55e' : v > 0.3 ? '#facc15' : '#ef4444' }} />
+                    </span>
+                  </button>
                 </li>
               );
             })}
           </ul>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <button className="btn btn-primary min-h-10" disabled={!!error} onClick={supply}>
-              <Icon name="crate" /> Enviar suprimento (<Icon name="bolt" />1)
-            </button>
-            <span className="font-mono text-xs text-slate-400">{op.supplies.length}/{MAX_SUPPLIES} · <Icon name="bolt" /> {state.master.energy}</span>
-            {error && <span className="text-xs text-amber-300">{error}</span>}
+          <div className="mt-2 flex items-center justify-between text-xs">
+            <span className="label">Presentes do Mestre</span>
+            <span className="font-mono text-slate-400">{op.gifts.length}/{MAX_GIFTS} enviados</span>
           </div>
-          <p className="mt-1 text-[11px] text-slate-500">Cura 35% da vida de quem está de pé. Enviado durante um combate, também salva quem acabou de cair.</p>
+          <div className="mt-1 grid grid-cols-3 gap-1.5">
+            {GIFTS.map(({ item, hint }) => {
+              const error = errorOf(item);
+              const pressed = item === 'pocao' && aim;
+              return (
+                <button
+                  key={item}
+                  disabled={!!error}
+                  aria-pressed={item === 'pocao' ? pressed : undefined}
+                  title={error ?? ITEMS[item].name}
+                  onClick={() => (item === 'pocao' ? (op.heroIds.length === 1 ? send(item, op.heroIds[0]) : setAiming(!aiming)) : send(item, null))}
+                  className={`flex min-h-16 flex-col items-start gap-0.5 rounded-md border p-2 text-left text-xs transition disabled:opacity-45 ${pressed ? 'border-red-400 bg-red-500/15' : 'border-ink-600 bg-ink-900 enabled:hover:border-cyan-400'}`}
+                >
+                  <span className="flex w-full items-center justify-between">
+                    <ItemIcon id={item} />
+                    <span className="font-mono text-slate-300">×{itemCount(state, item)}</span>
+                  </span>
+                  <span className="font-semibold">{SHORT[item]}</span>
+                  <span className="text-[11px] leading-tight text-slate-400">{hint}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1 text-[11px] text-slate-400" aria-live="polite">
+            {aim ? 'Toque na barra de vida de quem vai beber a Poção.' : shared ?? 'Ração e Poção enviadas durante um combate também salvam quem acabou de cair.'}
+          </p>
         </div>
         <OperationLog events={events} startedAt={op.startedAt} className="max-h-48 md:max-h-[420px]" />
       </div>

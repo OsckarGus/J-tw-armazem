@@ -1,6 +1,6 @@
 import type { Rewards } from '../types';
 export type OperationBiome = 'floresta' | 'ruinas' | 'neve' | 'costa';
-export type OperationBlock = 'viagem' | 'acampamento' | 'combate' | 'descoberta';
+export type OperationBlock = 'viagem' | 'acampamento' | 'combate' | 'descoberta' | 'elite';
 
 export interface OperationTemplate {
   id: string;
@@ -15,7 +15,7 @@ export interface OperationTemplate {
   /** Ameaça base (compare com `operationPower`). */
   power: number;
   /** Peso de cada tipo de bloco de 15 min. */
-  weights: Record<OperationBlock, number>;
+  weights: Record<Exclude<OperationBlock, 'elite'>, number> & { elite?: number };
   rewards: Rewards;
 }
 
@@ -49,6 +49,12 @@ export const OPERATIONS: OperationTemplate[] = [
     id: 'provacao_ruinas', name: 'Provação das Ruínas', biome: 'ruinas', hours: 4, solo: true, minHeroes: 1, maxHeroes: 1, power: 36, weights: trial,
     desc: 'Descer sozinho até a câmara selada e voltar.',
     rewards: { gold: 1400, gems: 0, xp: 680, items: { minerio_ferro: 22, minerio_cristal: 6, pedra_promocao: 1 } },
+  },
+  {
+    id: 'provacao_gemeos', name: 'Provação dos Gêmeos de Elite', biome: 'ruinas', hours: 4, solo: true, minHeroes: 1, maxHeroes: 1, power: 40,
+    weights: { viagem: 28, acampamento: 14, combate: 28, descoberta: 8, elite: 18 },
+    desc: 'Dois guardiões iguais, que lutam como um só. O duelo final é certo.',
+    rewards: { gold: 2000, gems: 0, xp: 950, items: { minerio_ferro: 28, minerio_cristal: 9, pedra_promocao: 4 } },
   },
   {
     id: 'provacao_neve', name: 'Provação do Gelo', biome: 'neve', hours: 8, solo: true, minHeroes: 1, maxHeroes: 1, power: 50, weights: trial,

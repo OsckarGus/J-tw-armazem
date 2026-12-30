@@ -295,6 +295,14 @@ export interface OperationSnapshot extends Stats {
   name: string;
 }
 
+/** Presente enviado pela Transmissão ao Vivo (V6.0). Só a Poção tem alvo. */
+export type GiftItem = 'racao' | 'pocao' | 'pergaminho';
+export interface Gift {
+  at: number;
+  item: GiftItem;
+  targetId: string | null;
+}
+
 /** Operação longa em andamento (V5.0). */
 export interface Operation {
   id: string;
@@ -308,7 +316,8 @@ export interface Operation {
   chapter: number;
   /** Atributos congelados no início (treinar na ilha não muda a operação em andamento). */
   snapshot: OperationSnapshot[];
-  supplies: { at: number }[];
+  /** Presentes do Mestre, na ordem em que foram enviados. */
+  gifts: Gift[];
 }
 
 export interface OperationReport {

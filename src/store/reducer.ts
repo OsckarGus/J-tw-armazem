@@ -1,4 +1,4 @@
-import type { BuildingId, ExpeditionResult, GameState, Hero, ItemQuality, Pillar, PowerId, SummonSource, TacticResult } from '../types';
+import type { BuildingId, ExpeditionResult, GameState, GiftItem, Hero, ItemQuality, Pillar, PowerId, SummonSource, TacticResult } from '../types';
 import { promote } from '../game/promotion';
 import { synthesize, type SynthOp } from '../game/synthesis';
 import { resolveBattle, startDungeon } from '../game/dungeons';
@@ -14,7 +14,7 @@ import { applySummon } from '../game/gacha';
 import { advanceTime, assignTask, cancelTask, feedHero, readTome } from '../game/simulation';
 import { setExpeditionPhase, startExpedition } from '../game/tower';
 import { addLog } from '../game/jarvis';
-import { markReportSeen, sendSupply, startOperation } from '../game/operations/operations';
+import { markReportSeen, sendGift, startOperation } from '../game/operations/operations';
 import { beginTactic, finishTactic, tacticFor } from '../game/tactics/tactics';
 import { usePower } from '../game/powers';
 import type { StrikeResult } from '../game/forgeQuality';
@@ -34,7 +34,8 @@ export type Action =
   | { type: 'TACTIC_BEGIN'; floor: number; heroIds: string[]; result: TacticResult | null }
   | { type: 'TACTIC_FINISH'; result: TacticResult }
   | { type: 'OPERATION_START'; templateId: string; heroIds: string[] }
-  | { type: 'OPERATION_SUPPLY' | 'OPERATION_SEEN'; id: string }
+  | { type: 'OPERATION_GIFT'; id: string; item: GiftItem; targetId: string | null }
+  | { type: 'OPERATION_SEEN'; id: string }
   | { type: 'EXPEDITION_BATTLE' }
   | { type: 'RESOLVE_EXPEDITION'; outcome: ExpeditionResult['outcome']; deadIds: string[]; lowHpIds: string[] }
   | { type: 'CLEAR_RESULT' }
@@ -95,8 +96,8 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
       return finishTactic(state, action.result, now);
     case 'OPERATION_START':
       return startOperation(state, action.templateId, action.heroIds, now);
-    case 'OPERATION_SUPPLY':
-      return sendSupply(state, action.id, now);
+    case 'OPERATION_GIFT':
+      return sendGift(state, action.id, action.item, action.targetId, now);
     case 'OPERATION_SEEN':
       return markReportSeen(state, action.id);
     case 'EXPEDITION_BATTLE':

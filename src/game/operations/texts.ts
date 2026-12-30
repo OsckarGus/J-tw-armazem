@@ -29,3 +29,8 @@ export const FIND_TEXT: ByBiome = {
   neve: [(w) => `${w} encontra um trenó abandonado com provisões.`, () => 'Um baú congelado cede no terceiro golpe.'],
   floresta: [(w) => `${w} acha um esconderijo de contrabandistas.`, () => 'Um baú coberto de musgo, ainda trancado.'],
 };
+
+export const ELITE_TEXT: Line[] = [
+  (w) => `Dois vultos iguais fecham a saída. ${w} encara os Gêmeos de Elite!`,
+  () => 'Os Gêmeos atacam juntos, um de cada lado. Este combate vai ser longo.',
+];

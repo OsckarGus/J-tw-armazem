@@ -11,7 +11,7 @@ import { promote } from './promotion';
 import { RECIPES } from '../data/forge';
 import { gainHeroXp, generateHero, heroXpToNext } from './heroes';
 import {
-  MAX_ACTIVE_OPERATIONS, OPERATION_ENERGY_COST, draftOperation, operationError, operationHp, operationTimeline, resolveOperations, sendSupply, startOperation, successChance, supplyError,
+  MAX_ACTIVE_OPERATIONS, OPERATION_ENERGY_COST, draftOperation, operationError, operationHp, operationTimeline, resolveOperations, sendGift, startOperation, successChance, giftError,
 } from './operations/operations';
 import { hashString, mulberry32 } from './rng';
 import { advanceTime, assignTask } from './simulation';
@@ -40,6 +40,9 @@ const withHeroes = (heroes: Hero[], now = 1000): GameState => {
   return { ...s, heroes, master: { ...s.master, energy: 5 } };
 };
 
+/** O suprimento da V5 é a Ração da V6. */
+const ration = (at: number) => ({ at, item: 'racao' as const, targetId: null });
+
 describe('Operações: linha do tempo', () => {
   const s = withHeroes(squad(3, 12, 2, 5));
   const op = draftOperation(s, 'ruinas_vale', ['h0', 'h1', 'h2'], 1000)!;
@@ -50,7 +53,7 @@ describe('Operações: linha do tempo', () => {
 
   it('pedir até mais tarde só acrescenta eventos ao fim', () => {
     for (let seed = 1; seed <= 12; seed++) {
-      const o = { ...op, seed, supplies: [{ at: op.startedAt + 47 * 60_000 }] };
+      const o = { ...op, seed, gifts: [ration(op.startedAt + 47 * 60_000)] };
       const full = operationTimeline(o, o.endsAt);
       for (let t = o.startedAt; t < o.endsAt; t += 7 * 60_000) {
         const part = operationTimeline(o, t);
@@ -63,7 +66,7 @@ describe('Operações: linha do tempo', () => {
   it('os eventos vêm em ordem e um suprimento não muda o passado', () => {
     const mid = op.startedAt + 2 * HOUR;
     const before = operationTimeline(op, mid - 1);
-    const after = operationTimeline({ ...op, supplies: [{ at: mid }] }, op.endsAt);
+    const after = operationTimeline({ ...op, gifts: [ration(mid)] }, op.endsAt);
     expect(after.slice(0, before.length)).toEqual(before);
     for (let i = 1; i < after.length; i++) expect(after[i].at).toBeGreaterThanOrEqual(after[i - 1].at);
   });
@@ -92,7 +95,7 @@ describe('Operações: sobrevivência', () => {
       let live = o;
       for (let t = o.startedAt; t < o.endsAt; t += 2 * 60_000) {
         const hp = operationHp(live, t).h0;
-        if (hp > 0 && hp < 0.6 && live.supplies.length < 3) live = { ...live, supplies: [...live.supplies, { at: t }] };
+        if (hp > 0 && hp < 0.6 && live.gifts.length < 3) live = { ...live, gifts: [...live.gifts, ration(t)] };
       }
       if (operationHp(live, live.endsAt).h0 > 0) withS++;
     }
@@ -178,8 +181,8 @@ describe('Operações: desfecho', () => {
   });
 
   it('todos os modelos têm biomas e recompensas crescentes por duração', () => {
-    expect(OPERATIONS).toHaveLength(6);
-    expect(OPERATIONS.filter((o) => o.solo)).toHaveLength(3);
+    expect(OPERATIONS).toHaveLength(7);
+    expect(OPERATIONS.filter((o) => o.solo)).toHaveLength(4);
     for (const solo of [true, false]) {
       const g = OPERATIONS.filter((o) => o.solo === solo).map((o) => o.rewards.gold);
       expect([...g].sort((a, b) => a - b)).toEqual(g);
@@ -190,22 +193,24 @@ describe('Operações: desfecho', () => {
 describe('Operações: suprimento', () => {
   const s = startOperation(withHeroes(squad(2, 20, 3, 9)), 'patrulha_costa', ['h0', 'h1'], 1000);
   const id = s.operations.active[0].id;
-  it('custa 1 de energia do Mestre e tem limite de 3', () => {
-    let r = s;
-    for (let i = 1; i <= 3; i++) {
-      r = sendSupply(r, id, 1000 + i * 60_000);
-      expect(r.master.energy).toBe(5 - i);
+  const bag = { ...s, inventory: { ...s.inventory, racao: 9, pergaminho: 9 } };
+  it('gasta 1 item do inventário e tem limite de 5', () => {
+    let r = bag;
+    for (let i = 1; i <= 5; i++) {
+      r = sendGift(r, id, 'pergaminho', null, 1000 + i * 60_000);
+      expect(r.inventory.pergaminho).toBe(9 - i);
     }
-    expect(sendSupply(r, id, 1000 + HOUR)).toBe(r);
-    expect(r.operations.active[0].supplies).toHaveLength(3);
+    expect(r.master.energy).toBe(5);
+    expect(sendGift(r, id, 'pergaminho', null, 1000 + HOUR)).toBe(r);
+    expect(r.operations.active[0].gifts).toHaveLength(5);
   });
-  it('recusa fora da janela, sem energia e sem ninguém vivo', () => {
-    expect(sendSupply(s, id, 999)).toBe(s);
-    expect(sendSupply(s, id, s.operations.active[0].endsAt)).toBe(s);
-    expect(supplyError({ ...s, master: { ...s.master, energy: 0 } }, id, 2000)).toMatch(/Energia/);
-    const weak = startOperation(withHeroes(squad(1, 1, 1, 9)), 'provacao_neve', ['h0'], 1000);
+  it('recusa fora da janela, sem o item e sem ninguém vivo', () => {
+    expect(sendGift(bag, id, 'pergaminho', null, 999)).toBe(bag);
+    expect(sendGift(bag, id, 'pergaminho', null, s.operations.active[0].endsAt)).toBe(bag);
+    expect(giftError(s, id, 'racao', null, 2000)).toMatch(/inventário/);
+    const weak = { ...startOperation(withHeroes(squad(1, 1, 1, 9)), 'provacao_neve', ['h0'], 1000), inventory: bag.inventory };
     const wid = weak.operations.active[0].id;
-    expect(supplyError(weak, wid, weak.operations.active[0].endsAt - 1)).toMatch(/ninguém/);
+    expect(giftError(weak, wid, 'racao', null, weak.operations.active[0].endsAt - 1)).toMatch(/ninguém/);
   });
 });
 

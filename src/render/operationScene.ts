@@ -1,7 +1,7 @@
-import type { Hero, Operation } from '../types';
+import type { GiftItem, Hero, Operation } from '../types';
 import { CHAPTER_MONSTERS } from '../data/monsters';
 import { operationById, type OperationBiome } from '../data/operations';
-import { ACTION_MS, WOUNDED_AT, type OpEvent, type OpEventKind } from '../game/operations/operations';
+import { ACTION_MS, BLOCK_MS, SCROLL_BLOCKS, WOUNDED_AT, actionMs, type OpEvent, type OpEventKind } from '../game/operations/operations';
 import { mulberry32 } from '../game/rng';
 import { LightLayer, type GraphicsQuality } from './lighting';
 import { attackFrame, drawWeaponQuality, gearOf, heroSprite, type Anim } from './heroSprite';
@@ -17,7 +17,7 @@ export const SCENE_SCALE = 2;
 type Ctx = CanvasRenderingContext2D;
 export type SceneKind = Exclude<OpEventKind, 'suprimento' | 'ferido'>;
 
-/** O que está acontecendo agora: o último evento manda; luta e achado duram 6 min e a marcha segue. */
+/** O que está acontecendo agora: o último evento manda; luta e achado duram 6 min (o duelo de elite, 12) e a marcha segue. */
 export function sceneNow(events: OpEvent[], now: number): { kind: SceneKind; hp: Record<string, number>; fallen?: string } {
   const last = events[events.length - 1];
   if (!last) return { kind: 'viagem', hp: {} };
@@ -26,7 +26,7 @@ export function sceneNow(events: OpEvent[], now: number): { kind: SceneKind; hp:
     if (e.kind === 'suprimento') continue;
     if (e.kind === 'ferido') break;
     if (e.kind === 'queda') return Object.values(last.hp).some((v) => v > 0) && now - e.at > ACTION_MS ? { kind: 'viagem', hp: last.hp } : { kind: 'queda', hp: last.hp, fallen: e.heroId };
-    if ((e.kind === 'combate' || e.kind === 'descoberta') && now - e.at > ACTION_MS) break;
+    if ((e.kind === 'combate' || e.kind === 'elite' || e.kind === 'descoberta') && now - e.at > actionMs(e.kind)) break;
     return { kind: e.kind, hp: last.hp };
   }
   return { kind: 'viagem', hp: last.hp };
@@ -178,6 +178,11 @@ export class OperationScene {
   private biome: OperationBiome;
   private layers: Layers;
   private dropT = Infinity;
+  private gift: GiftItem = 'racao';
+  private target: string | null = null;
+  private guarded = false;
+  /** Onde cada herói foi desenhado neste quadro (os presentes caem em cima deles). */
+  private pos = new Map<string, { x: number; y: number }>();
   private kind: SceneKind = 'viagem';
   hour = clockHour;
 
@@ -188,8 +193,10 @@ export class OperationScene {
     this.particles.density = quality === 'alto' ? 1 : 0.5;
   }
 
-  /** Caixote de suprimentos descendo de paraquedas. */
-  drop() {
+  /** Presente do Mestre chegando: caixote de paraquedas, frasco no alvo ou pergaminho que se abre. */
+  drop(item: GiftItem, targetId: string | null) {
+    this.gift = item;
+    this.target = targetId;
     this.dropT = 0;
   }
 
@@ -206,6 +213,8 @@ export class OperationScene {
       this.kind = beat.kind;
       this.particles.list = [];
     }
+    this.pos.clear();
+    this.guarded = events.some((e) => e.item === 'pergaminho' && now - e.at <= SCROLL_BLOCKS * BLOCK_MS);
     const moving = beat.kind === 'viagem' || beat.kind === 'retorno';
     if (moving) this.cam += dt * 22;
     this.ambient(dt);
@@ -235,13 +244,13 @@ export class OperationScene {
     const alive = this.heroes.filter((h) => (beat.hp[h.id] ?? 1) > 0);
     const glow: { x: number; y: number; r: number; color: string; a: number }[] = [];
     if (beat.kind === 'acampamento') this.camp(ctx, alive, beat.hp, glow);
-    else if (beat.kind === 'combate') this.fight(ctx, alive, beat.hp, dt);
+    else if (beat.kind === 'combate' || beat.kind === 'elite') this.fight(ctx, alive, beat.hp, dt, beat.kind === 'elite', glow);
     else if (beat.kind === 'queda') this.fallen(ctx, alive, beat.hp, beat.fallen, glow);
     else {
       if (beat.kind === 'descoberta') this.chest(ctx, glow);
       alive.forEach((h, i) => this.hero(ctx, h, 150 - i * 25 + (moving ? 20 : -22), GROUND + 24 + (i % 2) * 8, moving ? 'walk' : 'idle', beat.hp[h.id] ?? 1, i));
     }
-    this.crate(ctx, dt, glow);
+    this.present(ctx, dt, glow);
     this.particles.draw(ctx);
 
     if (sky.tintAlpha > 0.005) {
@@ -272,6 +281,7 @@ export class OperationScene {
     const spr = heroSprite(h.appearance, h.heroClass, { size: 24, anim, frame: f, blink: (this.t + i) % 3.7 < 0.12, gear: gearOf(h) });
     const X = Math.round(x);
     const Y = Math.round(y + limp);
+    this.pos.set(h.id, { x: X, y: Y });
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.fillRect(X - 9, Math.round(y) - 1, 18, 3);
     ctx.save();
@@ -286,6 +296,7 @@ export class OperationScene {
       px(ctx, -7, 14, 3, 3, '#f5f0e1');
     }
     ctx.restore();
+    if (this.guarded) this.shield(ctx, X, Y - 12, i);
     px(ctx, X - 10, Y - 29, 20, 4, '#0b0b12');
     px(ctx, X - 9, Y - 28, 18, 2, '#3f1d1d');
     px(ctx, X - 9, Y - 28, Math.ceil(18 * hp), 2, hp > 0.5 ? '#22c55e' : hp > WOUNDED_AT ? '#facc15' : '#ef4444');
@@ -310,18 +321,27 @@ export class OperationScene {
     if (Math.random() < 0.15) this.particles.emit(fx, fy - 12, 1, ['#fbbf24', '#f97316'], { speed: 16, life: 1.2, angle: -Math.PI / 2, spread: 0.8 });
   }
 
-  private fight(ctx: Ctx, alive: Hero[], hp: Record<string, number>, dt: number) {
+  private fight(ctx: Ctx, alive: Hero[], hp: Record<string, number>, dt: number, elite: boolean, glow: { x: number; y: number; r: number; color: string; a: number }[]) {
     const kinds = CHAPTER_MONSTERS[this.op.chapter] ?? CHAPTER_MONSTERS[0];
-    const n = 1 + (this.op.seed % 3);
+    // duelo: dois guardiões iguais, em espelho, com aura dourada
+    const n = elite ? 2 : 1 + (this.op.seed % 3);
     const beat = 0.9;
     for (let i = 0; i < n; i++) {
       // investe, bate e recua; de vez em quando pisca ao levar o golpe
       const k = ((this.t + i * 0.3) % beat) / beat;
       const hit = k > 0.55 && k < 0.68;
       const lunge = k < 0.25 ? Math.sin((k / 0.25) * Math.PI) * 12 : 0;
-      const spr = monsterSprite(kinds[(this.op.seed + i) % kinds.length], this.op.chapter, hit, lunge > 3 ? 'attack' : 'idle', Math.floor(this.t * 4 + i));
+      const spr = monsterSprite(kinds[(this.op.seed + (elite ? 0 : i)) % kinds.length], this.op.chapter, hit, lunge > 3 ? 'attack' : 'idle', Math.floor(this.t * 4 + i));
       const x = 192 + i * 28 - lunge + (hit ? 3 : 0);
       const y = GROUND + 26 + (i % 2) * 9;
+      if (elite) {
+        ctx.strokeStyle = `rgba(251,191,36,${0.45 + 0.3 * Math.sin(this.t * 5 + i * Math.PI)})`;
+        ctx.beginPath();
+        ctx.ellipse(Math.round(x), y, 16, 5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        glow.push({ x, y: y - 12, r: 34, color: '#fbbf24', a: 0.9 });
+        if (Math.random() < dt * 8) this.particles.emit(x + (Math.random() - 0.5) * 20, y - 4, 1, ['#fbbf24', '#fde68a'], { speed: 22, life: 0.9, angle: -Math.PI / 2, spread: 0.4 });
+      }
       ctx.fillStyle = 'rgba(0,0,0,0.3)';
       ctx.fillRect(Math.round(x) - 9, y - 1, 18, 3);
       ctx.save();
@@ -376,6 +396,57 @@ export class OperationScene {
     for (const dx of [-11, -2, 8]) px(ctx, x + dx, y - 20, 3, 20, '#fbbf24');
     glow.push({ x, y: y - 14, r: 54, color: '#fde047', a: 1 });
     if (Math.random() < 0.2) this.particles.emit(x, y - 14, 1, ['#fde047', '#ffffff'], { speed: 22, life: 1, angle: -Math.PI / 2, spread: 1.4 });
+  }
+
+  /** Escudo azul do Pergaminho em volta do herói. */
+  private shield(ctx: Ctx, x: number, y: number, i: number) {
+    const a = 0.4 + 0.2 * Math.sin(this.t * 3 + i);
+    ctx.fillStyle = `rgba(96,165,250,${a * 0.3})`;
+    ctx.strokeStyle = `rgba(147,197,253,${a})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 14, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  private present(ctx: Ctx, dt: number, glow: { x: number; y: number; r: number; color: string; a: number }[]) {
+    if (this.gift === 'racao') return this.crate(ctx, dt, glow);
+    if (this.dropT > 3.5) return;
+    const before = this.dropT;
+    this.dropT += dt;
+    if (this.gift === 'pocao') {
+      const p = (this.target && this.pos.get(this.target)) || { x: 140, y: GROUND + 24 };
+      const y = p.y - 34 - (1 - Math.min(1, this.dropT / 1.4)) * 120;
+      if (this.dropT < 1.4) {
+        px(ctx, p.x - 2, y - 9, 4, 3, '#d6b48a');
+        px(ctx, p.x - 2, y - 6, 4, 3, '#e2e8f0');
+        px(ctx, p.x - 4, y - 3, 8, 8, '#e2e8f0');
+        px(ctx, p.x - 3, y - 1, 6, 5, '#ef4444');
+        px(ctx, p.x - 2, y, 1, 2, '#fecaca');
+      } else {
+        if (before < 1.4) this.particles.emit(p.x, p.y - 22, 30, ['#f87171', '#fecaca', '#ffffff'], { speed: 45, life: 1.1 });
+        const k = (this.dropT - 1.4) / 2.1;
+        ctx.strokeStyle = `rgba(248,113,113,${1 - k})`;
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y - 3 - ((k * 60 + i * 9) % 27), 12, 4, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      glow.push({ x: p.x, y: y - 2, r: 34, color: '#f87171', a: 0.9 });
+      return;
+    }
+    // pergaminho: abre no ar e solta runas azuis sobre o grupo
+    const w = Math.round(Math.min(1, this.dropT / 0.8) * 60);
+    const y = 66 + Math.sin(this.t * 2) * 2;
+    ctx.globalAlpha = Math.min(1, 3.5 - this.dropT);
+    px(ctx, 120 - w / 2, y, w, 18, '#f1e2b8');
+    px(ctx, 120 - w / 2, y + 16, w, 2, '#c9b27a');
+    for (let i = 0; i < Math.floor(w / 9); i++) px(ctx, 122 - w / 2 + i * 9, y + 5 + (i % 2) * 4, 5, 2, '#2563eb');
+    for (const x of [120 - w / 2 - 3, 120 + w / 2 - 1]) px(ctx, x, y - 2, 4, 22, '#8a5a2b');
+    ctx.globalAlpha = 1;
+    glow.push({ x: 120, y: y + 9, r: 60, color: '#60a5fa', a: 0.9 });
+    if (this.dropT > 0.8 && this.dropT < 2.4 && Math.random() < dt * 40) this.particles.emit(90 + Math.random() * 60, y + 18, 1, ['#60a5fa', '#bfdbfe'], { speed: 45, life: 1.2, angle: Math.PI / 2, spread: 0.5 });
   }
 
   private crate(ctx: Ctx, dt: number, glow: { x: number; y: number; r: number; color: string; a: number }[]) {
