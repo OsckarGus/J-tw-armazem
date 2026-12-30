@@ -1,7 +1,9 @@
-import type { Appearance, Hero, HeroClass, ItemQuality, WeaponStyle } from '../types';
+import type { Appearance, Hero, HeroClass, ItemQuality, ScarKind, WeaponStyle } from '../types';
 import { HAIRS, OUTFITS, SKINS, gray, mix, shade } from './palette';
 import { outline, paint } from './pixel';
 import { FRAME_COUNT, buildHeroGrid, isForgedLook, type Anim, type SpriteSize } from './sprites/heroGrid';
+
+import { buildPortraitGrid } from './sprites/portraitGrid';
 
 export { FRAME_COUNT, type Anim, type SpriteSize };
 
@@ -9,6 +11,8 @@ export interface Gear {
   weapon?: WeaponStyle;
   armor?: WeaponStyle;
   quality?: ItemQuality;
+  /** Cicatrizes do herói (tipos separados por vírgula). */
+  scars?: string;
 }
 
 export interface SpriteOpts {
@@ -21,10 +25,11 @@ export interface SpriteOpts {
 }
 
 /** Visual do equipamento atual do herói (itens forjados). */
-export const gearOf = (h: Pick<Hero, 'equipment'>): Gear => ({
+export const gearOf = (h: Pick<Hero, 'equipment' | 'scars'>): Gear => ({
   weapon: h.equipment.weapon.style,
   armor: h.equipment.armor.style,
   quality: h.equipment.weapon.quality,
+  scars: h.scars.map((s) => s.kind).join(),
 });
 
 const STYLE_COLORS: Partial<Record<WeaponStyle, { w: string; g: string; k: string }>> = {
@@ -56,6 +61,9 @@ function colorsFor(a: Appearance, isGray: boolean, gear?: Gear): Record<string, 
     S: skin, s: shade(skin, -0.22), E: '#14141f', e: '#ffffff', H: hair, h: shade(hair, 0.3),
     C: outfit, c: shade(outfit, 0.25), D: shade(outfit, -0.35), d: shade(outfit, -0.55), A: accent,
     L: '#5c3d2e', B: '#3b2a20', W: '#d6dbe3', V: '#94a3b8', G: '#fbbf24', K: '#8b5a2b', P: '#d1d5db', O: '#0b0b12',
+    r: mix(skin, '#fff1f2', 0.6), q: '#1c1917', Q: mix(skin, '#b91c1c', 0.42), z: '#f5f5f4',
+    // só no retrato: pele clara, cabelo escuro, íris e boca
+    i: shade(skin, 0.2), j: shade(hair, -0.35), I: mix(accent, '#1e293b', 0.3), m: mix(skin, '#7f1d1d', 0.5),
   };
   const st = gear?.weapon && STYLE_COLORS[gear.weapon];
   if (st) {
@@ -72,6 +80,19 @@ export const attackFrame = (attackT: number) => (attackT > 0.19 ? 0 : attackT > 
 /** Frame da conjuração conforme `castT` (0,45 s nos heróis). */
 export const castFrame = (castT: number) => (castT > 0.33 ? 0 : castT > 0.18 ? 1 : 2);
 
+const portraits = new Map<string, HTMLCanvasElement>();
+/** Busto 48×48 em cache; `frame` vem de `portraitFrame`. */
+export function heroPortrait(a: Appearance, cls: HeroClass, gear: Gear, frame: number, isGray = false): HTMLCanvasElement {
+  const key = [a.skin, a.hairStyle, a.hairColor, a.outfit, a.accent, cls, frame, isGray ? 1 : 0, gear.weapon ?? '', gear.armor ?? '', gear.quality ?? '', gear.scars ?? ''].join('|');
+  let c = portraits.get(key);
+  if (!c) {
+    const scars = (gear.scars ? gear.scars.split(',') : []) as ScarKind[];
+    c = paint(outline(buildPortraitGrid(a, cls, gear, frame, scars)), colorsFor(a, isGray, gear));
+    portraits.set(key, c);
+  }
+  return c;
+}
+
 const cache = new Map<string, HTMLCanvasElement>();
 /** Pixels da lâmina de cada sprite com arma forjada (para os brilhos de qualidade). */
 const blades = new WeakMap<HTMLCanvasElement, { x: number; y: number }[]>();
@@ -82,7 +103,7 @@ export function heroSprite(a: Appearance, cls: HeroClass, o: SpriteOpts): HTMLCa
   const frame = (o.frame ?? 0) % FRAME_COUNT[anim];
   const key = [
     a.skin, a.hairStyle, a.hairColor, a.outfit, a.accent, cls, o.size, anim, frame, o.blink ? 1 : 0, o.gray ? 1 : 0,
-    o.gear?.weapon ?? '', o.gear?.armor ?? '', o.gear?.quality ?? '',
+    o.gear?.weapon ?? '', o.gear?.armor ?? '', o.gear?.quality ?? '', o.gear?.scars ?? '',
   ].join('|');
   let c = cache.get(key);
   if (!c) {

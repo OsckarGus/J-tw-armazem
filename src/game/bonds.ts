@@ -1,4 +1,5 @@
 import type { GameState, Hero, HeroMark, TraitId } from '../types';
+import { addFeat, addFeatTo } from './feats';
 import { addLog } from './jarvis';
 import { chapterIndexOf } from './towerLore';
 
@@ -49,7 +50,7 @@ export function partneredInParty(state: GameState, ids: string[]): Set<string> {
 }
 
 /** Soma afinidade para quem trabalhou no mesmo prédio (Treino ou Biblioteca) no mesmo intervalo. */
-export function accrueBonds(state: GameState, work: Map<string, { building: string; min: number }>): GameState {
+export function accrueBonds(state: GameState, work: Map<string, { building: string; min: number }>, now = Date.now()): GameState {
   const groups = new Map<string, { id: string; min: number }[]>();
   for (const [id, w] of work) {
     if (w.min <= 0 || (w.building !== 'training' && w.building !== 'library')) continue;
@@ -66,6 +67,8 @@ export function accrueBonds(state: GameState, work: Map<string, { building: stri
         if (before < PARTNER_MIN && bonds[k] >= PARTNER_MIN) {
           const n = (id: string) => state.heroes.find((h) => h.id === id)?.name ?? '?';
           state = addLog(state, `${n(list[i].id)} e ${n(list[j].id)} agora são Parceiros! (+10% ATQ/DEF lutando juntos)`, 'success');
+          state = addFeatTo(state, [list[i].id], { at: now, kind: 'parceiro', text: `Virou Parceiro de ${n(list[j].id)}.` });
+          state = addFeatTo(state, [list[j].id], { at: now, kind: 'parceiro', text: `Virou Parceiro de ${n(list[i].id)}.` });
         }
       }
   }
@@ -97,7 +100,7 @@ export function applyGrief(state: GameState, deadIds: string[], witnessIds: stri
         kind === 'vontade'
           ? { kind, from: dead.name, chapter: chapterIndexOf(floor), at: now }
           : { kind, from: dead.name, until: now + LUTO_MS, at: now };
-      s = { ...s, heroes: s.heroes.map((h) => (h.id === otherId ? { ...h, marks: [...h.marks, mark] } : h)) };
+      s = { ...s, heroes: s.heroes.map((h) => (h.id === otherId ? addFeat({ ...h, marks: [...h.marks, mark] }, { at: now, kind: 'luto', text: kind === 'vontade' ? `Perdeu ${dead.name} e jurou vingança.` : `Perdeu ${dead.name} e ficou de luto.` }) : h)) };
       s = addLog(
         s,
         kind === 'vontade'

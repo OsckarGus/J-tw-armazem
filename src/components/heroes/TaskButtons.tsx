@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { BuildingId, Hero } from '../../types';
 import { BUILDING_INFO, TASK_DURATIONS } from '../../game/simulation';
 import { useGame } from '../../store/GameProvider';
+import { isAway } from '../../game/availability';
 import { forgeUnlocked } from '../../game/forge';
 
 const ICON: Record<BuildingId, string> = { training: '⚔', library: '▤', kitchen: '♨', forge: '⚒' };
@@ -10,9 +11,8 @@ const ICON: Record<BuildingId, string> = { training: '⚔', library: '▤', kitc
 export function TaskButtons({ hero, compact = false }: { hero: Hero; compact?: boolean }) {
   const { state, dispatch } = useGame();
   const [dur, setDur] = useState(1);
-  const away = state.expedition?.heroIds.includes(hero.id);
   const open = forgeUnlocked(state);
-  if (!hero.alive || away) return null;
+  if (!hero.alive || isAway(state, hero.id)) return null;
 
   if (hero.task) {
     const left = Math.max(0, hero.task.endsAt - Date.now());

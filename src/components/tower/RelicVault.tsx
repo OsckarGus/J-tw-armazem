@@ -1,11 +1,12 @@
 import { useGame } from '../../store/GameProvider';
 import { CLASS_INFO } from '../../data/heroData';
+import { onIsland } from '../../game/availability';
 import { bonusText } from '../forge/ForgePanel';
 
 /** Cofre das Relíquias do Caído ainda não equipadas, com atalho para equipar. */
 export function RelicVault() {
   const { state, dispatch } = useGame();
-  const alive = state.heroes.filter((h) => h.alive && !state.expedition?.heroIds.includes(h.id));
+  const alive = onIsland(state);
   const carried = state.heroes.filter((h) => h.alive && h.equipment.relic);
   if (!state.relics.length && !carried.length) return null;
 
@@ -17,7 +18,7 @@ export function RelicVault() {
         {state.relics.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center gap-2 rounded-md bg-zinc-900 px-2 py-1.5 text-xs">
             <span className="font-semibold text-zinc-200">✝ {r.heroName}</span>
-            <span className="text-zinc-500">{CLASS_INFO[r.heroClass].name} · A{r.floor}</span>
+            <span className="text-zinc-500">{CLASS_INFO[r.heroClass].name} · {r.place ?? `A${r.floor}`}</span>
             <span className="font-mono text-emerald-300">{bonusText(r.bonus)}</span>
             <select
               className="ml-auto rounded border border-ink-600 bg-ink-950 px-1 py-0.5 text-[11px]"

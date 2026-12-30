@@ -1,5 +1,7 @@
 import type { BuildingId, GameState } from '../../types';
+import { addFeatTo } from '../feats';
 import { addLog } from '../jarvis';
+import { onIsland } from '../availability';
 import { DIFFICULTIES } from '../../data/difficulty';
 import { simulateDefense, type DefenseOptions } from './defense';
 import { masteryBonus } from '../mastery';
@@ -15,11 +17,8 @@ export const isDamaged = (state: GameState, b: BuildingId) => !!state.invasion.d
 
 export const repairCost = (level: number) => ({ gold: 200 + 60 * level, ms: (20 + 4 * level) * 60_000 });
 
-/** Heróis que defendem: vivos, na ilha (fora da Torre). */
-export const defenders = (state: GameState) => {
-  const away = new Set(state.expedition?.heroIds ?? []);
-  return state.heroes.filter((h) => h.alive && !away.has(h.id));
-};
+/** Heróis que defendem: vivos e na ilha (fora da Torre e de Operações). */
+export const defenders = onIsland;
 
 export function defenseOptions(state: GameState, level: number): DefenseOptions {
   return {
@@ -87,6 +86,7 @@ export function resolveDefense(
     }),
     invasion: { ...state.invasion, pending: null, lastAt: now, defended: state.invasion.defended + (result.victory ? 1 : 0), damaged, lastResult: { ...result, rewards: r, level: p.level, auto, at: now } },
   };
+  if (result.victory) s = addFeatTo(s, defenders(state).map((h) => h.id), { at: now, kind: 'fenda', text: `Defendeu a ilha da Fenda de nível ${p.level}.` });
   const names = { training: 'Campo de Treino', library: 'Biblioteca', kitchen: 'Cozinha', forge: 'Forja' } as Record<BuildingId, string>;
   if (auto) s = addLog(s, 'A Fenda ficou aberta por 24h. Os heróis da ilha defenderam sozinhos.', 'warn', now);
   s = addLog(

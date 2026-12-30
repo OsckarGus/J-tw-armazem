@@ -10,10 +10,14 @@ import { DEFENSE_MAP, type DefenseEngine, type DUnit } from '../../game/invasion
 import { monsterSprite } from '../monsterSprite';
 import { chapterIndexOf } from '../../game/towerLore';
 import { WaterLayer, getTerrainCanvas } from './terrain';
-import { drawBonfire, drawBook, drawEmote, drawForge, drawKitchen, drawLibrary, drawPortal, drawTraining, drawTree, px, shadow } from './props';
+import { drawBonfire, drawBook, drawEmote, drawForge, drawKitchen, drawLibrary, drawPortal, drawTraining, drawTree, px, setSun, shadow } from './props';
 
 import { LightLayer } from '../lighting';
-import { clockHour, drawBlessing, drawHand, drawLamp, drawRainbow, drawWaterfall, nightLevel } from './nature';
+import { clockHour, dayPhase, drawBlessing, drawHand, drawLamp, drawRainbow, drawWaterfall, nightLevel } from './nature';
+import { bankDistance, drawReflections, REFLECT_DIST, type Mirror } from './reflections';
+import { WeatherFx, weatherFor, type Weather } from '../weather';
+import { dayKey } from '../../game/missions';
+import { rgba } from '../palette';
 import type { PowerId } from '../../types';
 
 export interface SceneHooks {
@@ -41,7 +45,13 @@ export class IslandScene {
   tool: 'mao' | PowerId = 'mao';
   /** Hora do dia (0 a 24). */
   hour = clockHour;
+  /** Clima do dia (trocável na demonstração e nos testes visuais). */
+  weather: Weather = weatherFor(dayKey());
+  private fx = new WeatherFx();
+  private weatherT = 0;
   private lights = new LightLayer(ISLAND_W, ISLAND_H);
+  /** Árvores e lampiões perto do rio: não se movem, então a lista é feita uma vez. */
+  private banks: (Mirror & { lamp: boolean })[] | null = null;
   /** Contorno aceso do prédio que acabou de receber alguém. */
   private accepted: { id: BuildingId; t: number } | null = null;
   private blessings: { heroId: string; t: number }[] = [];
@@ -99,13 +109,20 @@ export class IslandScene {
     this.t += dt;
     this.particles.density = state.settings.graphics === 'alto' ? 1 : 0.5;
     this.rainT += dt;
+    // virou o dia com a ilha aberta: o clima acompanha
+    if ((this.weatherT += dt) > 60) {
+      this.weatherT = 0;
+      this.weather = weatherFor(dayKey());
+    }
+    this.fx.low = state.settings.graphics !== 'alto';
+    this.fx.update(dt, this.weather, nightLevel(this.hour()));
     for (const b of this.blessings) b.t += dt;
     this.blessings = this.blessings.filter((b) => b.t < 1.4);
     if (this.accepted && (this.accepted.t += dt) > 0.8) this.accepted = null;
     if (this.balloon && (this.balloon.t += dt) > 1.8) this.balloon = null;
     this.water.update(dt, this.t);
     this.forgeOpen = forgeUnlocked(state);
-    this.agents.sync(state.heroes, state.expedition);
+    this.agents.sync(state);
     const byId = new Map<string, Hero>(state.heroes.map((h) => [h.id, h]));
     this.agents.update(dt, byId);
     if (this.heldId && this.heldPos) {
@@ -166,6 +183,10 @@ export class IslandScene {
     const lv = state.island.buildings;
     const night = nightLevel(this.hour());
     const lit = night > 0.25;
+    const sky = dayPhase(this.hour());
+    setSun(0);
+    if (state.settings.graphics === 'alto') drawReflections(ctx, this.mirrors(state, lit), this.t);
+    setSun(sky.sun);
     drawWaterfall(ctx, this.t);
 
     drawTraining(ctx, lv.training, this.t, this.dummyHits);
@@ -203,7 +224,12 @@ export class IslandScene {
     }
 
     this.particles.draw(ctx);
+    if (sky.tintAlpha > 0.005) {
+      ctx.fillStyle = rgba(sky.tint, sky.tintAlpha);
+      ctx.fillRect(0, 0, ISLAND_W, ISLAND_H);
+    }
     if (night > 0) this.drawNight(ctx, state, night, busy);
+    this.fx.draw(ctx, ISLAND_W, ISLAND_H);
     for (const b of this.blessings) {
       const a = this.agents.agents.get(b.heroId);
       if (a) drawBlessing(ctx, a.x, a.y, b.t / 1.4, this.t);
@@ -247,6 +273,37 @@ export class IslandScene {
     }
   }
 
+  /** Sprites que podem aparecer no rio: árvores, lampiões e heróis perto da margem. */
+  private mirrors(state: GameState, lit: boolean): Mirror[] {
+    if (!this.banks) {
+      const m = getIslandMap();
+      const bake = (draw: (c: CanvasRenderingContext2D) => void) => {
+        const sprite = document.createElement('canvas');
+        sprite.width = 20;
+        sprite.height = 28;
+        draw(sprite.getContext('2d')!);
+        return sprite;
+      };
+      const near = (p: Point) => bankDistance(p.x, p.y) <= REFLECT_DIST;
+      this.banks = [
+        ...m.trees.filter(near).map((tr) => ({ x: tr.x, y: tr.y, foot: 26, lamp: false, sprite: bake((c) => drawTree(c, 10, 25, tr.kind, 0)) })),
+        ...m.lamps.filter(near).flatMap((l) => [true, false].map((on) => ({ x: l.x, y: l.y, foot: 26, lamp: on, sprite: bake((c) => drawLamp(c, 10, 25, on, 0)) }))),
+      ];
+    }
+    const lamps = new Set(getIslandMap().lamps.map((l) => `${l.x},${l.y}`));
+    const list: Mirror[] = this.banks.filter((b) => b.lamp === lit || !lamps.has(`${b.x},${b.y}`));
+    if (this.defense) return list;
+    const heroes = new Map(state.heroes.map((h) => [h.id, h]));
+    for (const a of this.agents.agents.values()) {
+      const h = heroes.get(a.id);
+      if (!h || a.mode === 'gone' || a.mode === 'door' || a.mode === 'held' || bankDistance(a.x, a.y) > REFLECT_DIST) continue;
+      const walk = a.mode === 'walk';
+      const sprite = heroSprite(h.appearance, h.heroClass, { size: 16, anim: walk ? 'walk' : 'idle', frame: Math.floor(walk ? a.walkT / 0.13 : a.actT / 0.35), gear: gearOf(h) });
+      list.push({ x: a.x, y: a.y, foot: 16, sprite, flip: a.facing < 0 });
+    }
+    return list;
+  }
+
   /** Noite: escurece a ilha e acende lampiões, janelas, fogueira, portal e fornalha. */
   private drawNight(ctx: CanvasRenderingContext2D, state: GameState, night: number, busy: (b: BuildingId) => boolean) {
     if (state.settings.graphics !== 'alto') {
@@ -259,7 +316,12 @@ export class IslandScene {
     L.begin('#0a0e2e', night * 0.56);
     add(BONFIRE.x, BONFIRE.y - 3, 74, '#f97316', 1, 0.07);
     add(PORTAL.x, PORTAL.y - 3, 46, '#a855f7', 0.85);
-    for (const l of getIslandMap().lamps) add(l.x, l.y - 13, 34, '#fbbf24', 0.9, 0.04);
+    // colunas de luz com poeira: fogueira para cima, lampiões para baixo
+    L.addCone(BONFIRE.x, BONFIRE.y - 2, -Math.PI / 2, 0.55, 78, '#fb923c', 0.5 * night, this.t);
+    for (const l of getIslandMap().lamps) {
+      add(l.x, l.y - 13, 30, '#fbbf24', 0.75, 0.04);
+      L.addCone(l.x + 0.5, l.y - 14, Math.PI / 2, 1.25, 26, '#fbbf24', 0.85 * night, this.t);
+    }
     const lib = BUILDINGS.library.rect;
     for (const wx of [lib.x + 8, lib.x + lib.w - 8]) add(wx, lib.y + 22, 20, '#fcd34d', 0.85);
     const kit = BUILDINGS.kitchen.rect;

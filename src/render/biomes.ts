@@ -3,6 +3,7 @@ import type { BiomeId } from '../game/towerLore';
 import { mulberry32 } from '../game/rng';
 import { rgba, shade } from './palette';
 import { Particles } from './particles';
+import { floorRows } from './projection';
 import type { GraphicsQuality, Light } from './lighting';
 
 export const ARENA_W = 320;
@@ -112,6 +113,9 @@ export function makeWall(id: BiomeId): HTMLCanvasElement {
   return c;
 }
 
+/** Quanto o piso escurece na linha `y` (0 = fundo da sala, onde a luz não chega). */
+const depthDark = (y: number) => 0.38 * Math.pow(1 - y / (ARENA_H - GROUND_TOP), 1.4);
+
 export function makeFloor(id: BiomeId): HTMLCanvasElement {
   const b = BIOMES[id];
   const c = document.createElement('canvas');
@@ -120,20 +124,25 @@ export function makeFloor(id: BiomeId): HTMLCanvasElement {
   const ctx = c.getContext('2d')!;
   const rng = mulberry32(id.length * 13 + 50);
   if (id === 'porto') {
-    for (let y = 0; y < c.height; y += 6) {
-      px(ctx, 0, y, 32, 5, shade(b.floor, (rng() - 0.5) * 0.2 - y * 0.004));
-      px(ctx, 0, y + 5, 32, 1, shade(b.floor, -0.45));
-      px(ctx, Math.floor(rng() * 28), y + 2, 2, 1, shade(b.floor, -0.3));
+    let y = 0;
+    for (const h of floorRows(c.height, 10)) {
+      px(ctx, 0, y, 32, h - 1, shade(b.floor, (rng() - 0.5) * 0.2 - depthDark(y)));
+      px(ctx, 0, y + h - 1, 32, 1, shade(b.floor, -0.45));
+      px(ctx, Math.floor(rng() * 28), y + Math.floor(h / 2) - 1, 2, 1, shade(b.floor, -0.3));
+      y += h;
     }
     for (let i = 0; i < 14; i++) px(ctx, Math.floor(rng() * 32), Math.floor(rng() * c.height), 1, 1, '#9ca3af'); // cinza
   } else {
-    for (let y = 0; y < c.height; y += 10) {
+    let y = 0;
+    floorRows(c.height).forEach((h, row) => {
       for (let x = -8; x < 32; x += 16) {
-        const ox = (y / 10) % 2 ? 8 : 0;
-        px(ctx, x + ox, y, 15, 9, shade(b.floor, (rng() - 0.5) * 0.18 - y * 0.004));
-        px(ctx, x + ox, y, 15, 1, shade(b.floor, 0.12));
+        const ox = row % 2 ? 8 : 0;
+        const dark = depthDark(y);
+        px(ctx, x + ox, y, 15, h - 1, shade(b.floor, (rng() - 0.5) * 0.18 - dark));
+        px(ctx, x + ox, y, 15, 1, shade(b.floor, 0.14 - dark));
       }
-    }
+      y += h;
+    });
   }
   if (id === 'trono') {
     px(ctx, 0, 18, 32, 26, '#7f1d1d');
@@ -458,6 +467,87 @@ export class BiomeScenery {
         px(ctx, x - 1, 24, 2, 6, '#fbbf24');
         if (i % 2) this.torch(ctx, x + 30, t, i, '#fbbf24');
         break;
+      }
+    }
+  }
+
+  /**
+   * Primeiro plano (parallax 1,25): um objeto a cada ~180 px, na frente das unidades.
+   * Os de chão são baixos e os do teto ficam no alto, para nunca esconder a luta.
+   */
+  drawFront(ctx: Ctx, cam: number, t: number) {
+    const c = cam * 1.25;
+    const first = Math.floor(c / 180) - 1;
+    ctx.globalAlpha = 0.85;
+    for (let i = first; i < first + 4; i++) {
+      const k = Math.abs(Math.sin(i * 78.233) * 43758.5453) % 1;
+      const x = Math.round(i * 180 + k * 70 - c);
+      if (x < -40 || x > ARENA_W + 40) continue;
+      this.frontProp(ctx, x, t, i);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  private frontProp(ctx: Ctx, x: number, t: number, i: number) {
+    const p = shade(this.def.pillar, -0.5);
+    const edge = shade(this.def.pillar, -0.2);
+    const B = ARENA_H;
+    switch (this.id) {
+      case 'minas':
+      case 'nucleo': {
+        // estalactites (rocha ou cabos)
+        const tip = this.id === 'minas' ? '#67e8f9' : '#22d3ee';
+        [[-12, 26], [-4, 44], [5, 32], [13, 18]].forEach(([dx, h]) => {
+          for (let y = 0; y < h; y += 2) {
+            const w = Math.max(1, Math.round(8 * (1 - y / h)));
+            px(ctx, x + dx - w / 2, y, w, 2, p);
+            px(ctx, x + dx - w / 2, y, 1, 2, edge);
+          }
+          px(ctx, x + dx, h - 3, 1, 3, tip);
+        });
+        break;
+      }
+      case 'trono':
+      case 'altar':
+      case 'catedral': {
+        // estandarte pendurado no alto, balançando
+        const col = this.id === 'trono' ? '#5f1016' : this.id === 'altar' ? '#8a7a4a' : '#1e3a5f';
+        const trim = this.id === 'catedral' ? '#7dd3fc' : '#fbbf24';
+        px(ctx, x - 12, 0, 24, 3, shade(trim, -0.4));
+        for (let y = 3; y < 42; y += 3) {
+          const off = Math.round(Math.sin(t * 1.6 + y * 0.09 + i) * (y / 26));
+          px(ctx, x - 10 + off, y, 20, 3, col);
+          px(ctx, x - 10 + off, y, 1, 3, trim);
+          px(ctx, x + 9 + off, y, 1, 3, trim);
+          if (y > 14 && y < 26) px(ctx, x - 3 + off, y, 6, 3, trim);
+        }
+        const end = Math.round(Math.sin(t * 1.6 + 3.8 + i) * 1.6);
+        px(ctx, x - 10 + end, 42, 6, 4, col);
+        px(ctx, x + 4 + end, 42, 6, 4, col);
+        break;
+      }
+      case 'pantano':
+      case 'invertida': {
+        // galhos e cipós descendo do teto
+        px(ctx, x - 20, 0, 40, 5, p);
+        for (let v = 0; v < 5; v++) {
+          const h = 16 + ((v * 13 + Math.abs(i) * 7) % 26);
+          const off = Math.round(Math.sin(t * 1.2 + v + i) * 1.5);
+          px(ctx, x - 17 + v * 8, 5, 2, h - 6, p);
+          px(ctx, x - 17 + v * 8 + off, h - 2, 3, 4, this.id === 'pantano' ? '#3f6212' : '#4c1d95');
+        }
+        break;
+      }
+      default: {
+        // coluna quebrada no chão, com pedras ao pé
+        px(ctx, x - 11, B - 20, 22, 20, p);
+        px(ctx, x - 11, B - 24, 9, 4, p);
+        px(ctx, x + 1, B - 22, 5, 2, p);
+        px(ctx, x - 11, B - 24, 2, 24, edge);
+        px(ctx, x - 14, B - 5, 28, 5, shade(this.def.pillar, -0.6));
+        px(ctx, x + 15, B - 6, 8, 6, p);
+        px(ctx, x + 15, B - 6, 8, 1, edge);
+        px(ctx, x - 6, B - 16, 1, 9, shade(this.def.pillar, -0.7));
       }
     }
   }

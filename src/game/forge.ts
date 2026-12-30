@@ -1,6 +1,8 @@
 import type { EquipItem, GameState, Hero, ItemQuality, Relic } from '../types';
+import { addFeat } from './feats';
 import { FORGE_UNLOCK_FLOOR, RECIPES, recipeById, type Recipe } from '../data/forge';
 import { addLog } from './jarvis';
+import { awayText } from './availability';
 import { uid } from './rng';
 import { QUALITIES, QUALITY_NAME, applyQuality, qualityFromStrikes, qualityRank, stripQuality, type StrikeResult } from './forgeQuality';
 
@@ -72,10 +74,14 @@ export function equipItem(state: GameState, heroId: string, itemId: string, now 
   const old = hero.equipment[item.slot];
   const items = state.items.filter((i) => i.id !== itemId);
   if (old.id) items.push(old);
+  const next = { ...hero, equipment: { ...hero.equipment, [item.slot]: item } };
+  // trocar e recolocar o mesmo item não repete o feito
+  const feat = { at: now, kind: 'lendaria' as const, text: `Recebeu ${item.name}, obra Lendária da Forja.` };
+  const isNew = item.quality === 'lendaria' && !hero.feats.some((f) => f.kind === feat.kind && f.text === feat.text);
   const s = {
     ...state,
     items,
-    heroes: state.heroes.map((h) => (h.id === heroId ? { ...h, equipment: { ...h.equipment, [item.slot!]: item } } : h)),
+    heroes: state.heroes.map((h) => (h.id === heroId ? (isNew ? addFeat(next, feat) : next) : h)),
   };
   return addLog(s, `${hero.name} equipou ${item.name}.`, 'info', now);
 }
@@ -102,7 +108,8 @@ export function upgradeError(state: GameState, itemId: string): string | null {
   const { item, hero } = found;
   if (item.quality === 'lendaria') return 'Já é Lendária.';
   if ((item.upgrades ?? 0) >= MAX_UPGRADES) return `Limite de ${MAX_UPGRADES} aprimoramentos.`;
-  if (hero && state.expedition?.heroIds.includes(hero.id)) return `${hero.name} está na Torre.`;
+  const away = hero && awayText(state, hero);
+  if (away) return away;
   const cost = upgradeCost(item);
   const c = state.currency;
   if (c.ferro < cost.ferro || c.cristal < cost.cristal || c.gold < cost.gold) return 'Faltam materiais.';

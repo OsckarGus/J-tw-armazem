@@ -2,16 +2,17 @@ import { useGame } from '../../store/GameProvider';
 import { CLASS_INFO, RARITY_INFO, TRAITS } from '../../data/heroData';
 import { SKILLS } from '../../data/skills';
 import { effectiveStats, heroStatus, heroXpToNext, nextSpell } from '../../game/heroes';
+import { awayReason } from '../../game/availability';
 import { Modal } from '../ui/Modal';
 import { Bar } from '../ui/Bar';
 import { Stars } from '../ui/Stars';
-import { HeroAvatar } from './HeroAvatar';
+import { FeatsTimeline, ScarList } from './FeatsTimeline';
+import { HeroPortrait } from './HeroPortrait';
 import { TaskButtons } from './TaskButtons';
 import { EquipmentSection } from './EquipmentSection';
 import { BondsSection } from './BondsSection';
 import type { Stats } from '../../types';
 import { Icon, CLASS_ICON } from '../ui/Icon';
-import { gearOf } from '../../render/heroSprite';
 
 const STAT_LABEL: Record<keyof Stats, string> = { hp: 'HP', atk: 'ATQ', def: 'DEF', agi: 'AGI', int: 'INT' };
 
@@ -23,7 +24,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
   const r = RARITY_INFO[hero.rarity];
   const cls = CLASS_INFO[hero.heroClass];
   const st = effectiveStats(hero);
-  const away = !!state.expedition?.heroIds.includes(hero.id);
+  const away = awayReason(state, hero.id);
   const spell = nextSpell(hero);
   const memorial = state.memorial.find((m) => m.heroId === hero.id);
 
@@ -35,17 +36,15 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
           <button onClick={onClose} className="text-lg leading-none text-slate-400 hover:text-white" aria-label="Fechar">×</button>
         </div>
 
-        <div className="grid gap-4 p-4 md:grid-cols-[230px_1fr]">
+        <div className="grid gap-4 p-4 md:grid-cols-[230px_1fr] md:grid-rows-[auto_1fr]">
           {/* Coluna do retrato */}
           <div className="flex flex-col items-center">
             <div
               className={`relative w-full rounded-xl border-2 bg-[radial-gradient(circle_at_50%_60%,#1d2536,#07090f)] p-2 ${hero.alive && hero.rarity >= 7 ? 'prism-border' : hero.alive && hero.rarity >= 4 ? 'glow-pulse' : ''}`}
               style={{ borderColor: hero.alive ? r.color : '#3f3f46' }}
             >
-              <div className="flex justify-center">
-                <HeroAvatar appearance={hero.appearance} heroClass={hero.heroClass} gear={gearOf(hero)} rarity={hero.rarity} scale={6} animated={hero.alive} gray={!hero.alive} glow={hero.alive ? r.color : undefined} className="max-w-full" />
-              </div>
-              <div className="absolute top-2 left-2 chip" style={{ color: r.color }}>{r.label}</div>
+              <HeroPortrait hero={hero} />
+              <div className="absolute top-3 left-3 chip bg-ink-950/80" style={{ color: r.color }}>{r.label}</div>
               {!hero.alive && <div className="absolute inset-x-0 bottom-3 text-center font-mono text-sm font-bold tracking-[0.3em] text-red-400">✝ MORTO</div>}
             </div>
             <h2 className="mt-2 text-center text-xl font-bold">{hero.name}</h2>
@@ -57,7 +56,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
           </div>
 
           {/* Coluna de dados */}
-          <div className="space-y-3">
+          <div className="space-y-3 md:col-start-2 md:row-span-2 md:row-start-1">
             <div className="grid gap-2 sm:grid-cols-3">
               <Bar label={`Nível ${hero.level}/${hero.levelCap}`} value={hero.level >= hero.levelCap ? heroXpToNext(hero.level) : hero.xp} max={heroXpToNext(hero.level)} color={hero.level >= hero.levelCap ? '#f59e0b' : '#22d3ee'} />
               <Bar label="Energia" value={hero.energy} max={100} color="#facc15" />
@@ -117,7 +116,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
                     ))}
                   </div>
                 )}
-                {memorial && <p className="mt-1 text-xs text-red-300">Caiu no Andar {memorial.floor} em {new Date(memorial.diedAt).toLocaleDateString('pt-BR')}.</p>}
+                {memorial && <p className="mt-1 text-xs text-red-300">Caiu {memorial.place ? `em ${memorial.place}` : `no Andar ${memorial.floor}`} em {new Date(memorial.diedAt).toLocaleDateString('pt-BR')}.</p>}
               </div>
             </section>
 
@@ -136,6 +135,12 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
                 </div>
               </section>
             )}
+          </div>
+
+          {/* História: abaixo do retrato no computador, no fim do cartão no celular */}
+          <div className="space-y-3">
+            <ScarList hero={hero} />
+            <FeatsTimeline hero={hero} />
           </div>
         </div>
       </div>

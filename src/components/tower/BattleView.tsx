@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
 import { BattleEngine, ORDERS, type OrderKind } from '../../game/battle/engine';
+import { SCAR_HP } from '../../game/feats';
 import { battleOptionsFor } from '../../game/battleOptions';
 import { ARENA_H, ARENA_SCALE, ARENA_W, DungeonRenderer } from '../../render/dungeon';
 import { RARITY_INFO } from '../../data/heroData';
@@ -69,7 +70,7 @@ export function BattleView() {
         if (endT > (eng.phase === 'fled' ? 1.2 : END_DELAY) && !resolved.current) {
           resolved.current = true;
           const outcome = eng.phase === 'victory' ? 'victory' : eng.phase === 'defeat' ? 'defeat' : 'fled';
-          dispatch({ type: 'RESOLVE_EXPEDITION', outcome, deadIds: eng.deadHeroIds });
+          dispatch({ type: 'RESOLVE_EXPEDITION', outcome, deadIds: eng.deadHeroIds, lowHpIds: eng.lowHpHeroIds(SCAR_HP) });
           return;
         }
       }

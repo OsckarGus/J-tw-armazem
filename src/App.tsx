@@ -13,6 +13,7 @@ import { IslandView } from './components/island/IslandView';
 import { TowerView } from './components/tower/TowerView';
 import { BattleView } from './components/tower/BattleView';
 import { ResultModal } from './components/tower/ResultModal';
+import { OperationReportModal } from './components/operations/OperationReportModal';
 import { Memorial } from './components/tower/Memorial';
 import { CodexView } from './components/codex/CodexView';
 import { SaveControls } from './components/save/SaveControls';
@@ -26,6 +27,8 @@ export default function App() {
   useEffect(() => {
     if (marching) setTab('ilha');
   }, [marching, setTab]);
+
+  const report = state.operations.reports.find((r) => !r.seen);
 
   if (!state.master.diagnosedAt) return <Diagnosis />;
 
@@ -47,6 +50,7 @@ export default function App() {
       {heroId && <HeroCard heroId={heroId} onClose={() => openHero(null)} />}
       {state.expedition?.phase === 'battle' && <BattleView />}
       {state.lastResult && !state.expedition && <ResultModal />}
+      {report && !state.lastResult && state.expedition?.phase !== 'battle' && !heroId && <OperationReportModal key={report.id} report={report} />}
     </div>
   );
 }

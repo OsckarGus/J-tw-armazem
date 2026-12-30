@@ -14,7 +14,7 @@ export function Memorial() {
     <div>
       <div className="mb-4 text-center">
         <h1 className="text-xl font-bold tracking-wide text-slate-200">✝ Memorial da Ilha</h1>
-        <p className="text-sm text-slate-500">Aqui ficam os que subiram a Torre e não voltaram.</p>
+        <p className="text-sm text-slate-500">Aqui ficam os que partiram e não voltaram.</p>
       </div>
       <RelicVault />
       {list.length === 0 ? (
@@ -32,7 +32,7 @@ export function Memorial() {
               <div className="mt-1 w-full truncate text-center text-sm font-semibold text-zinc-200">{m.name}</div>
               <Stars rarity={m.rarity} className="text-[11px] opacity-60 grayscale" />
               <div className="font-mono text-[11px] text-zinc-400">{CLASS_INFO[m.heroClass].name} · Nv.{m.level}</div>
-              <div className="mt-1 font-mono text-[11px] text-red-400/80">Caiu no Andar {m.floor}</div>
+              <div className="mt-1 font-mono text-[11px] text-red-400/80">{m.place ?? `Caiu no Andar ${m.floor}`}</div>
               <div className="font-mono text-[10px] text-zinc-600">{new Date(m.diedAt).toLocaleDateString('pt-BR')}</div>
             </button>
           ))}

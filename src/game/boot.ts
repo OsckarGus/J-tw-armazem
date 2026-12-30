@@ -1,8 +1,10 @@
 import type { GameState } from '../types';
 import { advanceTime } from './simulation';
+import { resolveOperations } from './operations/operations';
 import { worldTick } from './worldTick';
 import { resolveInterruptedDefense } from './invasion/invasion';
 import { addLog } from './jarvis';
+import { awayReason } from './availability';
 import { resolveExpedition } from './tower';
 import { simulateBattle } from './battle/engine';
 import { battleOptionsFor } from './battleOptions';
@@ -35,8 +37,23 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
     );
   }
 
-  const { state, summary } = advanceTime(s, now);
-  s = state;
+  if (raw && (raw.version ?? 1) < 6) {
+    s = addLog(
+      s,
+      'Atualização 5.0 instalada: Operações longas e Provações Solitárias com Transmissão ao Vivo (aba Torre), Preparação Tática antes dos chefes, retrato detalhado, cicatrizes e linha do tempo no cartão de cada herói, e clima novo na ilha. Nas Operações a morte também é permanente.',
+      'system',
+      now,
+    );
+  }
+
+  // Quem voltou de uma Operação no meio da ausência descansa na ilha pelo resto do tempo.
+  const summary = { minutes: 0, meals: 0, levelUps: 0, spells: 0, finished: 0 };
+  const stops = s.operations.active.map((o) => o.endsAt).filter((t) => t <= now).sort((a, b) => a - b);
+  for (const t of [...stops, now]) {
+    const r = advanceTime(s, t);
+    for (const k of Object.keys(summary) as (keyof typeof summary)[]) summary[k] += r.summary[k];
+    s = resolveOperations(r.state, t);
+  }
   if (raw && summary.minutes >= 5) {
     const parts = [
       summary.meals && `${summary.meals} refeição(ões) servida(s)`,
@@ -48,10 +65,10 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
   }
 
   if (s.expedition?.phase === 'battle') {
-    const party = s.heroes.filter((h) => s.expedition!.heroIds.includes(h.id));
+    const party = s.heroes.filter((h) => awayReason(s, h.id) === 'torre');
     const r = simulateBattle(party, s.expedition.floor, s.expedition.seed, battleOptionsFor(s, s.expedition.heroIds));
     const outcome = r.phase === 'victory' ? 'victory' : r.phase === 'defeat' ? 'defeat' : 'fled';
-    s = resolveExpedition(s, outcome, r.deadIds, true, now);
+    s = resolveExpedition(s, outcome, r.deadIds, true, now, r.lowHpIds);
   }
 
   s = resolveInterruptedDefense(s, now);

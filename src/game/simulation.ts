@@ -1,5 +1,6 @@
 import type { BuildingId, GameState, Hero } from '../types';
 import { clamp } from './rng';
+import { isAway, onIsland } from './availability';
 import { addLog } from './jarvis';
 import { gainHeroXp, traitMult, unlockSpells } from './heroes';
 import { advanceForge, forgeUnlocked } from './forge';
@@ -134,7 +135,7 @@ export function advanceTime(state: GameState, now = Date.now()): { state: GameSt
   const summary: TickSummary = { minutes: 0, meals: 0, levelUps: 0, spells: 0, finished: 0 };
   let t = Math.max(state.lastTick, now - MAX_OFFLINE_MS);
   if (now <= t) return { state, summary };
-  const away = new Set(state.expedition?.heroIds ?? []);
+  const home = new Set(onIsland(state).map((h) => h.id));
   const ctx: StepCtx = { state, summary, cook: 0, forge: 0, work: new Map(), at: now };
   summary.minutes = (now - t) / 60_000;
 
@@ -144,10 +145,10 @@ export function advanceTime(state: GameState, now = Date.now()): { state: GameSt
     ctx.forge = 0;
     ctx.work = new Map();
     // Calcula antes do spread: stepHero pode adicionar entradas de log em ctx.state.
-    const heroes = ctx.state.heroes.map((h) => (h.alive && !away.has(h.id) ? stepHero(h, t, t1, ctx) : h));
+    const heroes = ctx.state.heroes.map((h) => (home.has(h.id) ? stepHero(h, t, t1, ctx) : h));
     ctx.state = { ...ctx.state, heroes };
     serveMeals(ctx);
-    ctx.state = advanceForge(accrueBonds(ctx.state, ctx.work), ctx.forge, now);
+    ctx.state = advanceForge(accrueBonds(ctx.state, ctx.work, t1), ctx.forge, now);
     t = t1;
   }
   return { state: { ...ctx.state, lastTick: now }, summary };
@@ -155,7 +156,7 @@ export function advanceTime(state: GameState, now = Date.now()): { state: GameSt
 
 export function assignTask(state: GameState, heroId: string, building: BuildingId, durationMs: number, now = Date.now()): GameState {
   const hero = state.heroes.find((h) => h.id === heroId);
-  if (!hero || !hero.alive || state.expedition?.heroIds.includes(heroId)) return state;
+  if (!hero || !hero.alive || isAway(state, heroId)) return state;
   if (hero.energy < 5) return addLog(state, `${hero.name} está exausto demais para trabalhar.`, 'warn', now);
   if (building === 'forge' && !forgeUnlocked(state)) return state;
   if (isDamaged(state, building)) return addLog(state, `${BUILDING_INFO[building].name} está danificado. Repare antes de usar.`, 'warn', now);

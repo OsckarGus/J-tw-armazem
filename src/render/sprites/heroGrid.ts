@@ -14,9 +14,10 @@ export const FRAME_COUNT: Record<Anim, number> = { idle: 4, walk: 4, attack: 3, 
 
 /**
  * Letras conhecidas: S/s pele, H/h cabelo, C/c/D/d roupa (normal, clara, escura, mais escura), A detalhe,
- * L cinto, B bota, E/e olho, W/V/G/K arma básica, w/v/g/k arma forjada, P placa, O contorno.
+ * L cinto, B bota, E/e olho, W/V/G/K arma básica, w/v/g/k arma forjada, P placa, O contorno,
+ * r corte, q tapa-olho, Q queimadura, z faixa e mecha branca.
  */
-export const HERO_LETTERS = 'SsHhCcDdALBEeWVGKwvgkPO.';
+export const HERO_LETTERS = 'SsHhCcDdALBEeWVGKwvgkPOrqQz.';
 
 /** Classes que usam o formato forjado de cada estilo de arma. */
 const FORGED_FOR: Partial<Record<WeaponStyle, HeroClass[]>> = {
@@ -349,6 +350,32 @@ function drawShield(g: Grid, hx: number, hy: number, u: number, forged: boolean,
   }
 }
 
+/** Cicatrizes no boneco: 1 ou 2 pixels cada, só por cima de pele, olho ou cabelo. */
+function marks(g: Grid, scars: string | undefined, hx: number, hy: number, u: number, armY: number, armX: number) {
+  if (!scars) return;
+  const on = (x: number, y: number, c: string, over: string) => {
+    const px = hx + Math.round(x * u);
+    const py = hy + Math.round(y * u);
+    if (!over.includes(g[py]?.[px] ?? '?')) return false;
+    set(g, px, py, c);
+    return true;
+  };
+  const skin = 'SsE';
+  if (scars.includes('queimadura')) {
+    // na bochecha; de máscara, entre os olhos
+    if (on(6, 5, 'Q', skin)) on(5, 5, 'Q', skin);
+    else on(5, 3, 'Q', skin);
+  }
+  if (scars.includes('corte_rosto')) { on(5, 4, 'r', skin); on(4, 5, 'r', skin); }
+  if (scars.includes('olho')) { on(3, 3, 'q', skin); on(2, 3, 'q', skin); on(3, 4, 'q', skin); }
+  if (scars.includes('cabelo_branco')) {
+    // no topo; de chapéu ou elmo, na costeleta que aparece
+    if (on(3, -1, 'z', 'Hh')) on(3, 0, 'z', 'Hh');
+    else for (let y = 1, left = 2; y < 9 && left; y++) if (on(-1, y, 'z', 'Hh') || on(0, y, 'z', 'Hh')) left--;
+  }
+  if (scars.includes('braco')) for (let i = 0; i < Math.round(2 * u); i++) set(g, armX + i, armY + Math.round(2 * u), 'z');
+}
+
 // ------------------------------------------------------------------ montagem
 
 export function buildHeroGrid(a: Appearance, cls: HeroClass, f: FrameSpec): string[][] {
@@ -420,6 +447,8 @@ export function buildHeroGrid(a: Appearance, cls: HeroClass, f: FrameSpec): stri
   const rows = hair.styles[a.hairStyle % hair.styles.length].map((r, i) => (hat && hair.y + i < hat.crop ? '.' : r));
   overlay(g, rows, hair.y + dy, hair.x + shift);
   if (hat) overlay(g, hat.rows, hat.y + dy, hat.x + shift);
+
+  marks(g, f.gear?.scars, geo.head[0] + shift, geo.head[1] + dy, u, armY, farS[0]);
 
   // ombreiras: do Guerreiro (detalhe) ou da Armadura de Placas
   const plate = f.gear?.armor === 'placas';

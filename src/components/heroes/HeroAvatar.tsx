@@ -52,7 +52,7 @@ export function HeroAvatar({ appearance, heroClass, scale = 2, animated = false,
     };
     draw(performance.now());
     return () => cancelAnimationFrame(raf);
-  }, [appearance, heroClass, scale, animated, gray, glow, gear?.weapon, gear?.armor, gear?.quality, rarity]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [appearance, heroClass, scale, animated, gray, glow, gear?.weapon, gear?.armor, gear?.quality, gear?.scars, rarity]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <canvas ref={ref} width={32 * scale} height={33 * scale} className={`pixel ${className}`} />;
 }

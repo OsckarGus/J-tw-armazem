@@ -29,6 +29,15 @@ const ICONS = {
   shield: ['XXXXXXXX', 'XYYYYYYX', 'XYYXXYYX', 'XYXXXXYX', 'XYYXXYYX', '.XYYYYX.', '..XYYX..', '...XX...'],
   hand: ['..X.X...', '..X.X.X.', '..X.X.X.', 'X.XXXXX.', 'XXXXXXX.', '.XXXXXX.', '..XXXX..', '..YYYY..'],
   rain: ['..XXX...', '.XXXXXX.', 'XXXXXXXX', '.XXXXXX.', '........', '.Y..Y..Y', 'Y..Y..Y.', '........'],
+  sun: ['X..XX..X', '.X....X.', '..XXXX..', 'X.XYYX.X', 'X.XYYX.X', '..XXXX..', '.X....X.', 'X..XX..X'],
+  moon: ['..XXX...', '.XXX....', 'XXX.....', 'XXX.....', 'XXX....X', 'XXXX..XX', '.XXXXXX.', '..XXXX..'],
+  wind: ['...XX...', '..X..X..', '.....X..', 'XXXXX...', '........', 'XXXXXX..', '......X.', '....XX..'],
+  fog: ['.XXXXX..', '........', 'XXXXXXX.', '........', '..XXXXXX', '........', 'XXXXX...', '........'],
+  skull: ['.XXXXXX.', 'XXXXXXXX', 'XYYXXYYX', 'XYYXXYYX', 'XXXXXXXX', '.XXYYXX.', '.XXXXXX.', '.X.XX.X.'],
+  boot: ['..XXX...', '..XXX...', '..XXX...', '..XXX...', '..XXXX..', '.XXXXXXX', '.XXXXXXX', '.YYYYYYY'],
+  fire: ['...X....', '...XX...', '..XXX.X.', '.XXXXXX.', '.XXYYXX.', 'XXYYYYXX', '.XYYYYX.', '..XXXX..'],
+  chest: ['........', '.XXXXXX.', 'XXXXXXXX', 'YYYYYYYY', 'XXXYYXXX', 'XXXYYXXX', 'XXXXXXXX', '........'],
+  crate: ['XXXXXXXX', 'XXXYYXXX', 'XXXYYXXX', 'XYYYYYYX', 'XYYYYYYX', 'XXXYYXXX', 'XXXYYXXX', 'XXXXXXXX'],
   dagger: ['.......X', '......XX', '.....XX.', '....XX..', '.X.XX...', '..XX....', '.X.X....', 'X.......'],
 } as const;
 

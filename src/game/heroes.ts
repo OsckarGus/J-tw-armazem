@@ -1,6 +1,7 @@
 import type { Appearance, Hero, HeroClass, Rarity, Stats, TraitId } from '../types';
 import { ARMORS, LEVEL_CAP_BY_RARITY, CLASS_INFO, HERO_CLASSES, NAME_PARTS, RARITY_INFO, TRAITS, TRAIT_IDS, WEAPONS, type TraitInfo } from '../data/heroData';
 import { LIBRARY_SPELLS, SKILLS } from '../data/skills';
+import type { AwayReason } from './availability';
 import { pick, randRange, type Rng } from './rng';
 
 /** Teto de nível da estrela (1★ 10 … 7★ 80). Para subir, promova a estrela na Síntese. */
@@ -99,6 +100,8 @@ export function generateHero(
     task: null,
     levelCap: baseLevelCap(rarity),
     marks: [],
+    scars: [],
+    feats: [],
     createdAt: now,
   };
 }
@@ -173,9 +176,9 @@ export function unlockSpells(hero: Hero): { hero: Hero; learned: string[] } {
 
 export const nextSpell = (hero: Hero) => LIBRARY_SPELLS.find((s) => !hero.skills.includes(s.id));
 
-export function heroStatus(hero: Hero, inExpedition: boolean): string {
+export function heroStatus(hero: Hero, away: AwayReason | null): string {
   if (!hero.alive) return 'Morto';
-  if (inExpedition) return 'Em expedição';
+  if (away) return away === 'torre' ? 'Em expedição' : 'Em operação';
   if (hero.task) return { training: 'Treinando', library: 'Estudando', kitchen: 'Cozinhando', forge: 'Forjando' }[hero.task.building];
   return 'Livre';
 }

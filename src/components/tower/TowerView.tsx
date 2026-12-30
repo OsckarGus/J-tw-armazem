@@ -14,6 +14,9 @@ import { BIOMES } from '../../render/biomes';
 import type { Hero } from '../../types';
 import { HeroAvatar } from '../heroes/HeroAvatar';
 import { Stars } from '../ui/Stars';
+import { OperationsPanel } from '../operations/OperationsPanel';
+import { tacticFor } from '../../game/tactics/tactics';
+import { TacticPanel } from '../tactics/TacticPanel';
 import { DifficultyPicker } from './DifficultyPicker';
 import { Icon, CLASS_ICON } from '../ui/Icon';
 import { gearOf } from '../../render/heroSprite';
@@ -31,7 +34,7 @@ function useForecast(heroes: Hero[], floor: number, opts: BattleOptions) {
       deaths += r.deadIds.length;
     }
     return { wins, deaths: deaths / 10 };
-  }, [key, floor, [...(opts.partnered ?? [])].join(), opts.difficulty, opts.echoes?.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, floor, [...(opts.partnered ?? [])].join(), opts.difficulty, opts.echoes?.length, opts.tactic]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 const power = (h: Hero) => {
@@ -51,7 +54,7 @@ export function TowerView() {
   const rewards = floorRewards(floor, first, state.settings.difficulty);
   const partyHeroes = party.map((id) => state.heroes.find((h) => h.id === id)).filter((h): h is Hero => !!h);
   const partnered = partneredInParty(state, party);
-  const forecast = useForecast(partyHeroes, floor, battleOptionsFor(state, party));
+  const forecast = useForecast(partyHeroes, floor, battleOptionsFor(state, party, tacticFor(state, floor, party)));
 
   const toggle = (id: string) =>
     setParty((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < MAX_PARTY ? [...p, id] : p));
@@ -170,6 +173,8 @@ export function TowerView() {
           </div>
           <p className="mt-2 text-[11px] text-slate-500">Requisitos: vivo, livre (sem tarefa) e energia ≥ {MIN_ENERGY}.</p>
         </div>
+        {isBossFloor(floor) && <TacticPanel floor={floor} heroes={partyHeroes} onRestore={(f, ids) => { setFloor(f); setParty(ids.filter((id) => alive.some((h) => h.id === id && !canJoin(h, state)))); }} />}
+        <OperationsPanel />
       </section>
     </div>
   );

@@ -1,5 +1,6 @@
 import { BRIDGES, HILL, ISLAND_W, RIVER } from './layout';
 import { px, shadow } from './props';
+import { mix } from '../palette';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -9,6 +10,41 @@ export function nightLevel(hour: number): number {
   if (hour >= 18) return (hour - 18) / 2;
   if (hour < 7) return (7 - hour) / 2;
   return 0;
+}
+
+export type DayPhase = 'aurora' | 'dia' | 'entardecer' | 'noite';
+
+/** Quadros-chave da cor do céu sobre a ilha: [hora, tinta, opacidade, posição do sol]. */
+const SKY_KEYS: [number, string, number, number][] = [
+  [0, '#1b2a6b', 0.12, 0],
+  [4.5, '#1b2a6b', 0.12, 0],
+  [5.5, '#f9a8d4', 0.13, -1],
+  [6.3, '#ffc4b0', 0.15, -0.9],
+  [7.5, '#ffe9c7', 0, -0.6],
+  [12, '#ffffff', 0, 0],
+  [16.5, '#ffd9a0', 0, 0.6],
+  [18, '#ff9a3c', 0.22, 0.9],
+  [19.2, '#c2557a', 0.2, 1],
+  [20.3, '#1b2a6b', 0.12, 0],
+  [24, '#1b2a6b', 0.12, 0],
+];
+
+/**
+ * Luz do dia numa hora do relógio, com transição contínua.
+ * `sun` vai de -1 (nascendo a leste) a 1 (se pondo a oeste); 0 = a pino ou noite.
+ */
+export function dayPhase(hour: number): { phase: DayPhase; tint: string; tintAlpha: number; sun: number } {
+  const h = ((hour % 24) + 24) % 24;
+  const i = Math.max(1, SKY_KEYS.findIndex((k) => k[0] > h));
+  const [h0, c0, a0, s0] = SKY_KEYS[i - 1];
+  const [h1, c1, a1, s1] = SKY_KEYS[i];
+  const t = (h - h0) / (h1 - h0);
+  return {
+    phase: h >= 5 && h < 7 ? 'aurora' : h >= 7 && h < 17 ? 'dia' : h >= 17 && h < 19.5 ? 'entardecer' : 'noite',
+    tint: mix(c0, c1, t),
+    tintAlpha: a0 + (a1 - a0) * t,
+    sun: s0 + (s1 - s0) * t,
+  };
 }
 
 /** Hora local com fração. */
@@ -94,7 +130,7 @@ export function paintBridges(ctx: Ctx) {
 export function paintDetail(ctx: Ctx, d: { x: number; y: number; kind: 'boulder' | 'bush' | 'mushroom' | 'stump' }) {
   const { x, y, kind } = d;
   if (kind === 'boulder') {
-    shadow(ctx, x, y, 13);
+    shadow(ctx, x, y, 13, 0);
     px(ctx, x - 5, y - 5, 11, 6, '#6b7280');
     px(ctx, x - 4, y - 7, 8, 3, '#7f8895');
     px(ctx, x - 3, y - 7, 4, 2, '#a3abb6');
@@ -104,7 +140,7 @@ export function paintDetail(ctx: Ctx, d: { x: number; y: number; kind: 'boulder'
     px(ctx, x - 2, y - 7, 5, 1, '#65a34a');
     px(ctx, x - 4, y - 3, 2, 1, '#65a34a');
   } else if (kind === 'bush') {
-    shadow(ctx, x, y, 11);
+    shadow(ctx, x, y, 11, 0);
     px(ctx, x - 5, y - 4, 11, 5, '#27692c');
     px(ctx, x - 4, y - 6, 4, 3, '#2f7d34');
     px(ctx, x + 1, y - 7, 4, 4, '#2f7d34');
@@ -118,7 +154,7 @@ export function paintDetail(ctx: Ctx, d: { x: number; y: number; kind: 'boulder'
       px(ctx, x + dx, y + dy - 3, 1, 1, '#ffffff');
     }
   } else {
-    shadow(ctx, x, y, 9);
+    shadow(ctx, x, y, 9, 0);
     px(ctx, x - 3, y - 5, 7, 6, '#6b4423');
     px(ctx, x - 4, y, 9, 1, '#523319');
     px(ctx, x - 3, y - 6, 7, 3, '#c49a6c');

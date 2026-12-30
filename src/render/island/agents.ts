@@ -1,7 +1,8 @@
-import type { BuildingId, Expedition, Hero } from '../../types';
+import type { BuildingId, GameState, Hero } from '../../types';
 import { ANVIL, BONFIRE, BUILDINGS, PORTAL, bridgeRoute, isWalkable, randomWalkPoint, type Point } from './layout';
 import type { EmoteKind } from './props';
 import { traitAdd } from '../../game/heroes';
+import { awayReason } from '../../game/availability';
 
 export type AgentMode = 'idle' | 'walk' | 'chat' | 'rest' | 'work' | 'march' | 'queue' | 'enter' | 'gone' | 'held' | 'door';
 type Intent = 'wander' | 'rest' | 'chat' | 'work' | 'march' | 'enter';
@@ -65,10 +66,11 @@ export class AgentSystem {
     };
   }
 
-  sync(heroes: Hero[], exp: Expedition | null) {
+  sync(state: GameState) {
+    const exp = state.expedition;
     const inBattle = exp?.phase === 'battle';
     const party = new Set(exp?.heroIds ?? []);
-    const visible = heroes.filter((h) => h.alive && !(inBattle && party.has(h.id)));
+    const visible = state.heroes.filter((h) => h.alive && !(inBattle && party.has(h.id)) && awayReason(state, h.id) !== 'operacao');
     const ids = new Set(visible.map((h) => h.id));
     for (const id of [...this.agents.keys()]) if (!ids.has(id)) this.release(id, true);
 

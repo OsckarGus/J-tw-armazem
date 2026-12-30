@@ -56,6 +56,8 @@ export interface Relic {
   floor: number;
   bonus: Partial<Stats>;
   at: number;
+  /** Lugar da queda fora da Torre (V5.0). */
+  place?: string;
 }
 
 export interface Equipment {
@@ -82,6 +84,24 @@ export interface FloorRecord {
   victory: boolean;
 }
 
+/** Marca permanente de quem escapou por pouco (V5.0). */
+export type ScarKind = 'corte_rosto' | 'olho' | 'queimadura' | 'braco' | 'cabelo_branco';
+export interface Scar {
+  id: string;
+  kind: ScarKind;
+  /** Onde aconteceu (ex.: "Andar 15, contra General Vane"). */
+  from: string;
+  at: number;
+}
+
+export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda';
+/** Um momento da história do herói (V5.0). */
+export interface Feat {
+  at: number;
+  kind: FeatKind;
+  text: string;
+}
+
 export interface Hero {
   id: string;
   name: string;
@@ -103,6 +123,8 @@ export interface Hero {
   /** Nível máximo (sobe na Síntese). */
   levelCap: number;
   marks: HeroMark[];
+  scars: Scar[];
+  feats: Feat[];
   createdAt: number;
   diedAt?: number;
 }
@@ -147,6 +169,29 @@ export interface MemorialEntry {
   traits: [TraitId, TraitId];
   floor: number;
   diedAt: number;
+  /** Lugar da queda fora da Torre (V5.0). */
+  place?: string;
+}
+
+/** Preparação Tática antes do chefe (V5.0): vira modificador da batalha. */
+export interface TacticResult {
+  kind: 'furtivo' | 'cerco';
+  bossHpMult?: number;
+  bossAtkMult?: number;
+  /** Os heróis atacam assim que o chefe aparece. */
+  firstStrike?: boolean;
+  skipWaves?: number;
+  /** Vida inicial de cada herói (fração). */
+  startHp?: Record<string, number>;
+}
+
+/** Tentativa já feita, à espera da expedição (só vale para este andar e grupo). */
+export interface PendingTactic {
+  floor: number;
+  heroIds: string[];
+  result: TacticResult;
+  /** Reconhecimento ainda em curso: abandonar conta como detecção. */
+  open: boolean;
 }
 
 export interface Expedition {
@@ -155,6 +200,7 @@ export interface Expedition {
   seed: number;
   startedAt: number;
   phase: 'marching' | 'battle';
+  tactic?: TacticResult;
 }
 
 export interface ExpeditionResult {
@@ -225,6 +271,40 @@ export interface CodexEntry {
   recovered?: boolean;
 }
 
+/** Atributos de um herói congelados na partida de uma Operação. */
+export interface OperationSnapshot extends Stats {
+  heroId: string;
+  name: string;
+}
+
+/** Operação longa em andamento (V5.0). */
+export interface Operation {
+  id: string;
+  templateId: string;
+  heroIds: string[];
+  startedAt: number;
+  endsAt: number;
+  seed: number;
+  /** Dificuldade e capítulo no início: mudar depois não altera a operação em andamento. */
+  difficulty: Difficulty;
+  chapter: number;
+  /** Atributos congelados no início (treinar na ilha não muda a operação em andamento). */
+  snapshot: OperationSnapshot[];
+  supplies: { at: number }[];
+}
+
+export interface OperationReport {
+  id: string;
+  templateId: string;
+  at: number;
+  survivorIds: string[];
+  deadIds: string[];
+  woundedIds: string[];
+  rewards: { gold: number; ferro: number; cristal: number; essence: number; xp: number };
+  /** O jogador já viu o relatório. */
+  seen: boolean;
+}
+
 export interface GameState {
   version: number;
   createdAt: number;
@@ -263,6 +343,9 @@ export interface GameState {
     lastClosedDay: string | null;
     monthsClosed: string[];
   };
+  /** Operações longas fora da ilha (V5.0). */
+  tactic: PendingTactic | null;
+  operations: { active: Operation[]; reports: OperationReport[] };
   expedition: Expedition | null;
   lastResult: ExpeditionResult | null;
 }

@@ -1,13 +1,15 @@
 import type { EquipItem, GameState, Pillar } from '../types';
 import { PILLARS } from '../data/pillars';
 import { migrateCodex } from './codex';
+import { featsFromHistory } from './feats';
 import { baseLevelCap } from './heroes';
 import { DEFAULT_DIFFICULTY } from '../data/difficulty';
 
 /**
  * v1 = 1.1–1.4; v2 = V2.1 (Códice); v3 = V2.2 (Síntese, Forja, Laços); v4 = V3.0 (7★, dificuldade, Arco 2, invasões, Disciplina, Maestria);
- * v5 = V4.0 (sprites HD, iluminação, ilha 480×360, Mão do Mestre, forja com qualidade). */
-export const SAVE_VERSION = 5;
+ * v5 = V4.0 (sprites HD, iluminação, ilha 480×360, Mão do Mestre, forja com qualidade);
+ * v6 = V5.0 (operações longas, táticas antes do chefe, cicatrizes e feitos). */
+export const SAVE_VERSION = 6;
 
 const zeroAttrs = (): Record<Pillar, number> =>
   Object.fromEntries(PILLARS.map((p) => [p, 0])) as Record<Pillar, number>;
@@ -49,6 +51,8 @@ export function createInitialState(now = Date.now()): GameState {
     powers: { lastUsed: {} },
     invasion: { pending: null, lastAt: now, milestone: 0, defended: 0, damaged: {}, lastResult: null },
     discipline: { log: {}, names: {}, lastClosedDay: null, monthsClosed: [] },
+    tactic: null,
+    operations: { active: [], reports: [] },
     expedition: null,
     lastResult: null,
   };
@@ -105,6 +109,8 @@ export function normalizeState(raw: Partial<GameState>): GameState {
       floorsSurvived: h.floorsSurvived ?? [],
       skills: h.skills ?? [],
       marks: h.marks ?? [],
+      scars: h.scars ?? [],
+      feats: h.feats ?? featsFromHistory(h),
       // Saves antigos: o teto nunca fica abaixo do nível já alcançado.
       // V3.0: tetos novos por estrela; nunca abaixo do nível atual nem do teto antigo.
       levelCap: Math.max(baseLevelCap(h.rarity), h.level, h.levelCap ?? 0),
@@ -126,6 +132,8 @@ export function normalizeState(raw: Partial<GameState>): GameState {
       damaged: { ...raw.invasion?.damaged },
     },
     discipline: { ...base.discipline, ...raw.discipline },
+    tactic: raw.tactic ?? null,
+    operations: { active: raw.operations?.active ?? [], reports: raw.operations?.reports ?? [] },
     memorial: raw.memorial ?? [],
     expedition: raw.expedition ?? null,
     lastResult: raw.lastResult ?? null,

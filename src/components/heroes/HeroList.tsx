@@ -3,6 +3,7 @@ import { useGame } from '../../store/GameProvider';
 import { useUI } from '../../store/UIContext';
 import { RARITY_INFO } from '../../data/heroData';
 import { heroStatus } from '../../game/heroes';
+import { awayReason } from '../../game/availability';
 import { HeroAvatar } from './HeroAvatar';
 import { Stars } from '../ui/Stars';
 import { SynthesisRoom } from '../synthesis/SynthesisRoom';
@@ -16,7 +17,6 @@ export function HeroList() {
   const { openHero, setTab } = useUI();
   const [sort, setSort] = useState<Sort>('rarity');
   const [synth, setSynth] = useState(false);
-  const away = new Set(state.expedition?.heroIds ?? []);
 
   const heroes = useMemo(() => {
     const alive = state.heroes.filter((h) => h.alive);
@@ -65,7 +65,7 @@ export function HeroList() {
               <Stars rarity={h.rarity} className="text-xs" />
               <div className="mt-0.5 flex w-full justify-between font-mono text-[11px] text-slate-400">
                 <span><Icon name={CLASS_ICON[h.heroClass]} /> Nv.{h.level}</span>
-                <span>{heroStatus(h, away.has(h.id))}</span>
+                <span>{heroStatus(h, awayReason(state, h.id))}</span>
               </div>
               <div className="mt-1 flex w-full gap-1">
                 <div className="h-1 flex-1 rounded bg-ink-950"><div className="h-full rounded bg-yellow-400" style={{ width: `${h.energy}%` }} /></div>
