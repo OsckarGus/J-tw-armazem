@@ -1,13 +1,13 @@
 import type { BuildingId, GameState, Hero } from '../../types';
-import { ANVIL, BONFIRE, BUILDINGS, CAULDRON, PORTAL, bridgeRoute, isWalkable, randomWalkPoint, type Point } from './layout';
+import { ANVIL, BONFIRE, BUILDINGS, CAULDRON, PLAZA, PORTAL, bridgeRoute, isWalkable, randomWalkPoint, type Point } from './layout';
 import type { EmoteKind } from './props';
 import { traitAdd } from '../../game/heroes';
 import { awayReason } from '../../game/availability';
 import { heightAt } from '../iso/isoGrid';
 import { isoDepth, worldToIso } from '../iso/projection';
 
-export type AgentMode = 'idle' | 'walk' | 'chat' | 'rest' | 'work' | 'march' | 'queue' | 'enter' | 'gone' | 'held' | 'door';
-type Intent = 'wander' | 'rest' | 'chat' | 'work' | 'march' | 'enter';
+export type AgentMode = 'idle' | 'walk' | 'chat' | 'rest' | 'work' | 'march' | 'queue' | 'enter' | 'gone' | 'held' | 'door' | 'duel';
+type Intent = 'wander' | 'duel' | 'rest' | 'chat' | 'work' | 'march' | 'enter';
 
 export interface Agent {
   id: string;
@@ -44,6 +44,8 @@ const pickOne = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
 export interface AgentEvents {
   hit?: (slot: number) => void;
+  /** Golpe trocado na praça, em px de mundo. */
+  clash?: (x: number, y: number) => void;
   entered?: (a: Agent) => void;
   /** Entrou num prédio pela Mão do Mestre e apareceu no posto. */
   settled?: (a: Agent) => void;
@@ -58,6 +60,7 @@ export class AgentSystem {
   agents = new Map<string, Agent>();
   private marchDoneFired = false;
   private marchKey = '';
+  private duelWinner = '';
   private marchStart = 0;
 
   constructor(private ev: AgentEvents = {}) {}
@@ -126,12 +129,26 @@ export class AgentSystem {
     if (remove) this.agents.delete(id);
   }
 
+  /** Duelo na praça: os dois correm para a arena, trocam golpes e quem venceu comemora. */
+  duel(aId: string, bId: string, winnerId: string) {
+    const pair = [aId, bId].map((id) => this.agents.get(id));
+    if (pair.some((a) => !a || a.work || a.marchIndex >= 0 || a.mode === 'held' || a.mode === 'door')) return;
+    this.duelWinner = winnerId;
+    pair.forEach((a, i) => {
+      this.freeSocial(a!);
+      a!.emote = { kind: 'anger', t: 0, dur: 1 };
+      this.walkTo(a!, PLAZA.x + (i ? 7 : -7), PLAZA.y + (i ? -7 : 7), 'duel');
+    });
+    pair[0]!.partner = bId;
+    pair[1]!.partner = aId;
+  }
+
   private freeSocial(a: Agent) {
     if (a.partner) {
       const p = this.agents.get(a.partner);
       if (p && p.partner === a.id) {
         p.partner = null;
-        if (p.mode === 'chat' || p.intent === 'chat') this.setIdle(p, 0.5);
+        if (p.mode === 'chat' || p.intent === 'chat' || p.intent === 'duel') this.setIdle(p, 0.5);
       }
       a.partner = null;
     }
@@ -226,7 +243,7 @@ export class AgentSystem {
           if (a.timer <= 0 && !a.work && a.marchIndex < 0) this.decide(a, h);
           break;
         case 'walk':
-          this.step(a, dt, a.intent === 'march' || a.intent === 'enter' ? 30 : a.intent === 'work' ? 26 : 18);
+          this.step(a, dt, a.intent === 'march' || a.intent === 'enter' ? 30 : a.intent === 'duel' ? 44 : a.intent === 'work' ? 26 : 18);
           break;
         case 'chat': {
           a.timer -= dt;
@@ -236,6 +253,26 @@ export class AgentSystem {
           if (a.timer <= 0 || !p) {
             this.freeSocial(a);
             this.setIdle(a, rnd(0.5, 2));
+          }
+          break;
+        }
+        case 'duel': {
+          const p = a.partner ? this.agents.get(a.partner) : null;
+          if (!p || p.intent !== 'duel') {
+            this.freeSocial(a);
+            this.setIdle(a, 1);
+            break;
+          }
+          a.facing = toward(a, p);
+          // espera o outro chegar antes do primeiro golpe
+          if (p.mode !== 'duel') break;
+          a.timer -= dt;
+          if (Math.floor(a.actT / 0.64) !== Math.floor((a.actT - dt) / 0.64)) this.ev.clash?.((a.x + p.x) / 2, (a.y + p.y) / 2);
+          if (a.timer > 0) break;
+          this.freeSocial(a);
+          for (const x of [a, p]) {
+            this.setIdle(x, 2.5);
+            x.emote = { kind: x.id === this.duelWinner ? 'star' : 'sweat', t: 0, dur: 2.2 };
           }
           break;
         }
@@ -344,6 +381,11 @@ export class AgentSystem {
         }
         break;
       }
+      case 'duel':
+        a.mode = 'duel';
+        a.timer = 3.5;
+        a.actT = 0;
+        break;
       case 'work':
         a.mode = 'work';
         break;

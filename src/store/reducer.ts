@@ -1,4 +1,4 @@
-import type { BuildingId, ExpeditionResult, GameState, GiftItem, Hero, ItemQuality, Pillar, PowerId, SummonSource, TacticResult } from '../types';
+import type { BuildingId, ExpeditionResult, GameState, GiftItem, Hero, ItemQuality, MonumentId, Pillar, PowerId, SummonSource, TacticResult } from '../types';
 import { ascend } from '../game/promotion';
 import { synthesize, type SynthOp } from '../game/synthesis';
 import { resolveBattle, startDungeon } from '../game/dungeons';
@@ -16,6 +16,11 @@ import { setExpeditionPhase, startExpedition } from '../game/tower';
 import { addLog } from '../game/jarvis';
 import { markReportSeen, sendGift, startOperation } from '../game/operations/operations';
 import { beginTactic, finishTactic, tacticFor } from '../game/tactics/tactics';
+import { buildMonument, setCaptain } from '../game/lobby';
+import { duel } from '../game/plaza';
+import { deliverRequest } from '../game/requests';
+import { bribeFairy } from '../game/fairy';
+import { buyOffer } from '../game/merchant';
 import { useElixir } from '../game/sanity';
 import { usePower } from '../game/powers';
 import type { StrikeResult } from '../game/forgeQuality';
@@ -56,6 +61,11 @@ export type Action =
   | { type: 'SET_GRAPHICS'; graphics: GameState['settings']['graphics'] }
   | { type: 'MASTERY_INVEST'; id: MasteryId }
   | { type: 'MASTERY_RESPEC' }
+  | { type: 'SET_CAPTAIN'; heroId: string | null }
+  | { type: 'BUILD_MONUMENT'; id: MonumentId }
+  | { type: 'DUEL'; a: string; b: string }
+  | { type: 'DELIVER_REQUEST' | 'BUY_OFFER'; id: string }
+  | { type: 'BRIBE_FAIRY'; revealId: string | null }
   | { type: 'RESET' };
 
 export function reducer(state: GameState | null, action: Action): GameState | null {
@@ -143,6 +153,18 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
       return investMastery(state, action.id, now);
     case 'MASTERY_RESPEC':
       return respecMastery(state, now);
+    case 'SET_CAPTAIN':
+      return setCaptain(state, action.heroId, now);
+    case 'BUILD_MONUMENT':
+      return buildMonument(state, action.id, now);
+    case 'DUEL':
+      return duel(state, action.a, action.b, now);
+    case 'DELIVER_REQUEST':
+      return deliverRequest(state, action.id, now);
+    case 'BUY_OFFER':
+      return buyOffer(state, action.id, now);
+    case 'BRIBE_FAIRY':
+      return bribeFairy(state, action.revealId, now);
     case 'RESET':
       return addLog(createInitialState(now), 'Save apagado. Sistema reiniciado do zero.', 'system', now);
     default:

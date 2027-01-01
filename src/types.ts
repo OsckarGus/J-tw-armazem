@@ -108,7 +108,7 @@ export interface Scar {
   at: number;
 }
 
-export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda' | 'masmorra' | 'memoria' | 'passiva' | 'despertar';
+export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda' | 'masmorra' | 'memoria' | 'passiva' | 'despertar' | 'patente';
 /** Um momento da história do herói (V5.0). */
 export interface Feat {
   at: number;
@@ -352,6 +352,36 @@ export interface OperationReport {
   seen: boolean;
 }
 
+// ---------------------------------------------------------------- Lobby (V7.0)
+
+export type LobbyRank = 'F' | 'E' | 'D' | 'C' | 'B' | 'A' | 'S';
+export type MonumentId = 'estatua' | 'obelisco' | 'chama' | 'jardim' | 'arco' | 'sino';
+
+/** Pedido espontâneo de um herói; expira à meia-noite. */
+export type HeroRequest = { id: string; day: string; heroId: string; done: boolean } & (
+  | { kind: 'item'; item: ItemId }
+  /** `freeSince`: desde quando está sem tarefa. */
+  | { kind: 'folga'; freeSince: number | null }
+  | { kind: 'treino'; otherId: string }
+);
+
+export interface LobbyState {
+  rank: LobbyRank;
+  rankPoints: number;
+  /** Fé no Mestre, de 0 a 100. */
+  faith: number;
+  captain: { heroId: string | null; proven: boolean; wins: number };
+  monuments: MonumentId[];
+  lastUpkeepDay: string | null;
+  /** `last`: duelo mais recente, para a animação na praça. */
+  duelsToday: { day: string; count: number; last?: { a: string; b: string; winner: string; at: number } };
+  requests: HeroRequest[];
+  /** Dia em que `requests` foi sorteado (pode ter vindo vazio). */
+  requestsDay: string | null;
+  fairy: { day: string; hintsUsed: number[] };
+  merchant: { day: string; bought: string[] };
+}
+
 export interface GameState {
   version: number;
   createdAt: number;
@@ -378,6 +408,8 @@ export interface GameState {
   settings: { difficulty: Difficulty; graphics: 'alto' | 'baixo' };
   /** Último uso de cada poder do Mestre (para a recarga). */
   powers: { lastUsed: Partial<Record<PowerId, number>> };
+  /** Patente, Fé, Capitão e vida da ilha (V7.0). */
+  lobby: LobbyState;
   /** Masmorras Diárias (V6.0): entradas do dia `day` e maior nível vencido. */
   dungeons: { day: string; runs: Partial<Record<DungeonId, number>>; best: Partial<Record<DungeonId, number>> };
   discipline: {

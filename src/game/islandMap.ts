@@ -57,6 +57,16 @@ export const BUILDINGS: Record<BuildingId, { rect: Rect; door: Point; slots: Poi
   },
 };
 
+/** Praça dos duelos, entre a fogueira e a mureta da vila. */
+export const PLAZA: Point = { x: 219, y: 217 };
+/** Bases dos Monumentos na vila, na ordem em que são erguidos. */
+export const MONUMENT_SLOTS: Point[] = [
+  { x: 207, y: 157 }, { x: 275, y: 159 }, { x: 222, y: 155 }, { x: 260, y: 155 }, { x: 202, y: 231 }, { x: 264, y: 236 },
+];
+/** Cais da praia sul: prancha de madeira do chão firme até o barco. */
+export const DOCK: Rect = { x: 296, y: 322, w: 10, h: 28 };
+export const BOAT: Point = { x: 287, y: 367 };
+
 /** Bigorna da Forja (faíscas quando alguém trabalha). */
 export const ANVIL: Point = { x: 331, y: 271 };
 /** Ponto de mexer a panela (fora da cabana). */

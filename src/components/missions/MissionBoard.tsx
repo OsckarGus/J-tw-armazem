@@ -4,6 +4,7 @@ import { MissionCard } from './MissionCard';
 import { JarvisTerminal } from './JarvisTerminal';
 import { PersonalMissions } from './PersonalMissions';
 import { DisciplineView } from './DisciplineView';
+import { RequestsCard } from './RequestsCard';
 import { useState } from 'react';
 
 export function MissionBoard() {
@@ -23,6 +24,7 @@ export function MissionBoard() {
             </button>
           ))}
         </div>
+        {view === 'missoes' && <RequestsCard />}
         {view === 'disciplina' ? <DisciplineView /> : <>
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <div>

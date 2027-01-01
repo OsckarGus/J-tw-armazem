@@ -9,6 +9,7 @@ import { addLog } from './jarvis';
 import { gainHeroXp } from './heroes';
 import { recordFloor } from './codex';
 import { addFeat, addScar, floorFeat, floorPlace } from './feats';
+import { celebrateLobby } from './lobby';
 import { calmDown } from './sanity';
 import { awayReason } from './availability';
 
@@ -162,6 +163,7 @@ export function resolveExpedition(
   };
 
   s = killHeroes(s, [...dead], { floor, witnessIds: survivorIds }, now);
+  if (victory) s = celebrateLobby(s, exp.heroIds, dead.size, first, now);
   s = { ...s, lastResult: { ...result, relicIds: s.relics.slice(state.relics.length).filter((r) => dead.has(r.heroId)).map((r) => r.id) } };
   if (auto) s = addLog(s, 'Conexão com a Torre perdida durante a batalha. O combate foi decidido sem você.', 'warn', now);
   if (victory) {

@@ -13,6 +13,7 @@ import { FeatsTimeline, ScarList } from './FeatsTimeline';
 import { HomeWorldSection } from './HomeWorldSection';
 import { PotentialBadge } from './PotentialBadge';
 import { SanityBar } from './SanityBar';
+import { CAPTAIN_WINS } from '../../game/lobby';
 import { elixirError } from '../../game/sanity';
 import { HeroBody } from './HeroBody';
 import { HeroPortrait } from './HeroPortrait';
@@ -38,6 +39,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
   const st = effectiveStats(hero);
   const away = awayReason(state, hero.id);
   const spell = nextSpell(hero);
+  const captain = state.lobby.captain.heroId === hero.id;
   const memorial = state.memorial.find((m) => m.heroId === hero.id);
 
   return (
@@ -65,6 +67,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
             <h2 className="mt-2 text-center text-xl font-bold">{hero.name}</h2>
             <div className="flex items-center gap-2"><Stars rarity={hero.rarity} size={16} className="justify-center" /><PotentialBadge hero={hero} long /></div>
             <div className="mt-1 flex gap-1.5 text-xs">
+              {captain && <span className="chip text-amber-300" title={state.lobby.captain.proven ? 'Capitão provado' : `Capitão em prova: ${state.lobby.captain.wins}/${CAPTAIN_WINS} vitórias`}><Icon name="shield" /> Capitão</span>}
               <span className="chip"><Icon name={CLASS_ICON[hero.heroClass]} /> {cls.name}</span>
               <span className={`chip ${hero.alive ? 'text-emerald-300' : 'text-red-300'}`}>{heroStatus(hero, away)}</span>
             </div>
@@ -143,6 +146,14 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
                 {readyToPromote(hero) && (
                   <button className="btn btn-gold min-h-10 w-full text-sm" onClick={() => setPromoting(true)}><Icon name="star" /> Promover para {hero.rarity + 1}★</button>
                 )}
+                <button
+                  className="btn min-h-10 w-full text-xs"
+                  disabled={!!state.expedition}
+                  title={`No grupo da Torre, o Capitão dá +5% de ATQ e DEF a todos. Heróis 4★ ou mais podem desobedecer a um Capitão 1★ ou 2★ até ele vencer ${CAPTAIN_WINS} vezes.`}
+                  onClick={() => dispatch({ type: 'SET_CAPTAIN', heroId: captain ? null : hero.id })}
+                >
+                  <Icon name="shield" /> {captain ? 'Dispensar do posto de Capitão' : 'Nomear Capitão de Campo'}
+                </button>
                 <TaskButtons hero={hero} />
                 <div className="flex flex-wrap gap-2">
                   <button className="btn flex-1 text-xs" disabled={!itemCount(state, 'livro_habilidade')} onClick={() => dispatch({ type: 'USE_TOME', heroId: hero.id })}>

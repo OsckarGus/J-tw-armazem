@@ -167,6 +167,12 @@ export function effectiveStats(hero: Hero): Stats {
   return s;
 }
 
+/** PWR mostrado nas listas. */
+export const heroPower = (h: Hero) => {
+  const s = effectiveStats(h);
+  return Math.round(s.hp / 6 + s.atk * 2 + s.def * 1.5 + s.agi + s.int * 1.5);
+};
+
 export const heroXpToNext = (level: number) => Math.round(40 * Math.pow(level, 1.5));
 
 /** Aplica XP, sobe níveis (com crescimento de classe) e aprende a habilidade do nível 5. */

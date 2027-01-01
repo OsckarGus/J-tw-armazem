@@ -2,6 +2,7 @@ import type { EquipItem, GameState, Hero, Operation, OperationReport, Pillar } f
 import { PILLARS } from '../data/pillars';
 import { migrateCodex } from './codex';
 import { featsFromHistory } from './feats';
+import { initialLobby, lobbyFromHistory } from './lobby';
 import { heroLevelCap } from './heroes';
 import { homeWorldOf, rollPotential } from './potential';
 import { addItems, emptyInventory, legacyRewardsToItems } from './inventory';
@@ -54,6 +55,7 @@ export function createInitialState(now = Date.now()): GameState {
     bonds: {},
     settings: { difficulty: DEFAULT_DIFFICULTY, graphics: 'alto' },
     powers: { lastUsed: {} },
+    lobby: initialLobby(),
     dungeons: { day: '', runs: {}, best: {} },
     discipline: { log: {}, names: {}, lastClosedDay: null, monthsClosed: [] },
     tactic: null,
@@ -107,7 +109,7 @@ function withGifts(op: Operation & { supplies?: { at: number }[] }): Operation {
 }
 
 /** Mescla o save carregado com os padrões, preenchendo campos que faltarem (saves antigos). */
-export function normalizeState(raw: Partial<GameState>): GameState {
+export function normalizeState(raw: Partial<GameState>, now = Date.now()): GameState {
   const base = createInitialState(raw.createdAt ?? Date.now());
   const s: GameState = {
     ...base,
@@ -153,6 +155,7 @@ export function normalizeState(raw: Partial<GameState>): GameState {
     bonds: raw.bonds ?? {},
     settings: { ...base.settings, ...raw.settings },
     powers: { ...base.powers, ...raw.powers, lastUsed: { ...raw.powers?.lastUsed } },
+    lobby: raw.lobby ? { ...base.lobby, ...raw.lobby } : lobbyFromHistory(raw.tower?.bestCleared ?? 0, raw.memorial ?? [], now),
     dungeons: { ...base.dungeons, ...raw.dungeons },
     discipline: { ...base.discipline, ...raw.discipline },
     tactic: raw.tactic ?? null,

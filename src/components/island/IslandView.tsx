@@ -8,6 +8,11 @@ import { IslandCanvas } from './IslandCanvas';
 import { MasterToolbar, type MasterTool } from './MasterToolbar';
 import { WeatherChip } from './WeatherChip';
 import { IslandRoster } from './IslandRoster';
+import { LobbyCard } from './LobbyCard';
+import { PlazaPanel } from './PlazaPanel';
+import { FairyDialog } from './FairyDialog';
+import { MerchantDialog } from './MerchantDialog';
+import type { IslandSpot } from '../../render/island/IslandScene';
 import { ForgeCard } from '../forge/ForgeCard';
 import { ForgePanel } from '../forge/ForgePanel';
 
@@ -17,6 +22,8 @@ export function IslandView() {
   const [dur, setDur] = useState(1);
   const [selected, setSelected] = useState<BuildingId | null>(null);
   const [forgeOpen, setForgeOpen] = useState(false);
+  const [spot, setSpot] = useState<IslandSpot | null>(null);
+  const closeSpot = () => setSpot(null);
   const [tool, setTool] = useState<MasterTool>('mao');
   const exp = state.expedition;
 
@@ -36,7 +43,7 @@ export function IslandView() {
         )}
         <WeatherChip />
         <MasterToolbar tool={tool} onChange={setTool} />
-        <IslandCanvas tool={tool} onToolDone={() => setTool('mao')} onHeroClick={openHero} onAssign={onAssign} onBuildingClick={(b) => (b === 'forge' ? setForgeOpen(true) : setSelected(b))} onMarchDone={onMarchDone} />
+        <IslandCanvas tool={tool} onToolDone={() => setTool('mao')} onHeroClick={openHero} onAssign={onAssign} onBuildingClick={(b) => (b === 'forge' ? setForgeOpen(true) : setSelected(b))} onSpot={setSpot} onMarchDone={onMarchDone} />
         <p className="mt-2 text-xs text-slate-500">
           Clique num boneco para abrir a ficha. Arraste-o até um prédio para designar uma tarefa de{' '}
           <span className="text-slate-300">{TASK_DURATIONS[dur].label}</span>. O progresso continua com o app fechado.
@@ -44,6 +51,7 @@ export function IslandView() {
       </section>
 
       <aside className="space-y-3">
+        <LobbyCard onOpen={setSpot} />
         <div className="panel p-3">
           <div className="label mb-1.5">Duração ao arrastar</div>
           <div className="flex gap-1">
@@ -86,6 +94,9 @@ export function IslandView() {
         <ForgeCard onOpen={() => setForgeOpen(true)} />
         <IslandRoster />
       </aside>
+      {spot === 'praca' && <PlazaPanel onClose={closeSpot} />}
+      {spot === 'fada' && <FairyDialog onClose={closeSpot} />}
+      {spot === 'barco' && <MerchantDialog onClose={closeSpot} />}
       {forgeOpen && <ForgePanel onClose={() => setForgeOpen(false)} />}
     </div>
   );

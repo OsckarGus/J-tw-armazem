@@ -2,6 +2,7 @@ import { useGame } from '../../store/GameProvider';
 import { xpToNext } from '../../game/master';
 import { useUI } from '../../store/UIContext';
 import { itemCount } from '../../game/inventory';
+import { rationDays } from '../../game/lobby';
 import { ITEM_ORDER } from '../../data/items';
 import { Icon } from '../ui/Icon';
 
@@ -12,6 +13,7 @@ export function Header() {
   const { master, currency } = state;
   const { setTab } = useUI();
   const items = ITEM_ORDER.reduce((n, id) => n + itemCount(state, id), 0);
+  const food = rationDays(state);
   const need = xpToNext(master.level);
   return (
     <header className="sticky top-0 z-30 border-b border-ink-700 bg-ink-900/95 backdrop-blur">
@@ -28,6 +30,11 @@ export function Header() {
           </div>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-1.5 font-mono text-xs">
+          {food < 2 && (
+            <span className={`chip ${food ? 'text-orange-300' : 'border-red-500/60 text-red-300'}`} title="Toda virada de dia, a ilha come 1 Ração a cada 2 heróis.">
+              <Icon name="ration" /> Rações para {food} {food === 1 ? 'dia' : 'dias'}
+            </span>
+          )}
           <span className="chip text-amber-300" title="Ouro"><Icon name="gold" /> {fmt(currency.gold)}</span>
           <span className="chip text-fuchsia-300" title="Gemas"><Icon name="gem" /> {fmt(currency.gems)}</span>
           <button

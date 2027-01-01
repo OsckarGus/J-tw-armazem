@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
 import { DungeonsPanel } from '../dungeons/DungeonsPanel';
-import { PartyPicker, power } from './PartyPicker';
+import { PartyPicker } from './PartyPicker';
+import { heroPower as power } from '../../game/heroes';
 import { forecastColor, useForecast } from './useForecast';
 import { MAX_PARTY, MIN_ENERGY, canJoin, floorRewards, floorScale, floorThreat, upgradeTarget } from '../../game/tower';
 import { BUILDING_INFO } from '../../game/simulation';

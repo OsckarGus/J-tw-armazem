@@ -2,6 +2,7 @@ import type { GameState, MemorialEntry, Relic } from '../types';
 import { applyGrief, arePartners } from './bonds';
 import { makeRelic } from './forge';
 import { addLog } from './jarvis';
+import { mournLobby } from './lobby';
 import { SANITY, affectSanity } from './sanity';
 
 export interface DeathPlace {
@@ -35,6 +36,7 @@ export function killHeroes(state: GameState, ids: string[], place: DeathPlace, n
   const where = place.name ? `em ${place.name}` : `no Andar ${place.floor}`;
   for (const m of memorial) s = addLog(s, `${m.name} (Nv. ${m.level}) caiu ${where}. Seu nome foi gravado no Memorial e deixou uma Relíquia.`, 'danger', now);
   s = applyGrief(s, memorial.map((m) => m.heroId), place.witnessIds ?? [], place.floor, now);
+  s = mournLobby(s, memorial.map((m) => m.heroId), now);
   return shake(s, memorial.map((m) => m.heroId), place.witnessIds ?? [], now);
 }
 

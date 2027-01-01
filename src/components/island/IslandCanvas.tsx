@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { BuildingId } from '../../types';
 import { useGame } from '../../store/GameProvider';
-import { IslandScene } from '../../render/island/IslandScene';
+import { IslandScene, type IslandSpot } from '../../render/island/IslandScene';
 import { powerError } from '../../game/powers';
 import type { MasterTool } from './MasterToolbar';
 import { ISO_CANVAS, isoToWorld } from '../../render/iso/projection';
@@ -15,17 +15,19 @@ interface Props {
   onHeroClick: (id: string) => void;
   onAssign: (heroId: string, building: BuildingId) => void;
   onBuildingClick: (b: BuildingId) => void;
+  /** Fada, barco ou praça tocados. */
+  onSpot: (s: IslandSpot) => void;
   onMarchDone: () => void;
 }
 
 const DRAG_THRESHOLD = 6;
 
-export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDone, tool, onToolDone }: Props) {
+export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDone, onSpot, tool, onToolDone }: Props) {
   const { stateRef, dispatch } = useGame();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<IslandScene | null>(null);
-  const cb = useRef({ onHeroClick, onAssign, onBuildingClick, onMarchDone });
-  cb.current = { onHeroClick, onAssign, onBuildingClick, onMarchDone };
+  const cb = useRef({ onHeroClick, onAssign, onBuildingClick, onMarchDone, onSpot });
+  cb.current = { onHeroClick, onAssign, onBuildingClick, onMarchDone, onSpot };
   const toolRef = useRef(tool);
   toolRef.current = tool;
 
@@ -128,7 +130,11 @@ export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDo
       }
       return;
     }
-    if (pr.id) cb.current.onHeroClick(pr.id);
+    // a Fada voa por cima de todos: o toque nela vem antes
+    const spot = s.spotAt(p.x, p.y);
+    if (spot === 'fada') cb.current.onSpot(spot);
+    else if (pr.id) cb.current.onHeroClick(pr.id);
+    else if (spot) cb.current.onSpot(spot);
     else {
       const b = s.buildingAt(p.x, p.y);
       if (b) cb.current.onBuildingClick(b);

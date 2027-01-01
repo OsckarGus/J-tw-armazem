@@ -4,7 +4,7 @@ import { FOOT, HEROIC_SCALE, drawWeaponQuality, gearOf, heroSprite, type Anim } 
 import { drawAura } from '../aura';
 import { Particles } from '../particles';
 import { AgentSystem, type Agent } from './agents';
-import { ANVIL, BONFIRE, BRIDGES, BUILDINGS, CAULDRON, DUMMIES, HILL, PORTAL, RIVER, SECTORS, getIslandMap, type Point } from './layout';
+import { ANVIL, BOAT, BONFIRE, BRIDGES, BUILDINGS, CAULDRON, DOCK, DUMMIES, HILL, MONUMENT_SLOTS, PLAZA, PORTAL, RIVER, SECTORS, getIslandMap, type Point } from './layout';
 import { forgeUnlocked } from '../../game/forge';
 import { WaterLayer } from './terrain';
 import { drawBook, drawEmote, levelPips, px } from './props';
@@ -21,8 +21,14 @@ import { LAMP_H, drawLamp, drawTree, lampSprite, treeSprite } from '../iso/isoNa
 import { boxShadow, isoShadow, setSun } from '../iso/shadow';
 import { PORTAL_BASE, PORTAL_H, buildingArt, drawAnvil, drawBonfire, drawCauldron, drawDummy, drawFlag, drawPortal, drawWall, inHull, rack, target, trainingFloor, volumeHull } from '../iso/isoBuildings';
 import { RES, blit } from '../iso/pix';
+import { MONUMENT_H, drawBoat, drawDock, drawMonument, drawPlazaFloor } from '../iso/isoPlaza';
+import { drawFairy, fairyPos } from '../iso/fairy';
+import { monumentSlots } from '../../game/lobby';
+import { boatIsIn } from '../../game/merchant';
 
 const { w: W, h: H } = ISO_CANVAS;
+/** Pontos da ilha que abrem um diálogo ao toque (V7.0). */
+export type IslandSpot = 'fada' | 'barco' | 'praca';
 type Volume = keyof typeof VOLUMES;
 /** Bases que escondem quem passa atrás. */
 const SOLIDS = [...Object.values(VOLUMES), PORTAL_BASE];
@@ -75,10 +81,15 @@ export class IslandScene {
   private base: HTMLCanvasElement | null = null;
   private baseKey = '';
   private levels: GameState['island']['buildings'] = { training: 1, library: 1, kitchen: 1, forge: 1 };
+  private slots = 1;
   /** Contorno aceso do prédio que acabou de receber alguém. */
   private accepted: { id: BuildingId; t: number } | null = null;
   private blessings: { heroId: string; t: number }[] = [];
   private rainT = Infinity;
+  /** Barco Mercador no cais hoje. */
+  private boat = boatIsIn(dayKey());
+  /** Último duelo já mostrado (os antigos não se repetem ao abrir a aba). */
+  private duelAt: number | null = null;
   private balloon: { x: number; y: number; text: string; t: number } | null = null;
 
   constructor(hooks: SceneHooks) {
@@ -89,6 +100,10 @@ export class IslandScene {
         const d = DUMMIES[i];
         const p = this.at(d.x, d.y, 9);
         this.particles.emit(p.x, p.y, 3, ['#fde68a', '#ffffff', '#d4a64a'], { speed: 30, life: 0.3, angle: Math.PI, spread: 1.5 });
+      },
+      clash: (x, y) => {
+        const p = this.at(x, y, 10);
+        this.particles.emit(p.x, p.y, 6, ['#ffffff', '#fde68a', '#f97316'], { speed: 45, life: 0.3 });
       },
       entered: () => {
         this.portalFlash = 1;
@@ -154,6 +169,7 @@ export class IslandScene {
     if ((this.weatherT += dt) > 60) {
       this.weatherT = 0;
       this.weather = weatherFor(dayKey());
+      this.boat = boatIsIn(dayKey());
     }
     this.fx.low = state.settings.graphics !== 'alto';
     this.fx.update(dt, this.weather, nightLevel(this.hour()));
@@ -164,7 +180,11 @@ export class IslandScene {
     this.water.update(dt, this.t);
     this.forgeOpen = forgeUnlocked(state);
     this.levels = state.island.buildings;
+    this.slots = monumentSlots(state);
     this.agents.sync(state);
+    const bout = state.lobby.duelsToday.last;
+    if (bout && bout.at !== this.duelAt && (this.duelAt !== null || Date.now() - bout.at < 3000)) this.agents.duel(bout.a, bout.b, bout.winner);
+    this.duelAt = bout?.at ?? 0;
     const byId = new Map<string, Hero>(state.heroes.map((h) => [h.id, h]));
     this.agents.update(dt, byId);
     if (this.heldId && this.heldPos) {
@@ -230,6 +250,8 @@ export class IslandScene {
     const corner = this.at(field.x, field.y);
     blit(ctx, trainingFloor(lv.training), corner.x, corner.y);
     this.rug(ctx);
+    drawPlazaFloor(ctx);
+    drawDock(ctx);
     const arts = (Object.keys(VOLUMES) as Volume[]).map((id) => ({ id, art: buildingArt(id, lv[id], lit || busy(id), this.forgeOpen) }));
     for (const { id, art } of arts) boxShadow(ctx, VOLUMES[id], 1, art.height);
 
@@ -256,6 +278,12 @@ export class IslandScene {
     list.push({ d: isoDepth(ANVIL.x, ANVIL.y), draw: () => drawAnvil(ctx, this.forgeOpen) });
     list.push({ d: isoDepth(BONFIRE.x, BONFIRE.y), draw: () => drawBonfire(ctx, this.t) });
     list.push({ d: boxDepth(PORTAL_BASE), draw: () => drawPortal(ctx, this.t, portalOn) });
+
+    for (let i = 0; i < monumentSlots(state); i++) {
+      const o = MONUMENT_SLOTS[i];
+      list.push({ d: isoDepth(o.x, o.y), draw: () => drawMonument(ctx, i, state.lobby.monuments[i] ?? null, this.t) });
+    }
+    if (this.boat) list.push({ d: isoDepth(BOAT.x, BOAT.y), draw: () => drawBoat(ctx, this.t) });
 
     const heroes = new Map(state.heroes.map((h) => [h.id, h]));
     const seen: { a: Agent; h: Hero }[] = [];
@@ -295,13 +323,17 @@ export class IslandScene {
     }
     if (this.rainT < 6) this.drawRain(ctx, rich ? 280 : 110);
 
+    drawFairy(ctx, this.t, rich);
+
     // daqui em diante são textos e avisos: a noite não escurece
+    const asking = new Set(state.lobby.requests.filter((r) => !r.done).map((r) => r.heroId));
     // emotes por cima de tudo
     for (const { a } of seen) {
       const f = this.feet(a);
       const y = f.y - 20 - f.hop;
       if (a.work === 'library' && a.mode === 'work') drawBook(ctx, f.x, y, this.t + a.actT);
       else if (a.emote) drawEmote(ctx, f.x, y - 1, a.emote.kind, a.emote.t);
+      else if (asking.has(a.id)) drawEmote(ctx, f.x, y - 1 + Math.sin(this.t * 3), 'excl', 1);
     }
     const gate = this.at(PORTAL.x, PORTAL.y, PORTAL_H);
     ctx.font = '6px monospace';
@@ -467,6 +499,9 @@ export class IslandScene {
     const forge = VOLUMES.forge;
     if (this.forgeOpen) add(this.at(forge.x + forge.w - 10, forge.y + forge.h, 7), busy('forge') ? 38 : 22, '#f97316', busy('forge') ? 1 : 0.7, 0.1);
     if (busy('kitchen')) add(this.at(CAULDRON.x, CAULDRON.y, 3), 24, '#f97316', 0.8, 0.1);
+    const flame = state.lobby.monuments.indexOf('chama');
+    if (flame >= 0) add(this.at(MONUMENT_SLOTS[flame].x, MONUMENT_SLOTS[flame].y, 18), 32, '#60a5fa', 0.9, 0.06);
+    if (this.boat) add(this.at(BOAT.x, BOAT.y, 12), 28, '#fbbf24', 0.8, 0.04);
     add(this.at(RIVER[0].x, HILL.y + HILL.h - 4, 4), 26, '#7dd3fc', 0.4);
     // os heróis nunca somem no escuro
     for (const a of this.agents.agents.values()) if (a.mode !== 'gone' && a.mode !== 'door') {
@@ -527,7 +562,7 @@ export class IslandScene {
       anim = 'walk';
       frame = Math.floor((a.mode === 'held' ? this.t * 0.7 : a.walkT) / 0.1);
     } else if (a.mode === 'rest' || (a.mode === 'work' && a.work === 'library')) anim = 'sit';
-    else if (a.mode === 'work') {
+    else if (a.mode === 'work' || (a.mode === 'duel' && a.partner && this.agents.agents.get(a.partner)?.mode === 'duel')) {
       // golpe em três tempos; no Treino o frame 1 coincide com a batida no boneco (AgentSystem.hit)
       const beat = a.work === 'training' ? 0.32 : a.work === 'forge' ? 0.4 : 0.45;
       const k = (a.actT / beat) % 2;
@@ -570,6 +605,20 @@ export class IslandScene {
     ctx.fillStyle = '#f1f5f9';
     ctx.textAlign = 'left';
     ctx.fillText(text, lx + 3, y + 1);
+  }
+
+  /** Fada, barco, arena ou Monumento sob o ponto da tela isométrica. */
+  spotAt(sx: number, sy: number): IslandSpot | null {
+    const f = fairyPos(this.t);
+    if (Math.hypot(sx - f.x, sy - f.y) < 13) return 'fada';
+    const b = this.at(this.boat ? BOAT.x : DOCK.x + DOCK.w / 2, this.boat ? BOAT.y : DOCK.y + DOCK.h / 2);
+    if (this.boat ? Math.abs(sx - b.x) < 20 && sy > b.y - 34 && sy < b.y + 4 : Math.hypot(sx - b.x, sy - b.y) < 12) return 'barco';
+    const ring = this.at(PLAZA.x, PLAZA.y);
+    if (Math.hypot((sx - ring.x) / 26, (sy - ring.y) / 13) < 1) return 'praca';
+    return MONUMENT_SLOTS.slice(0, this.slots).some((p) => {
+      const q = this.at(p.x, p.y);
+      return Math.abs(sx - q.x) < 9 && sy > q.y - MONUMENT_H && sy < q.y + 4;
+    }) ? 'praca' : null;
   }
 
   /** Prédio sob o ponto (sx, sy) da tela isométrica; o mais à frente ganha. */

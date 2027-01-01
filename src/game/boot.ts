@@ -17,7 +17,7 @@ function formatAway(min: number) {
 
 /** Prepara um save carregado: progresso offline, missões do dia e batalhas interrompidas. */
 export function bootState(raw: Partial<GameState> | null, now = Date.now()): GameState {
-  let s = raw ? normalizeState(raw) : createInitialState(now);
+  let s = raw ? normalizeState(raw, now) : createInitialState(now);
   if (raw && (raw.version ?? 1) < 4) {
     s = addLog(
       s,

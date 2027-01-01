@@ -6,6 +6,7 @@ import { critBonus, effectiveStats, hasTrait } from '../heroes';
 import { floorConfig, type FloorConfig } from '../tower';
 import { mulberry32, randRange, type Rng } from '../rng';
 import { HESITATE_CHANCE, PANIC_FLEE_HP } from '../sanity';
+import { CAPTAIN_BONUS } from '../lobby';
 import { bossAct } from './bossAi';
 import { SCAR_HP } from '../feats';
 import { DIFFICULTIES, ENEMY_BASE, type Difficulty } from '../../data/difficulty';
@@ -104,6 +105,10 @@ export interface BattleOptions {
   config?: FloorConfig;
   /** Sanidade de cada herói: abaixo de 25, ele pode hesitar na hora de atacar. */
   sanity?: Record<string, number>;
+  /** Capitão de Campo no grupo: +5% ATQ e DEF para todos. */
+  captain?: boolean;
+  /** Heróis que ignoram doutrina e Ordens de Voz nesta batalha. */
+  disobey?: string[];
   /** Vieram de uma crise de pânico: recuam já na metade da vida. */
   panicked?: string[];
 }
@@ -185,6 +190,10 @@ export class BattleEngine {
       st.atk *= 1 + PARTNER_BONUS;
       st.def *= 1 + PARTNER_BONUS;
     }
+    if (this.opts.captain) {
+      st.atk *= 1 + CAPTAIN_BONUS;
+      st.def *= 1 + CAPTAIN_BONUS;
+    }
     const info = CLASS_INFO[h.heroClass];
     const start = st.hp * (0.6 + 0.4 * (h.energy / 100)) * (this.opts.tactic?.startHp?.[h.id] ?? 1);
     return {
@@ -231,7 +240,7 @@ export class BattleEngine {
     else if (kind === 'defend') this.defendT = 6;
     else
       for (const h of this.heroes) {
-        if (h.dead) continue;
+        if (h.dead || !this.obeys(h)) continue;
         const amount = h.maxHp * 0.3 * (this.rulesRewritten ? 0.5 : 1);
         h.hp = Math.min(h.maxHp, h.hp + amount);
         h.poison = null;
@@ -347,10 +356,12 @@ export class BattleEngine {
     return alive.reduce((a, b) => (b.hp < a.hp ? b : a));
   }
 
+  /** Cumpre ordens (todos, menos os desobedientes desta batalha). */
+  private obeys = (u: Unit) => !u.hero || !this.opts.disobey?.includes(u.hero.id);
   private panicked = (u: Unit) => !!u.hero && !!this.opts.panicked?.includes(u.hero.id);
 
   private nearest(u: Unit, side: Side): Unit | undefined {
-    if (side === 'enemy' && this.focusT > 0) {
+    if (side === 'enemy' && this.focusT > 0 && this.obeys(u)) {
       const f = this.focusTarget();
       if (f) return f;
     }
@@ -482,7 +493,7 @@ export class BattleEngine {
     let dmg = b * power * (50 / (50 + target.def)) * randRange(this.rng, 0.9, 1.1);
     const crit = forceCrit || this.rng() < u.crit;
     if (crit) dmg *= 1.8;
-    if (this.focusT > 0 && u.side === 'hero' && target === this.focusTarget()) dmg *= 1.2;
+    if (this.focusT > 0 && u.side === 'hero' && this.obeys(u) && target === this.focusTarget()) dmg *= 1.2;
     return { dmg: Math.max(1, dmg), crit };
   }
 
@@ -497,7 +508,7 @@ export class BattleEngine {
     if (target.reflect > 0 && src && !src.dead && src.side !== target.side) {
       this.applyDamage(src, raw * target.reflect, false, false);
     }
-    if (target.side === 'hero' && this.defendT > 0) dmg *= 0.5;
+    if (target.side === 'hero' && this.defendT > 0 && this.obeys(target)) dmg *= 0.5;
     if (target.shield > 0) {
       const absorbed = Math.min(target.shield, dmg);
       target.shield -= absorbed;

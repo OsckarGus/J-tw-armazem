@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GameState, Hero, TraitId } from '../types';
 import { HOME_WORLDS } from '../data/memories';
 import { POTENTIAL, POTENTIAL_RANKS } from '../data/potential';
-import { simulateBattle } from './battle/engine';
+import { BattleEngine, simulateBattle } from './battle/engine';
 import { battleOptionsFor } from './battleOptions';
 import { bondKey } from './bonds';
 import { prepareSummon } from './gacha';
@@ -12,6 +12,12 @@ import { ascend, promoteError, readyToPromote } from './promotion';
 import { hashString, mulberry32 } from './rng';
 import { AWAKEN_BONUS, affectSanity, changeSanity, expireMarks, sanityCrisis, sanityState, useElixir } from './sanity';
 import { advanceTime } from './simulation';
+import { boatIsIn, buyOffer, merchantOffers } from './merchant';
+import { FAIRY_BRIBE, bribeError, bribeFairy, fairyHint } from './fairy';
+import { addFaith, addRankPoints, buildMonument, dailyUpkeep, disobeyChance, disobedient, monumentError, rankOf, setCaptain } from './lobby';
+import { DUELS_PER_DAY, duel, duelError } from './plaza';
+import { dailyRequests, deliverRequest, tickRequests } from './requests';
+import { dayKey } from './missions';
 import { createInitialState, normalizeState } from './state';
 import { resolveExpedition, startExpedition } from './tower';
 
@@ -169,5 +175,161 @@ describe('B: sanidade', () => {
     expect(run(all(10))).not.toEqual(run());
     const opts = battleOptionsFor(withHeroes(g.map((h) => ({ ...h, sanity: 12 }))), ids);
     expect(opts.sanity).toEqual(all(12));
+  });
+});
+
+describe('C: lobby', () => {
+  const DAY = 24 * 3600_000;
+  const rich = (heroes: Hero[], extra: Partial<GameState> = {}) => withHeroes(heroes, {
+    currency: { gold: 1e6, gems: 1000 }, inventory: { ...createInitialState().inventory, racao: 20, minerio_ferro: 500, minerio_cristal: 500 }, ...extra,
+  });
+  const lobby = (s: GameState, l: Partial<GameState['lobby']>): GameState => ({ ...s, lobby: { ...s.lobby, ...l } });
+
+  it('a patente sobe nos limiares; a morte tira pontos, não a patente', () => {
+    expect([0, 29, 30, 80, 150, 260, 400, 600].map(rankOf)).toEqual(['F', 'F', 'E', 'D', 'C', 'B', 'A', 'S']);
+    let s = withHeroes(party(3, 20, 4));
+    s = resolveExpedition(startExpedition(s, 1, ['h0', 'h1']), 'victory', [], false, NOW);
+    expect([s.lobby.rankPoints, s.lobby.faith]).toEqual([15, 52]);
+    s = setCaptain(addRankPoints(s, 14, NOW), 'h1', NOW);
+    s = addRankPoints(s, 1, NOW);
+    expect(s.lobby.rank).toBe('E');
+    expect(s.heroes[1].feats.at(-1)).toMatchObject({ kind: 'patente' });
+    s = resolveExpedition(startExpedition(s, 2, ['h0', 'h2'], undefined, NOW), 'defeat', ['h0', 'h2'], false, NOW);
+    expect([s.lobby.rankPoints, s.lobby.rank, s.lobby.faith]).toEqual([20, 'E', 36]);
+  });
+
+  it('Fé: monumento +5, limites 0 a 100, vagas pela patente', () => {
+    let s = buildMonument(rich([]), 'estatua', NOW);
+    expect([s.lobby.faith, s.lobby.monuments]).toEqual([55, ['estatua']]);
+    expect(s.currency.gold).toBe(1e6 - 800);
+    expect(monumentError(s, 'estatua')).toMatch(/erguido/);
+    expect(monumentError(s, 'obelisco')).toMatch(/Patente E/);
+    expect(buildMonument(s, 'obelisco', NOW)).toBe(s);
+    s = lobby(s, { rank: 'E' });
+    expect(buildMonument(s, 'obelisco', NOW).lobby.faith).toBe(60);
+    expect(addFaith(s, 999).lobby.faith).toBe(100);
+    expect(addFaith(s, -999).lobby.faith).toBe(0);
+  });
+
+  it('4★ desobedece a Capitão 1★ não provado; provado, nunca', () => {
+    const [a] = party(1, 5, 1);
+    const big = { ...party(1, 5, 4)[0], id: 'hb' };
+    const s = lobby(setCaptain(withHeroes([a, big]), 'h0', NOW), { faith: 0 });
+    const n = (st: GameState) => Array.from({ length: 1000 }, (_, seed) => disobedient(st, ['h0', 'hb'], seed * 7919).length).reduce((x, y) => x + y, 0);
+    expect(Math.abs(n(s) - 300)).toBeLessThan(45);
+    expect(n(lobby(s, { captain: { heroId: 'h0', proven: true, wins: 3 } }))).toBe(0);
+    expect(disobeyChance(lobby(s, { faith: 50 }), big, ['h0', 'hb'])).toBeCloseTo(0.15);
+    expect(disobeyChance(s, big, ['hb'])).toBe(0);
+  });
+
+  it('Capitão dá +5% ao grupo, é provado após 3 vitórias e perde a prova na troca', () => {
+    const g = party(3, 20, 4);
+    let s = setCaptain(withHeroes(g), 'h0', NOW);
+    const plain = new BattleEngine(g, 1, 1).heroes[1];
+    const led = new BattleEngine(g, 1, 1, battleOptionsFor(s, ['h0', 'h1'])).heroes[1];
+    expect(led.atk).toBeCloseTo(plain.atk * 1.05);
+    expect(battleOptionsFor(s, ['h1', 'h2']).captain).toBeUndefined();
+    for (let i = 0; i < 3; i++) {
+      expect(s.lobby.captain.proven).toBe(false);
+      s = resolveExpedition(startExpedition({ ...s, heroes: s.heroes.map((h) => ({ ...h, energy: 100 })) }, 1, ['h0', 'h1']), 'victory', [], false, NOW);
+    }
+    expect(s.lobby.captain).toEqual({ heroId: 'h0', proven: true, wins: 3 });
+    expect(setCaptain(s, 'h1', NOW).lobby.captain).toEqual({ heroId: 'h1', proven: false, wins: 0 });
+  });
+
+  it('desobediente ignora as Ordens no motor', () => {
+    const g = party(2, 10, 2);
+    const eng = new BattleEngine(g, 1, 1, { disobey: ['h1'] });
+    for (const u of eng.heroes) u.hp = 10;
+    eng.order('heal');
+    expect(eng.heroes[0].hp).toBeGreaterThan(10);
+    expect(eng.heroes[1].hp).toBe(10);
+  });
+
+  it('racionamento cobra metade da ilha, não mata e pula o primeiro dia', () => {
+    const s0 = rich(party(5, 5, 1));
+    const first = dailyUpkeep(s0, NOW);
+    expect(first.inventory.racao).toBe(20);
+    expect(first.lobby.lastUpkeepDay).toBe(dayKey(NOW));
+    expect(dailyUpkeep(first, NOW + 1000)).toBe(first);
+    const fed = dailyUpkeep(first, NOW + DAY);
+    expect(fed.inventory.racao).toBe(17);
+    expect(fed.heroes).toEqual(first.heroes);
+    const poor = dailyUpkeep({ ...first, inventory: { ...first.inventory, racao: 1 } }, NOW + DAY);
+    expect(poor.inventory.racao).toBe(0);
+    expect(poor.heroes.every((h) => h.alive && h.sanity === 75 && h.satiety === 55)).toBe(true);
+    expect(poor.lobby.faith).toBe(47);
+    const long = dailyUpkeep({ ...first, inventory: { ...first.inventory, racao: 0 } }, NOW + 30 * DAY);
+    expect(long.heroes.every((h) => h.alive)).toBe(true);
+    expect(long.lobby.faith).toBe(41); // no máximo 3 dias cobrados
+  });
+
+  it('duelos: 3 por dia, gastam energia, criam afinidade e abalam quem perde', () => {
+    let s = withHeroes(party(2, 8, 2));
+    for (let i = 0; i < DUELS_PER_DAY; i++) {
+      expect(duelError(s, 'h0', 'h1', NOW)).toBeNull();
+      s = duel(s, 'h0', 'h1', NOW);
+    }
+    expect(s.heroes.map((h) => h.energy)).toEqual([40, 40]);
+    expect(s.bonds[bondKey('h0', 'h1')]).toBe(45);
+    expect(s.heroes[0].sanity + s.heroes[1].sanity).toBe(154);
+    expect(duelError(s, 'h0', 'h1', NOW)).toMatch(/3 duelos/);
+    expect(duel(s, 'h0', 'h1', NOW)).toBe(s);
+    expect(duelError({ ...s, heroes: s.heroes.map((h) => ({ ...h, energy: 10 })) }, 'h0', 'h1', NOW + DAY)).toMatch(/energia/);
+  });
+
+  it('pedidos: iguais para o mesmo dia; atender dá Fé e sanidade; esquecer tira', () => {
+    const base = rich(party(4, 5, 1));
+    const days = Array.from({ length: 60 }, (_, i) => dayKey(NOW + i * DAY));
+    const all = days.flatMap((d) => dailyRequests(base, d));
+    expect(all).toEqual(days.flatMap((d) => dailyRequests(base, d)));
+    expect(new Set(all.map((r) => r.kind)).size).toBe(3);
+    expect(Math.max(...days.map((d) => dailyRequests(base, d).length))).toBe(2);
+    const today = dayKey(NOW);
+    const ask = lobby(base, { requestsDay: today, requests: [
+      { id: 'r1', day: today, heroId: 'h0', done: false, kind: 'item', item: 'racao' },
+      { id: 'r2', day: today, heroId: 'h1', done: false, kind: 'folga', freeSince: null },
+      { id: 'r3', day: today, heroId: 'h2', done: false, kind: 'treino', otherId: 'h3' },
+    ] });
+    let s = deliverRequest(ask, 'r1', NOW);
+    expect([s.lobby.faith, s.heroes[0].sanity, s.inventory.racao]).toEqual([53, 90, 19]);
+    expect(deliverRequest(s, 'r1', NOW)).toBe(s);
+    s = tickRequests(tickRequests(s, NOW), NOW + 2 * 3600_000);
+    expect(s.heroes[1].sanity).toBe(90);
+    const task = { building: 'training' as const, startedAt: 0, endsAt: 1e15, processedUntil: 0 };
+    s = tickRequests({ ...s, heroes: s.heroes.map((h) => (h.id === 'h2' || h.id === 'h3' ? { ...h, task } : h)) }, NOW + 3 * 3600_000);
+    expect([s.heroes[2].sanity, s.lobby.faith]).toEqual([90, 59]);
+    const late = tickRequests(ask, NOW + DAY);
+    expect(late.heroes.slice(0, 3).map((h) => h.sanity)).toEqual([77, 77, 77]);
+    expect(late.lobby.requestsDay).toBe(dayKey(NOW + DAY));
+  });
+
+  it('a Fada mostra o chefe certo, cobra 20 Gemas e revela um Rank', () => {
+    const s = rich(party(1, 5, 1), { tower: { unlocked: 5, bestCleared: 4, clears: 4 } });
+    expect(fairyHint(s, 5)).toMatchObject({ floor: 5, final: expect.stringContaining('Sentinela'), bossSkills: expect.any(String) });
+    expect(fairyHint(s, 4).bossSkills).toBeNull();
+    const poor = { ...s, currency: { gold: 0, gems: FAIRY_BRIBE - 1 } };
+    expect(bribeFairy(poor, null, NOW)).toBe(poor);
+    const told = bribeFairy(s, 'h0', NOW);
+    expect(told.currency.gems).toBe(1000 - FAIRY_BRIBE);
+    expect(told.heroes[0].potentialRevealed).toBe(true);
+    expect(bribeError(told, NOW)).toMatch(/hoje/);
+    expect(bribeError(told, NOW + DAY)).toBeNull();
+  });
+
+  it('Barco: some em dia sem barco, estoque fixo por dia, respeita a patente e vende uma vez', () => {
+    const days = Array.from({ length: 200 }, (_, i) => dayKey(NOW + i * DAY));
+    const inPort = days.filter(boatIsIn);
+    expect(Math.abs(inPort.length - 100)).toBeLessThan(25);
+    expect(merchantOffers(days.find((d) => !boatIsIn(d))!, 'S')).toEqual([]);
+    for (const d of inPort) expect(merchantOffers(d, 'D').some((o) => o.item === 'pedra_promocao')).toBe(false);
+    expect(inPort.some((d) => merchantOffers(d, 'C').some((o) => o.item === 'pedra_promocao'))).toBe(true);
+    expect(merchantOffers(inPort[0], 'F')).toEqual(merchantOffers(inPort[0], 'F'));
+    expect(merchantOffers(inPort[0], 'F')).toHaveLength(4);
+    const at = NOW + days.indexOf(inPort[0]) * DAY;
+    const offer = merchantOffers(inPort[0], 'F')[0];
+    const s = buyOffer(rich([]), offer.id, at);
+    expect(s.currency.gold).toBe(1e6 - offer.gold);
+    expect(buyOffer(s, offer.id, at)).toBe(s);
   });
 });

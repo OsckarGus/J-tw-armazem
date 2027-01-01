@@ -1,7 +1,7 @@
 import type { Hero } from '../../types';
 import { RARITY_INFO } from '../../data/heroData';
 import { partneredInParty } from '../../game/bonds';
-import { effectiveStats } from '../../game/heroes';
+import { heroPower as power } from '../../game/heroes';
 import { canJoin } from '../../game/tower';
 import { gearOf } from '../../render/heroSprite';
 import { useGame } from '../../store/GameProvider';
@@ -9,11 +9,6 @@ import { useUI } from '../../store/UIContext';
 import { HeroAvatar } from '../heroes/HeroAvatar';
 import { Icon, CLASS_ICON } from '../ui/Icon';
 import { Stars } from '../ui/Stars';
-
-export const power = (h: Hero) => {
-  const s = effectiveStats(h);
-  return Math.round(s.hp / 6 + s.atk * 2 + s.def * 1.5 + s.agi + s.int * 1.5);
-};
 
 /** Lista de heróis para montar o grupo (Torre e Masmorras dividem a mesma escolha). */
 export function PartyPicker({ heroes, party, onToggle }: { heroes: Hero[]; party: string[]; onToggle: (id: string) => void }) {

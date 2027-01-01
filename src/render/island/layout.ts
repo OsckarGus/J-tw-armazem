@@ -1,5 +1,5 @@
 import { mulberry32 } from '../../game/rng';
-import { BONFIRE, BRIDGES, BUILDINGS, HILL, ISLAND_H, ISLAND_W, PATHS, PORTAL, RIVER_HALF, RIVER, inRect, nearSector, onBridge, riverX } from '../../game/islandMap';
+import { BONFIRE, BRIDGES, BUILDINGS, HILL, ISLAND_H, ISLAND_W, MONUMENT_SLOTS, PATHS, PLAZA, PORTAL, RIVER_HALF, RIVER, inRect, nearSector, onBridge, riverX, type Point } from '../../game/islandMap';
 
 export * from '../../game/islandMap';
 
@@ -194,7 +194,12 @@ export function getIslandMap(): IslandMap {
     }
   }
 
-  cached = { ground, shoreDist, trees: trees.filter((t) => !lamps.some((l) => Math.hypot(l.x - t.x, l.y - t.y) < 9)), rocks, flowers, details, lamps };
+  // praça e Monumentos ficam livres, sem mexer no sorteio do resto da ilha
+  const clear = (p: Point) => Math.hypot(p.x - PLAZA.x, p.y - PLAZA.y) > 20 && !MONUMENT_SLOTS.some((m) => Math.hypot(m.x - p.x, m.y - p.y) < 13);
+  /** Copa logo à frente de um Monumento o esconderia na vista isométrica. */
+  const hides = (t: Point) => MONUMENT_SLOTS.some((m) => Math.abs(t.x - t.y - (m.x - m.y)) < 16 && t.x + t.y > m.x + m.y && t.x + t.y < m.x + m.y + 60);
+  const open = trees.filter((t) => clear(t) && !hides(t) && !lamps.some((l) => Math.hypot(l.x - t.x, l.y - t.y) < 9));
+  cached = { ground, shoreDist, trees: open, rocks, flowers: flowers.filter(clear), details: details.filter(clear), lamps: lamps.filter(clear) };
   return cached;
 }
 
@@ -218,7 +223,7 @@ export function randomWalkPoint(rand: () => number = Math.random): { x: number; 
     // ninguém passeia parado em cima da ponte
     if (groundAt(x, y) === Ground.Bridge) continue;
     if (m.trees.some((t) => Math.hypot(t.x - x, t.y - y) < 8)) continue;
-    if (Math.hypot(x - BONFIRE.x, y - BONFIRE.y) < 12) continue;
+    if (Math.hypot(x - BONFIRE.x, y - BONFIRE.y) < 12 || MONUMENT_SLOTS.some((p) => Math.hypot(p.x - x, p.y - y) < 11)) continue;
     return { x, y };
   }
   return { x: BONFIRE.x + 24, y: BONFIRE.y + 8 };

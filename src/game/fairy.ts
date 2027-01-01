@@ -1,0 +1,65 @@
+import type { GameState } from '../types';
+import { BOSSES, MONSTERS, type BossKind, type MonsterKind } from '../data/monsters';
+import { spend } from './inventory';
+import { addLog } from './jarvis';
+import { dayKey } from './missions';
+import { potentialKnown } from './potential';
+import { floorConfig, floorScale } from './tower';
+import { CHAPTERS, LORE_MAX_FLOOR, isBossFloor } from './towerLore';
+
+export const FAIRY_BRIBE = 20;
+
+export interface FairyHint {
+  floor: number;
+  monsters: string[];
+  waves: number;
+  /** Chefe do capítulo ou elite que fecha o andar. */
+  final: string;
+  bossSkills: string | null;
+  /** Poder somado do grupo que costuma vencer (mesma régua do PWR da lista). */
+  power: number;
+}
+
+/** A dica vale para o próximo andar ainda não vencido. */
+export const hintFloor = (state: GameState) => Math.min(LORE_MAX_FLOOR, state.tower.bestCleared + 1);
+
+const HARD = { normal: 1, pesadelo: 1.2, inferno: 1.4 };
+/** Calibrado rodando o motor com grupos de 5: ponto em que passam a vencer quase sempre. */
+export const recommendedPower = (floor: number, difficulty: GameState['settings']['difficulty']) =>
+  Math.round((330 * Math.pow(floorScale(floor), 0.83) * (isBossFloor(floor) ? (floor <= 25 ? 1.4 : 1.08) : 1) * HARD[difficulty]) / 10) * 10;
+
+/** Tudo que a Fada conta sobre um andar. Pura. */
+export function fairyHint(state: GameState, floor: number): FairyHint {
+  const c = floorConfig(floor);
+  return {
+    floor,
+    monsters: [...new Set(c.waves.flat())].map((k) => MONSTERS[k].name),
+    waves: c.waves.length,
+    final: c.final.boss ? BOSSES[c.final.kind as BossKind].name : `Elite: ${MONSTERS[c.final.kind as MonsterKind].name}`,
+    bossSkills: c.final.boss ? CHAPTERS[c.chapter].bossDesc : null,
+    power: recommendedPower(floor, state.settings.difficulty),
+  };
+}
+
+export const hintBought = (state: GameState, floor: number, now = Date.now()) => state.lobby.fairy.day === dayKey(now) && state.lobby.fairy.hintsUsed.includes(floor);
+
+export function bribeError(state: GameState, now = Date.now()): string | null {
+  if (state.tower.bestCleared >= LORE_MAX_FLOOR) return 'Não há mais andares para espiar.';
+  if (hintBought(state, hintFloor(state), now)) return 'Já contei tudo sobre esse andar hoje.';
+  return state.currency.gems < FAIRY_BRIBE ? `A Fada quer ${FAIRY_BRIBE} Gemas.` : null;
+}
+
+/** Suborno: abre a dica do dia e revela o Rank de um herói à escolha. */
+export function bribeFairy(state: GameState, revealId: string | null, now = Date.now()): GameState {
+  if (bribeError(state, now)) return state;
+  const day = dayKey(now);
+  const floor = hintFloor(state);
+  const used = state.lobby.fairy.day === day ? state.lobby.fairy.hintsUsed : [];
+  let s = spend(state, { gems: FAIRY_BRIBE })!;
+  s = { ...s, lobby: { ...s.lobby, fairy: { day, hintsUsed: [...used, floor] } } };
+  s = addLog(s, `A Fada Guia embolsou ${FAIRY_BRIBE} Gemas e contou o que há no Andar ${floor}.`, 'info', now);
+  const h = s.heroes.find((x) => x.id === revealId && x.alive && !potentialKnown(x));
+  if (!h) return s;
+  s = { ...s, heroes: s.heroes.map((x) => (x.id === h.id ? { ...x, potentialRevealed: true } : x)) };
+  return addLog(s, `A Fada olhou ${h.name} nos olhos: Potencial ${h.potential === 'U' ? 'Único' : h.potential}.`, 'success', now);
+}
