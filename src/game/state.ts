@@ -1,9 +1,11 @@
-import type { EquipItem, GameState, Operation, OperationReport, Pillar } from '../types';
+import type { EquipItem, GameState, Hero, Operation, OperationReport, Pillar } from '../types';
 import { PILLARS } from '../data/pillars';
 import { migrateCodex } from './codex';
 import { featsFromHistory } from './feats';
-import { baseLevelCap } from './heroes';
+import { heroLevelCap } from './heroes';
+import { homeWorldOf, rollPotential } from './potential';
 import { addItems, emptyInventory, legacyRewardsToItems } from './inventory';
+import { REVEAL_LEVEL } from '../data/potential';
 import { DEFAULT_DIFFICULTY } from '../data/difficulty';
 
 /**
@@ -82,6 +84,18 @@ export function validateSave(data: unknown): string | null {
 /** Itens forjados antes da V4.0 viram Comuns; itens iniciais (sem `id`) ficam como estão. */
 const withQuality = (i: EquipItem): EquipItem => (i?.id ? { ...i, quality: i.quality ?? 'comum', upgrades: i.upgrades ?? 0 } : i);
 
+/** Heróis de antes da V7.0 recebem Potencial e mundo natal pelo próprio id. */
+function withPotential(h: Hero): Pick<Hero, 'potential' | 'potentialRevealed' | 'homeWorld' | 'memories' | 'hiddenPassives'> {
+  const promotedOnce = (h.feats ?? []).some((f) => f.kind === 'promovido');
+  return {
+    potential: h.potential ?? rollPotential(h.id),
+    potentialRevealed: h.potentialRevealed ?? (promotedOnce || h.level >= REVEAL_LEVEL),
+    homeWorld: h.homeWorld ?? homeWorldOf(h.id),
+    memories: h.memories ?? 0,
+    hiddenPassives: h.hiddenPassives ?? [],
+  };
+}
+
 /** Relatórios até a v6 guardavam cada recurso solto na recompensa. */
 const withItems = (r: OperationReport): OperationReport =>
   r.rewards.items ? r : { ...r, rewards: { gold: r.rewards.gold, gems: 0, xp: r.rewards.xp, items: legacyRewardsToItems(r.rewards as unknown as Record<string, unknown>) } };
@@ -119,6 +133,7 @@ export function normalizeState(raw: Partial<GameState>): GameState {
     log: raw.log ?? [],
     heroes: (raw.heroes ?? []).map((h) => ({
       ...h,
+      ...withPotential(h),
       floorsSurvived: h.floorsSurvived ?? [],
       skills: h.skills ?? [],
       marks: h.marks ?? [],
@@ -127,7 +142,7 @@ export function normalizeState(raw: Partial<GameState>): GameState {
       feats: h.feats ?? featsFromHistory(h),
       // Saves antigos: o teto nunca fica abaixo do nível já alcançado.
       // V3.0: tetos novos por estrela; nunca abaixo do nível atual nem do teto antigo.
-      levelCap: Math.max(baseLevelCap(h.rarity), h.level, h.levelCap ?? 0),
+      levelCap: Math.max(heroLevelCap({ rarity: h.rarity, potential: withPotential(h).potential }), h.level, h.levelCap ?? 0),
       equipment: { ...h.equipment, weapon: withQuality(h.equipment?.weapon), armor: withQuality(h.equipment?.armor), relic: h.equipment?.relic ?? null },
     })),
     personalMissions: raw.personalMissions ?? [],

@@ -2,7 +2,7 @@ import type { Hero, TacticResult } from '../../types';
 import { CLASS_INFO } from '../../data/heroData';
 import { BOSSES, CHAPTER_BOSS_MULT, ELITE_MULT, MONSTERS, type BossKind, type MonsterKind } from '../../data/monsters';
 import { SKILLS, type SkillDef } from '../../data/skills';
-import { effectiveStats, hasTrait, traitAdd } from '../heroes';
+import { critBonus, effectiveStats, hasTrait } from '../heroes';
 import { floorConfig, type FloorConfig } from '../tower';
 import { mulberry32, randRange, type Rng } from '../rng';
 import { bossAct } from './bossAi';
@@ -189,7 +189,7 @@ export class BattleEngine {
       hp: start, maxHp: st.hp, atk: st.atk, def: st.def, agi: st.agi, int: st.int,
       range: info.range, speed: 42, size: 12, cd: randRange(this.rng, 0.2, 0.8),
       skills: h.skills.filter((s) => SKILLS[s]).map((s) => ({ def: SKILLS[s], cd: randRange(this.rng, 1, 3) })),
-      crit: 0.05 + st.agi * 0.004 + traitAdd(h, 'crit') + (vontadeChapters(h).has(this.cfg.chapter) ? VONTADE_CRIT : 0),
+      crit: 0.05 + st.agi * 0.004 + critBonus(h) + (vontadeChapters(h).has(this.cfg.chapter) ? VONTADE_CRIT : 0),
       shield: 0, taunt: 0, poison: null, dead: false, deathT: 0, attackT: 0, hurtT: 0, castT: 0, walkT: 0,
       fleeing: false, coward: hasTrait(h, 'medroso'), berserk: hasTrait(h, 'berserker'), slamCd: 0,
       elite: false, summoned: false, phase: 1, baseDef: st.def, buffT: 0, timers: {}, reflect: 0, minHpRatio: 1,

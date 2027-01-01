@@ -1,5 +1,5 @@
 import type { BuildingId, ExpeditionResult, GameState, GiftItem, Hero, ItemQuality, Pillar, PowerId, SummonSource, TacticResult } from '../types';
-import { promote } from '../game/promotion';
+import { ascend } from '../game/promotion';
 import { synthesize, type SynthOp } from '../game/synthesis';
 import { resolveBattle, startDungeon } from '../game/dungeons';
 import type { DungeonId } from '../data/dungeons';
@@ -107,7 +107,7 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
     case 'CLEAR_RESULT':
       return { ...state, lastResult: null };
     case 'PROMOTE':
-      return promote(state, action.heroId, now);
+      return ascend(state, action.heroId, now);
     case 'SYNTHESIZE':
       return synthesize(state, action.mainId, action.fodderIds, action.op, now, action.roll);
     case 'FORGE_START':

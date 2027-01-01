@@ -10,6 +10,8 @@ import { Modal } from '../ui/Modal';
 import { Bar } from '../ui/Bar';
 import { Stars } from '../ui/Stars';
 import { FeatsTimeline, ScarList } from './FeatsTimeline';
+import { HomeWorldSection } from './HomeWorldSection';
+import { PotentialBadge } from './PotentialBadge';
 import { HeroBody } from './HeroBody';
 import { HeroPortrait } from './HeroPortrait';
 import { TaskButtons } from './TaskButtons';
@@ -59,7 +61,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
               {!hero.alive && <div className="absolute inset-x-0 bottom-3 text-center font-mono text-sm font-bold tracking-[0.3em] text-red-400">✝ MORTO</div>}
             </div>
             <h2 className="mt-2 text-center text-xl font-bold">{hero.name}</h2>
-            <Stars rarity={hero.rarity} size={16} className="justify-center" />
+            <div className="flex items-center gap-2"><Stars rarity={hero.rarity} size={16} className="justify-center" /><PotentialBadge hero={hero} long /></div>
             <div className="mt-1 flex gap-1.5 text-xs">
               <span className="chip"><Icon name={CLASS_ICON[hero.heroClass]} /> {cls.name}</span>
               <span className={`chip ${hero.alive ? 'text-emerald-300' : 'text-red-300'}`}>{heroStatus(hero, away)}</span>
@@ -153,6 +155,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
 
           {/* História: abaixo do retrato no computador, no fim do cartão no celular */}
           <div className="space-y-3">
+            <HomeWorldSection hero={hero} />
             <ScarList hero={hero} />
             <FeatsTimeline hero={hero} />
           </div>

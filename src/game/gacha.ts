@@ -1,7 +1,8 @@
 import type { GameState, Hero, Rarity, SummonSource } from '../types';
 import { addFeat } from './feats';
-import { generateHero, lookKey } from './heroes';
+import { generateHero, heroLevelCap, lookKey } from './heroes';
 import { addLog, jarvis } from './jarvis';
+import { rollPotential } from './potential';
 import type { Rng } from './rng';
 
 export const SUMMON_COST: Record<SummonSource, number> = { gold: 300, gems: 30 };
@@ -42,7 +43,9 @@ export function prepareSummon(state: GameState, source: SummonSource, rng: Rng, 
   // Zero repetidos: compara com todos os heróis do save, vivos, mortos e do Memorial.
   const names = new Set([...state.heroes.map((h) => h.name), ...state.memorial.map((m) => m.name)]);
   const looks = new Set([...state.heroes, ...state.memorial].map((h) => lookKey(h.appearance, h.heroClass)));
-  return generateHero(rng, rarity, names, now, undefined, looks);
+  const hero = generateHero(rng, rarity, names, now, undefined, looks);
+  const potential = rollPotential(hero.id);
+  return { ...hero, potential, levelCap: heroLevelCap({ rarity, potential }) };
 }
 
 export function summon(state: GameState, source: SummonSource, rng: Rng, now = Date.now()): { state: GameState; hero: Hero | null } {

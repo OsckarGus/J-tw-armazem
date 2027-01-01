@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react';
 import type { Hero, Stats } from '../../types';
 import { RARITY_INFO } from '../../data/heroData';
 import { onIsland } from '../../game/availability';
-import { baseLevelCap } from '../../game/heroes';
+import { heroLevelCap } from '../../game/heroes';
 import { itemCount } from '../../game/inventory';
 import { promoteCost, promoteError, promoted, readyToPromote } from '../../game/promotion';
 import { gearOf } from '../../render/heroSprite';
 import { useGame } from '../../store/GameProvider';
+import { PotentialBadge } from '../heroes/PotentialBadge';
 import { HeroAvatar } from '../heroes/HeroAvatar';
 import { ItemIcon } from '../inventory/ItemChips';
 import { Icon } from '../ui/Icon';
@@ -75,7 +76,7 @@ export function PromotionChamber({ heroId, onClose }: { heroId?: string; onClose
                   <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} rarity={h.rarity} scale={1} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{h.name}</span>
-                    <span className={ready ? 'text-emerald-300' : 'text-slate-500'}>{h.rarity >= 7 ? '7★, no topo' : `${h.rarity}★ Nv.${h.level}/${baseLevelCap(h.rarity)}`}</span>
+                    <span className={ready ? 'text-emerald-300' : 'text-slate-500'}>{h.rarity >= 7 ? '7★, no topo' : `${h.rarity}★ Nv.${h.level}/${heroLevelCap(h)}`} <PotentialBadge hero={h} /></span>
                   </span>
                 </button>
               );
@@ -90,7 +91,7 @@ export function PromotionChamber({ heroId, onClose }: { heroId?: string; onClose
                   <HeroAvatar appearance={hero.appearance} heroClass={hero.heroClass} gear={gearOf(hero)} rarity={hero.rarity} scale={2} animated glow={RARITY_INFO[hero.rarity].color} />
                   <div className="min-w-0">
                     <div className="truncate font-semibold">{hero.name}</div>
-                    <div><Stars rarity={hero.rarity} /></div>
+                    <div className="flex items-center gap-1.5"><Stars rarity={hero.rarity} /> <PotentialBadge hero={hero} /></div>
                     {next && <div className="text-xs text-slate-400">vira <Stars rarity={next.rarity} /></div>}
                   </div>
                 </div>

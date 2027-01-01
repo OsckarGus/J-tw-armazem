@@ -21,6 +21,13 @@ export interface Stats {
   int: number;
 }
 
+/** Bônus em fração (0,08 = +8%); `crit` soma direto na chance de crítico. */
+export type StatMods = Partial<Record<keyof Stats | 'crit', number>>;
+
+/** Potencial Oculto (V7.0). `U` = "Único". */
+export type PotentialRank = 'F' | 'E' | 'D' | 'C' | 'B' | 'A' | 'S' | 'U';
+export type HomeWorldId = 'reino_caido' | 'deserto_vidro' | 'cidade_flutuante' | 'floresta_ossos' | 'imperio_mecanico' | 'mar_sem_fundo';
+
 export interface Appearance {
   skin: number;
   hairStyle: number;
@@ -97,7 +104,7 @@ export interface Scar {
   at: number;
 }
 
-export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda' | 'masmorra';
+export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda' | 'masmorra' | 'memoria' | 'passiva';
 /** Um momento da história do herói (V5.0). */
 export interface Feat {
   at: number;
@@ -130,6 +137,13 @@ export interface Hero {
   feats: Feat[];
   /** Doadores já absorvidos na Câmara de Síntese. */
   infusions: number;
+  /** Potencial Oculto (V7.0): aparece como "???" até ser revelado. */
+  potential: PotentialRank;
+  potentialRevealed: boolean;
+  homeWorld: HomeWorldId;
+  /** Fragmentos do mundo natal já recuperados (um por promoção). */
+  memories: number;
+  hiddenPassives: string[];
   createdAt: number;
   diedAt?: number;
 }

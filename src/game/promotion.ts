@@ -2,9 +2,10 @@ import type { GameState, Hero, Rarity, Stats } from '../types';
 import { MAX_RARITY, RARITY_INFO } from '../data/heroData';
 import { awayText } from './availability';
 import { addFeat } from './feats';
-import { baseLevelCap } from './heroes';
+import { heroLevelCap } from './heroes';
 import { itemCount, spend, type Cost } from './inventory';
 import { addLog } from './jarvis';
+import { recoverMemory } from './potential';
 
 /** Pedras de Promoção para sair de cada estrela. */
 export const PROMOTE_STONES: Record<number, number> = { 1: 2, 2: 4, 3: 6, 4: 9, 5: 14, 6: 20 };
@@ -12,14 +13,14 @@ export const promoteGold = (rarity: number) => Math.round(400 * Math.pow(rarity,
 export const promoteCost = (rarity: number): Cost => ({ pedra_promocao: PROMOTE_STONES[rarity] ?? Infinity, gold: promoteGold(rarity) });
 
 /** Chegou ao nível máximo da estrela atual e ainda pode subir. */
-export const readyToPromote = (h: Hero) => h.alive && h.rarity < MAX_RARITY && h.level >= baseLevelCap(h.rarity);
+export const readyToPromote = (h: Hero) => h.alive && h.rarity < MAX_RARITY && h.level >= heroLevelCap(h);
 
 /** O herói uma estrela acima: atributos × razão da raridade e teto novo. */
 export function promoted(h: Hero): Hero {
   const to = (h.rarity + 1) as Rarity;
   const k = RARITY_INFO[to].mult / RARITY_INFO[h.rarity].mult;
   const stats = Object.fromEntries(Object.entries(h.stats).map(([s, v]) => [s, v * k])) as unknown as Stats;
-  return { ...h, rarity: to, stats, levelCap: Math.max(h.levelCap, baseLevelCap(to)) };
+  return { ...h, rarity: to, stats, potentialRevealed: true, levelCap: Math.max(h.levelCap, heroLevelCap({ ...h, rarity: to })) };
 }
 
 export function promoteError(state: GameState, heroId: string): string | null {
@@ -28,7 +29,7 @@ export function promoteError(state: GameState, heroId: string): string | null {
   const away = awayText(state, h);
   if (away) return away;
   if (h.rarity >= MAX_RARITY) return `Já está em ${MAX_RARITY}★.`;
-  if (!readyToPromote(h)) return `${h.name} precisa chegar ao Nv.${baseLevelCap(h.rarity)} (máximo de ${h.rarity}★) antes de promover.`;
+  if (!readyToPromote(h)) return `${h.name} precisa chegar ao Nv.${heroLevelCap(h)} (máximo de ${h.rarity}★) antes de promover.`;
   const { pedra_promocao: stones = 0, gold = 0 } = promoteCost(h.rarity);
   if (itemCount(state, 'pedra_promocao') < stones) return `Pedras de Promoção insuficientes: precisa de ${stones}.`;
   if (state.currency.gold < gold) return `Ouro insuficiente (${gold}).`;
@@ -43,4 +44,10 @@ export function promote(state: GameState, heroId: string, now = Date.now()): Gam
   const next = addFeat(up, { at: now, kind: 'promovido', text: `Ascendeu para ${up.rarity}★.` });
   const s = { ...spend(state, promoteCost(h.rarity))!, heroes: state.heroes.map((x) => (x.id === heroId ? next : x)) };
   return addLog(s, `Câmara de Promoção: ${h.name} ascendeu para ${up.rarity}★ ${RARITY_INFO[up.rarity].label}! Novo nível máximo: ${up.levelCap}.`, 'success', now);
+}
+
+/** Promoção como acontece no jogo: sobe a estrela e recupera uma memória do mundo natal. */
+export function ascend(state: GameState, heroId: string, now = Date.now()): GameState {
+  const s = promote(state, heroId, now);
+  return s === state ? s : { ...s, heroes: s.heroes.map((h) => (h.id === heroId ? recoverMemory(h, now) : h)) };
 }

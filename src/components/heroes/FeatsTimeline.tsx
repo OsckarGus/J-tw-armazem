@@ -13,6 +13,8 @@ const LOOK: Record<FeatKind, { icon: IconName; color: string }> = {
   luto: { icon: 'grave', color: '#94a3b8' },
   operacao: { icon: 'boot', color: '#4ade80' },
   masmorra: { icon: 'pick', color: '#fbbf24' },
+  memoria: { icon: 'moon', color: '#a5b4fc' },
+  passiva: { icon: 'bolt', color: '#fde047' },
   fenda: { icon: 'shield', color: '#a78bfa' },
 };
 
