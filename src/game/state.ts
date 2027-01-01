@@ -14,8 +14,9 @@ import { DEFAULT_DIFFICULTY } from '../data/difficulty';
  * v1 = 1.1–1.4; v2 = V2.1 (Códice); v3 = V2.2 (Síntese, Forja, Laços); v4 = V3.0 (7★, dificuldade, Arco 2, invasões, Disciplina, Maestria);
  * v5 = V4.0 (sprites HD, iluminação, ilha 480×360, Mão do Mestre, forja com qualidade);
  * v6 = V5.0 (operações longas, táticas antes do chefe, cicatrizes e feitos);
- * v7 = V6.0 (inventário, masmorras diárias, câmaras separadas, presentes, ilha isométrica). */
-export const SAVE_VERSION = 7;
+ * v7 = V6.0 (inventário, masmorras diárias, câmaras separadas, presentes, ilha isométrica);
+ * v8 = V7.0 (potencial, sanidade, lobby, formação, provas, ofícios, portal vermelho, penalidade, míticos, títulos). */
+export const SAVE_VERSION = 8;
 
 const zeroAttrs = (): Record<Pillar, number> =>
   Object.fromEntries(PILLARS.map((p) => [p, 0])) as Record<Pillar, number>;

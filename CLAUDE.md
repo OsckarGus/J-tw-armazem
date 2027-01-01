@@ -31,7 +31,8 @@ npm run build      # tsc -b (inclui os testes) + vite build: deve terminar sem e
 ```
 src/
   types.ts            Tipos do domínio. GameState é o save inteiro.
-  data/               Conteúdo estático: perguntas, missões, heróis, itens, masmorras, traços, habilidades, monstros, receitas, dificuldade
+  data/               Conteúdo estático: perguntas, missões, heróis, itens, masmorras, traços, habilidades, monstros, receitas, dificuldade,
+                      potencial, mundos natais (memories), monumentos e patentes, alquimia, míticos, títulos, penalidade, objetivos de andar
   game/               REGRAS PURAS (sem React, sem DOM). Tudo testado com Vitest.
     state.ts          SAVE_VERSION, createInitialState, validateSave, normalizeState (migração de saves)
     boot.ts           Ao abrir: normaliza, progresso offline, batalha interrompida, worldTick
@@ -47,19 +48,28 @@ src/
     powers.ts         Poderes da Mão do Mestre (Bênção, Chuva)
     forgeQuality.ts   Qualidade dos itens a partir das marteladas do minigame
     inventory.ts      Itens da mochila (`addItems`, `canSpend`, `spend`)
-    dungeons.ts       Masmorras Diárias: níveis, entradas por dia, prêmios e fim de batalha
+    dungeons.ts       Masmorras Diárias: níveis, entradas por dia, prêmios, Portal Vermelho e fim de batalha
     promotion.ts      Câmara de Promoção (Pedras + Ouro); synthesis.ts = Transferir e Infundir
+    promotionTrial.ts Prova Solitária (mortal) que a promoção exige
+    potential.ts      Rank oculto, mundo natal e fragmentos de memória
+    sanity.ts         Sanidade, crises, Despertar e hesitação
+    lobby.ts          Patente, Fé, Capitão, monumentos e Ração diária; plaza.ts (duelos), requests.ts, fairy.ts, merchant.ts
+    formation.ts      Grade 3×3, doutrinas e regras; limitBreak.ts = Quebra de Limite; battleOptions.ts junta tudo para o motor
+    minigames/        Regras puras dos ofícios: temper (forja), align (construção), rhythm (alquimia e cozinha)
+    buildings.ts      Nível, qualidade e produção dos prédios (`buildingLevel`); alchemy.ts = Laboratório
+    penalty.ts        Zona de Penalidade
+    mythic.ts         Itens Míticos (batismo, passivas por vitória); titles.ts = títulos do Mestre e dos heróis
     tower.ts, towerLore.ts, codex.ts, gacha.ts, heroes.ts, forge.ts, bonds.ts,
     personal.ts, discipline.ts, mastery.ts, missions.ts, master.ts, jarvis.ts (log), rng.ts
   store/              reducer.ts (ações → funções de game/), GameProvider (IndexedDB, autosave, tick 2 s), db.ts
   render/             Desenho em Canvas 2D: heroSprite, monsterSprite, dungeon (arena), biomes, particles,
                       projection (profundidade), elements, weather (clima do dia), operationScene, tacticScene,
-                      aura, summonScene, ritualScene, lighting (LightLayer), forgeMinigame,
+                      aura, summonScene, ritualScene, lighting (LightLayer), forgeMinigame, craftMinigames, floorModeProps,
                       sprites/ (heroGrid, heroicGrid, portraitGrid, monsterGrid: grades puras),
                       island/ (layout, terrain = água, nature = céu, props, agents, IslandScene),
-                      iso/ (projection, isoGrid = elevação, isoTerrain, isoNature, isoBuildings, model, pix, shadow)
+                      iso/ (projection, isoGrid = elevação, isoTerrain, isoNature, isoBuildings, isoPlaza, fairy, model, pix, shadow)
   components/         UI React por área (missions, master, heroes, summon, island, tower, dungeons, inventory, chambers,
-                      operations, tactics, codex, forge, save, ui)
+                      operations, tactics, codex, forge, minigames, save, ui)
 ```
 
 ## Princípios da arquitetura (não quebre)
@@ -97,10 +107,12 @@ src/
 - Herói fora da ilha = `isAway` (Torre ou Operação). Nunca compare direto com `expedition.heroIds` em regras ou telas novas.
 - `operationTimeline(op, até)` precisa continuar estável: pedir até mais tarde só acrescenta eventos. Mudar pesos ou dano
   muda operações já em andamento nos saves.
+- Comportamento novo de combate sempre por `BattleOptions`, desligado sem a opção (a regressão da V6 garante).
+- `generateHero` não sorteia potencial (usa `rollPotential` na invocação).
+- Leia o nível de um prédio com `buildingLevel`: `island.buildings.alchemy` ausente vale 1.
+- Alturas fixas da tela saem de `--header-h` (medida pelo `Header`) e `--content-top`: não escreva pixels do cabeçalho à mão.
 - Sem `tactic`, a Torre deve dar o mesmo resultado da V4.0 (impressões digitais em `v50.test.ts`).
 
 ## Documentação
-Especificações de cada versão em `docs/spec/`. A V6 está em `docs/spec/v6.0.md`, a V5 em `docs/spec/v5.0.md` e a V4 em
+Especificações de cada versão em `docs/spec/`. A V7 está em `docs/spec/v7.0.md`, a V6 em `docs/spec/v6.0.md`, a V5 em `docs/spec/v5.0.md` e a V4 em
 `docs/spec/v4.0.md` (os pedidos originais são os `*-prompt-claude-code.md`, na mesma pasta).
-
-**Próxima tarefa (V7.0):** `docs/spec/v7.0-prompt-claude-code.md`.

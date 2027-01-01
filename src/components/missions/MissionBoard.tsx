@@ -54,7 +54,7 @@ export function MissionBoard() {
         <PersonalMissions />
         </>}
       </section>
-      <JarvisTerminal className="h-[340px] lg:sticky lg:top-28 lg:h-[calc(100dvh-140px)]" />
+      <JarvisTerminal className="h-[340px] lg:sticky lg:top-[var(--content-top)] lg:h-[calc(100dvh-var(--content-top)-28px)]" />
     </div>
   );
 }

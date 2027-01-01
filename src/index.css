@@ -15,6 +15,19 @@
   --color-r5: #f59e0b;
 }
 
+/* Alturas fixas da tela: `--header-h` é medida pelo Header; no computador o menu fica logo abaixo dele. */
+:root {
+  --header-h: 53px;
+  --nav-h: 0px;
+  --content-top: calc(var(--header-h) + var(--nav-h) + 1rem);
+}
+@media (min-width: 40rem) {
+  :root { --nav-h: 37px; }
+}
+/* âncoras, foco pelo teclado e scrollIntoView param abaixo do cabeçalho e do menu */
+html { scroll-padding-top: var(--content-top); }
+main section { scroll-margin-top: 0.25rem; }
+
 html,
 body,
 #root {

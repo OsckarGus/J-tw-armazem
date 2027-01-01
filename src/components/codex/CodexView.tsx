@@ -27,7 +27,7 @@ export function CodexView() {
         ))}
       </div>
 
-      <aside className="space-y-2 lg:sticky lg:top-28 lg:self-start">
+      <aside className="space-y-2 lg:sticky lg:top-[var(--content-top)] lg:self-start">
         <div className="panel border-cyan-900/60 bg-ink-950 p-3 font-mono text-[12px] text-cyan-200">
           <div className="mb-1 text-[11px] text-cyan-600">JARVIS://análise</div>
           {next

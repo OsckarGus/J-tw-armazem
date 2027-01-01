@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { useGame } from './store/GameProvider';
 import { useUI } from './store/UIContext';
 import { Header } from './components/layout/Header';
@@ -30,6 +30,11 @@ export default function App() {
     setTab('ilha');
     window.scrollTo(0, 0);
   }, [marching, setTab]);
+
+  // Cada aba abre no topo: a rolagem da anterior deixaria o começo escondido atrás do cabeçalho.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [tab]);
 
   const report = state.operations.reports.find((r) => !r.seen);
 

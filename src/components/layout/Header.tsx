@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { useGame } from '../../store/GameProvider';
 import { xpToNext } from '../../game/master';
 import { useUI } from '../../store/UIContext';
@@ -16,9 +17,19 @@ export function Header() {
   const items = ITEM_ORDER.reduce((n, id) => n + itemCount(state, id), 0);
   const food = rationDays(state);
   const title = master.titles?.equipped && MASTER_TITLES[master.titles.equipped].name;
+  const ref = useRef<HTMLElement>(null);
+  // a altura muda quando os chips quebram de linha: menu, rolagem e painéis fixos leem daqui
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    const measure = () => document.documentElement.style.setProperty('--header-h', `${el.offsetHeight}px`);
+    measure();
+    const seen = new ResizeObserver(measure);
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
   const need = xpToNext(master.level);
   return (
-    <header className="sticky top-0 z-30 border-b border-ink-700 bg-ink-900/95 backdrop-blur">
+    <header ref={ref} className="sticky top-0 z-30 border-b border-ink-700 bg-ink-900/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
           <div className="grid h-9 w-9 place-items-center rounded-lg border border-cyan-500/50 bg-cyan-500/10 font-mono text-sm font-bold text-cyan-300">

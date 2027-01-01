@@ -46,11 +46,12 @@ import { startTrial, trialConfig, trialError } from './promotionTrial';
 import { promoteCost } from './promotion';
 import { boatIsIn, buyOffer, merchantOffers } from './merchant';
 import { FAIRY_BRIBE, bribeError, bribeFairy, fairyHint } from './fairy';
-import { addFaith, addRankPoints, buildMonument, dailyUpkeep, disobeyChance, disobedient, monumentError, rankOf, setCaptain } from './lobby';
+import { addFaith, addRankPoints, buildMonument, dailyUpkeep, disobeyChance, disobedient, monumentError, rankOf, RANK_POINTS, setCaptain } from './lobby';
 import { DUELS_PER_DAY, duel, duelError } from './plaza';
 import { dailyRequests, deliverRequest, tickRequests } from './requests';
 import { dayKey } from './missions';
-import { createInitialState, normalizeState } from './state';
+import { SAVE_VERSION, createInitialState, normalizeState } from './state';
+import { itemCount } from './inventory';
 import { resolveExpedition, startExpedition } from './tower';
 
 const NOW = new Date(2026, 9, 10, 12).getTime();
@@ -972,5 +973,75 @@ describe('H: Forja Mítica e títulos', () => {
     expect(sells('A')).toEqual([]);
     expect(sells('S').every((o) => o.qty === 1)).toBe(true);
     expect(sells('S').length).toBeGreaterThan(10);
+  });
+});
+
+describe('I: save v7 completo → v8', () => {
+  const HOUR = 3600_000;
+  /** Como a V6.0 gravava: sem nenhum campo da V7. */
+  const v6Save = () => {
+    const heroes = party(4, 18, 2).map((h, i): Hero => ({
+      ...h, level: i === 3 ? 25 : h.level,
+      levelCap: i === 2 ? 60 : 30,
+      scars: i === 1 ? [{ id: 'c1', kind: 'olho', from: 'Andar 5', at: 7 }] : [],
+      feats: i === 1 ? [{ at: 3, kind: 'promovido', text: 'Ascendeu para 2★.' }] : [{ at: 3, kind: 'chefe', text: 'Venceu o Andar 5' }],
+      floorsSurvived: [{ floor: 5, at: 3, victory: true }],
+      task: i === 0 ? { building: 'training', startedAt: NOW - HOUR, endsAt: NOW + HOUR, processedUntil: NOW } : null,
+    }));
+    const s = withHeroes(heroes, {
+      currency: { gold: 4321, gems: 55 }, tower: { unlocked: 23, bestCleared: 22, clears: 30 }, bonds: { 'h0|h1': 40 }, lastTick: NOW, codex: { entries: { 1: { floor: 1, at: 2, by: 'Nara' } } },
+      memorial: [{ heroId: 'x', name: 'Caído', heroClass: 'mago', rarity: 2, level: 9, appearance: heroes[0].appearance, floor: 7, diedAt: 5, killedBy: '' }] as unknown as GameState['memorial'],
+      inventory: { ...createInitialState().inventory, racao: 9, pedra_promocao: 7 },
+      dungeons: { day: dayKey(NOW), runs: { despensa: 2 }, best: { minas_minerio: 4 } },
+    });
+    const { lobby: _l, penalty: _p, ...rest } = s;
+    const old = {
+      ...rest, version: 7,
+      master: { ...rest.master, level: 8, xp: 7, mastery: { treino: 2 }, weaknesses: ['foco', 'disciplina'], diagnosedAt: NOW - 90 * 24 * HOUR },
+      discipline: { log: { jarvis: { '2026-01-02': 'c' } }, names: { jarvis: 'Quadro' }, lastClosedDay: dayKey(NOW - 24 * HOUR), monthsClosed: ['2026-01'] },
+      island: { buildings: { training: 3, library: 4, kitchen: 2, forge: 1 }, mealProgress: 3, mealsServed: 12 },
+      heroes: heroes.map(({ potential: _a, potentialRevealed: _b, homeWorld: _c, memories: _d, hiddenPassives: _e, sanity: _f, titles: _g, ...h }) => h),
+    };
+    return JSON.parse(JSON.stringify(old)) as Partial<GameState>;
+  };
+
+  it('preenche tudo que é novo', () => {
+    const s = normalizeState(v6Save(), NOW);
+    expect([SAVE_VERSION, s.version]).toEqual([8, 8]);
+    for (const h of s.heroes) expect(h).toMatchObject({ potential: rollPotential(h.id), homeWorld: homeWorldOf(h.id), memories: 0, hiddenPassives: [], sanity: 80, titles: { unlocked: [], equipped: null } });
+    // revelado para quem já foi promovido ou chegou ao nível 20
+    expect(s.heroes.map((h) => h.potentialRevealed)).toEqual([false, true, false, true]);
+    expect(s.lobby).toMatchObject({ faith: 50, lastUpkeepDay: dayKey(NOW), rankPoints: 22 * RANK_POINTS.firstClear + RANK_POINTS.death });
+    expect(s.lobby.rank).toBe(rankOf(s.lobby.rankPoints));
+    expect([buildingLevel(s, 'alchemy'), s.island.quality ?? {}, s.penalty, s.master.titles?.unlocked ?? []]).toEqual([1, {}, null, []]);
+    expect(ITEM_ORDER.slice(0).map((id) => itemCount(s, id)).every(Number.isFinite)).toBe(true);
+    expect([itemCount(s, 'elixir_sanidade'), itemCount(s, 'banquete'), itemCount(s, 'minerio_mitico')]).toEqual([0, 0, 0]);
+    expect(s).not.toHaveProperty('lastFormation');
+    expect(s.discipline.penaltySince).toBe(dayKey(NOW));
+  });
+
+  it('não mexe em nada antigo nem diminui o teto de ninguém', () => {
+    const raw = v6Save();
+    const s = normalizeState(raw, NOW);
+    for (const k of ['currency', 'inventory', 'tower', 'memorial', 'bonds', 'missions', 'gacha', 'powers', 'settings', 'relics', 'items', 'forge', 'personalMissions', 'dungeons', 'operations', 'island'] as const) expect(s[k]).toEqual(raw[k]);
+    expect(s.codex.entries[1]).toEqual(raw.codex!.entries[1]);
+    expect(s.master).toEqual(raw.master);
+    expect(s.discipline).toEqual({ ...raw.discipline, penaltySince: dayKey(NOW) });
+    s.heroes.forEach((h, i) => {
+      const { levelCap, ...old } = raw.heroes![i];
+      expect(h).toMatchObject(old);
+      expect(h.levelCap).toBeGreaterThanOrEqual(levelCap);
+    });
+  });
+
+  it('avisa uma vez só, sem penalidade de surpresa, e reabre igual', () => {
+    const s = bootState(v6Save(), NOW);
+    const notices = (x: GameState) => x.log.filter((l) => l.text.startsWith('Atualização 7.0'));
+    expect(notices(s)).toHaveLength(1);
+    expect(notices(s)[0].text).toContain('subir de estrela agora exige vencer uma Prova Solitária, e quem perde morre');
+    expect(s.penalty).toBeNull();
+    const again = bootState(JSON.parse(JSON.stringify(s)), NOW);
+    expect(notices(again)).toHaveLength(1);
+    expect([again.heroes, again.lobby, again.master]).toEqual([s.heroes, s.lobby, s.master]);
   });
 });
