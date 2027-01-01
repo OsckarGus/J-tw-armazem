@@ -33,10 +33,16 @@ export function BattleView() {
   const [phase, setPhase] = useState('advance');
   const [confirmFlee, setConfirmFlee] = useState(false);
   const [orderCd, setOrderCd] = useState(0);
+  /** Escolhendo quem a ordem Proteger vai cobrir. */
+  const [choosing, setChoosing] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const rebels = useRef<string[]>([]);
 
   if (!engineRef.current) {
     const party = exp.heroIds.map((id) => state.heroes.find((h) => h.id === id)!).filter(Boolean);
-    engineRef.current = new BattleEngine(party, exp.floor, exp.seed, battleOptionsFor(state, exp.heroIds));
+    const opts = battleOptionsFor(state, exp.heroIds);
+    rebels.current = opts.disobey ?? [];
+    engineRef.current = new BattleEngine(party, exp.floor, exp.seed, opts);
   }
 
   useEffect(() => {
@@ -71,7 +77,7 @@ export function BattleView() {
         if (endT > (eng.phase === 'fled' ? 1.2 : END_DELAY) && !resolved.current) {
           resolved.current = true;
           const outcome = eng.phase === 'victory' ? 'victory' : eng.phase === 'defeat' ? 'defeat' : 'fled';
-          dispatch({ type: 'RESOLVE_EXPEDITION', outcome, deadIds: eng.deadHeroIds, lowHpIds: eng.lowHpHeroIds(SCAR_HP) });
+          dispatch({ type: 'RESOLVE_EXPEDITION', outcome, deadIds: eng.deadHeroIds, lowHpIds: eng.lowHpHeroIds(SCAR_HP), limitBreaks: eng.limitBreaks });
           return;
         }
       }
@@ -87,11 +93,16 @@ export function BattleView() {
     setSpeed(s);
   };
 
-  const giveOrder = (k: OrderKind) => {
+  const giveOrder = (k: OrderKind, targetId?: string) => {
     if (state.master.energy < 1) return;
-    if (engineRef.current?.order(k)) {
+    setRefused(false);
+    if (k === 'protect' && !targetId) return setChoosing(!choosing);
+    setChoosing(false);
+    const ok = engineRef.current?.order(k, targetId);
+    if (k === 'protect' && !ok) setRefused(true);
+    if (ok) {
       dispatch({ type: 'SPEND_MASTER_ENERGY' });
-      setOrderCd(engineRef.current.orderCd);
+      setOrderCd(engineRef.current!.orderCd);
     }
   };
 
@@ -125,15 +136,18 @@ export function BattleView() {
         {(Object.keys(ORDERS) as OrderKind[]).map((k) => (
           <button
             key={k}
-            className="btn px-2 py-1 text-xs"
+            className="btn min-h-10 px-2 py-1 text-xs"
             style={{ borderColor: ORDERS[k].color + '99', color: ORDERS[k].color }}
             disabled={done || state.master.energy < 1 || orderCd > 0}
             title={ORDERS[k].desc}
+            aria-pressed={k === 'protect' ? choosing : undefined}
             onClick={() => giveOrder(k)}
           >
             {ORDERS[k].name}
           </button>
         ))}
+        {choosing && !done && <span className="text-xs text-cyan-200">Toque em quem deve ser protegido.</span>}
+        {refused && !done && <span className="text-xs text-amber-300">Não há outro herói de frente para cobrir.</span>}
         {orderCd > 0 && !done && <span className="font-mono text-[11px] text-slate-500">recarga {orderCd.toFixed(1)}s</span>}
       </div>
 
@@ -143,7 +157,7 @@ export function BattleView() {
           if (!h) return null;
           const pct = (u.hp / u.max) * 100;
           return (
-            <div key={u.id} className={`flex min-w-[140px] flex-1 items-center gap-2 rounded-lg border bg-ink-900 px-2 py-1 ${u.dead ? 'border-red-900 opacity-60' : 'border-ink-700'}`}>
+            <button key={u.id} disabled={!choosing || u.dead || done} onClick={() => giveOrder('protect', u.id)} className={`flex min-w-[140px] flex-1 items-center gap-2 rounded-lg border bg-ink-900 px-2 py-1 text-left ${u.dead ? 'border-red-900 opacity-60' : choosing ? 'border-cyan-400' : 'border-ink-700'}`}>
               <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} scale={1} gray={u.dead} />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-xs" style={{ color: u.dead ? '#f87171' : RARITY_INFO[h.rarity].color }}>
@@ -152,9 +166,9 @@ export function BattleView() {
                 <div className="h-1.5 overflow-hidden rounded bg-ink-950">
                   <div className="h-full transition-[width]" style={{ width: `${pct}%`, background: pct > 50 ? '#22c55e' : pct > 25 ? '#facc15' : '#ef4444' }} />
                 </div>
-                <div className="font-mono text-[10px] text-slate-500">{Math.ceil(u.hp)}/{Math.round(u.max)}</div>
+                <div className="font-mono text-[10px] text-slate-500">{Math.ceil(u.hp)}/{Math.round(u.max)}{rebels.current.includes(u.id) && <span className="text-rose-300" title="Não aceita este Capitão: ignora doutrina e ordens nesta batalha"> · desobedece</span>}</div>
               </div>
-            </div>
+            </button>
           );
         })}
       </div>

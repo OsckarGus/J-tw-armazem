@@ -1,4 +1,4 @@
-import type { BuildingId, ExpeditionResult, GameState, GiftItem, Hero, ItemQuality, MonumentId, Pillar, PowerId, SummonSource, TacticResult } from '../types';
+import type { BuildingId, ExpeditionResult, GameState, GiftItem, Hero, BattlePlan, ItemQuality, LimitBreak, MonumentId, Pillar, PowerId, SummonSource, TacticResult } from '../types';
 import { ascend } from '../game/promotion';
 import { synthesize, type SynthOp } from '../game/synthesis';
 import { resolveBattle, startDungeon } from '../game/dungeons';
@@ -35,15 +35,15 @@ export type Action =
   | { type: 'SUMMON'; source: SummonSource; hero: Hero }
   | { type: 'ASSIGN'; heroId: string; building: BuildingId; ms: number }
   | { type: 'CANCEL_TASK' | 'USE_TOME' | 'FEED' | 'USE_ELIXIR'; heroId: string }
-  | { type: 'START_EXPEDITION'; floor: number; heroIds: string[] }
-  | { type: 'START_DUNGEON'; id: DungeonId; tier: number; heroIds: string[] }
+  | { type: 'START_EXPEDITION'; floor: number; heroIds: string[]; plan?: BattlePlan }
+  | { type: 'START_DUNGEON'; id: DungeonId; tier: number; heroIds: string[]; plan?: BattlePlan }
   | { type: 'TACTIC_BEGIN'; floor: number; heroIds: string[]; result: TacticResult | null }
   | { type: 'TACTIC_FINISH'; result: TacticResult }
   | { type: 'OPERATION_START'; templateId: string; heroIds: string[] }
   | { type: 'OPERATION_GIFT'; id: string; item: GiftItem; targetId: string | null }
   | { type: 'OPERATION_SEEN'; id: string }
   | { type: 'EXPEDITION_BATTLE' }
-  | { type: 'RESOLVE_EXPEDITION'; outcome: ExpeditionResult['outcome']; deadIds: string[]; lowHpIds: string[] }
+  | { type: 'RESOLVE_EXPEDITION'; outcome: ExpeditionResult['outcome']; deadIds: string[]; lowHpIds: string[]; limitBreaks?: LimitBreak[] }
   | { type: 'CLEAR_RESULT' }
   | { type: 'PROMOTE'; heroId: string }
   | { type: 'SYNTHESIZE'; mainId: string; fodderIds: string[]; op: SynthOp; roll: number }
@@ -100,9 +100,9 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
     case 'FEED':
       return feedHero(state, action.heroId);
     case 'START_EXPEDITION':
-      return startExpedition(state, action.floor, action.heroIds, tacticFor(state, action.floor, action.heroIds), now);
+      return startExpedition(state, action.floor, action.heroIds, tacticFor(state, action.floor, action.heroIds), now, action.plan);
     case 'START_DUNGEON':
-      return startDungeon(state, action.id, action.tier, action.heroIds, now);
+      return startDungeon(state, action.id, action.tier, action.heroIds, now, action.plan);
     case 'TACTIC_BEGIN':
       return beginTactic(state, action.floor, action.heroIds, action.result, now);
     case 'TACTIC_FINISH':
@@ -116,7 +116,7 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
     case 'EXPEDITION_BATTLE':
       return setExpeditionPhase(state, 'battle');
     case 'RESOLVE_EXPEDITION':
-      return resolveBattle(state, action.outcome, action.deadIds, false, now, action.lowHpIds);
+      return resolveBattle(state, action.outcome, action.deadIds, false, now, action.lowHpIds, action.limitBreaks);
     case 'CLEAR_RESULT':
       return { ...state, lastResult: null };
     case 'PROMOTE':

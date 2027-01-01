@@ -1,4 +1,4 @@
-import type { ExpeditionResult, GameState, Rewards } from '../types';
+import type { BattlePlan, ExpeditionResult, GameState, LimitBreak, Rewards } from '../types';
 import { DIFFICULTIES } from '../data/difficulty';
 import { DUNGEON_RUNS_PER_DAY, dungeonById, dungeonName, type DungeonId } from '../data/dungeons';
 import { CHAPTER_ELITE, CHAPTER_MONSTERS, type MonsterKind } from '../data/monsters';
@@ -8,9 +8,10 @@ import { addRewards, bagText, scaleBag } from './inventory';
 import { addLog } from './jarvis';
 import { masteryBonus } from './mastery';
 import { dayKey } from './missions';
+import { applyLimitBreaks } from './limitBreak';
 import { calmDown } from './sanity';
 import { clamp, hashString, mulberry32, pick, randInt } from './rng';
-import { MAX_PARTY, canJoin, floorRewards, floorScale, resolveExpedition, type FloorConfig } from './tower';
+import { MAX_PARTY, canJoin, floorRewards, floorScale, rememberPlan, resolveExpedition, withPlan, type FloorConfig } from './tower';
 
 export const DUNGEON_WAVES = 3;
 /** Parte dos itens que o grupo ainda traz numa derrota. */
@@ -56,15 +57,15 @@ export function dungeonError(state: GameState, id: DungeonId, tier: number, hero
 }
 
 /** Gasta uma entrada e manda o grupo ao Portal, pelo mesmo caminho das expedições. */
-export function startDungeon(state: GameState, id: DungeonId, tier: number, heroIds: string[], now = Date.now()): GameState {
+export function startDungeon(state: GameState, id: DungeonId, tier: number, heroIds: string[], now = Date.now(), plan?: BattlePlan): GameState {
   if (dungeonError(state, id, tier, heroIds, now)) return state;
   const floor = dungeonById(id)!.tiers[tier - 1].floorEq;
   const day = dayKey(now);
   const runs = state.dungeons.day === day ? state.dungeons.runs : {};
   const s: GameState = {
-    ...state,
+    ...rememberPlan(state, plan),
     dungeons: { ...state.dungeons, day, runs: { ...runs, [id]: (runs[id] ?? 0) + 1 } },
-    expedition: { floor, heroIds: [...heroIds], seed: (now ^ hashString(`${id}:${tier}`)) >>> 0, startedAt: now, phase: 'marching', dungeon: { id, tier } },
+    expedition: { floor, heroIds: [...heroIds], ...withPlan(state, plan, heroIds), seed: (now ^ hashString(`${id}:${tier}`)) >>> 0, startedAt: now, phase: 'marching', dungeon: { id, tier } },
     lastResult: null,
   };
   return addLog(s, `${dungeonName({ id, tier })}: ${heroIds.length} herói(s) a caminho do Portal. Entrada ${s.dungeons.runs[id]} de ${DUNGEON_RUNS_PER_DAY} hoje.`, 'info', now);
@@ -86,7 +87,7 @@ export function dungeonRewards(state: GameState, id: DungeonId, tier: number): R
  * Fim da Masmorra. Ninguém morre: quem caiu volta exausto. Nada daqui mexe no Memorial,
  * no Códice nem no progresso da Torre.
  */
-export function resolveDungeon(state: GameState, outcome: ExpeditionResult['outcome'], fallenIds: string[], auto = false, now = Date.now()): GameState {
+export function resolveDungeon(state: GameState, outcome: ExpeditionResult['outcome'], fallenIds: string[], auto = false, now = Date.now(), limitBreaks: LimitBreak[] = []): GameState {
   const exp = state.expedition;
   if (!exp?.dungeon) return state;
   const { id, tier } = exp.dungeon;
@@ -96,8 +97,8 @@ export function resolveDungeon(state: GameState, outcome: ExpeditionResult['outc
   const fallen = new Set(fallenIds);
   const survivorIds = exp.heroIds.filter((x) => !fallen.has(x));
 
-  let s = state;
-  const heroes = state.heroes.map((before) => {
+  let s = applyLimitBreaks(state, limitBreaks, name, now);
+  const heroes = s.heroes.map((before) => {
     if (!exp.heroIds.includes(before.id)) return before;
     const h = calmDown(before);
     if (fallen.has(h.id)) return { ...h, energy: 0, satiety: clamp(h.satiety - 30, 0, 100) };
@@ -129,6 +130,6 @@ export function resolveDungeon(state: GameState, outcome: ExpeditionResult['outc
 }
 
 /** Encerra a batalha em andamento pela regra certa: Masmorra ou Torre. */
-export function resolveBattle(state: GameState, outcome: ExpeditionResult['outcome'], deadIds: string[], auto = false, now = Date.now(), lowHpIds: string[] = []): GameState {
-  return state.expedition?.dungeon ? resolveDungeon(state, outcome, deadIds, auto, now) : resolveExpedition(state, outcome, deadIds, auto, now, lowHpIds);
+export function resolveBattle(state: GameState, outcome: ExpeditionResult['outcome'], deadIds: string[], auto = false, now = Date.now(), lowHpIds: string[] = [], limitBreaks: LimitBreak[] = []): GameState {
+  return state.expedition?.dungeon ? resolveDungeon(state, outcome, deadIds, auto, now, limitBreaks) : resolveExpedition(state, outcome, deadIds, auto, now, lowHpIds, limitBreaks);
 }

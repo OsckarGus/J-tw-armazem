@@ -12,6 +12,9 @@ import { ascend, promoteError, readyToPromote } from './promotion';
 import { hashString, mulberry32 } from './rng';
 import { AWAKEN_BONUS, affectSanity, changeSanity, expireMarks, sanityCrisis, sanityState, useElixir } from './sanity';
 import { advanceTime } from './simulation';
+import type { BattleOptions, Unit } from './battle/engine';
+import { arrange, autoFormation, formationError, moveTo, validPlan } from './formation';
+import { startDungeon } from './dungeons';
 import { boatIsIn, buyOffer, merchantOffers } from './merchant';
 import { FAIRY_BRIBE, bribeError, bribeFairy, fairyHint } from './fairy';
 import { addFaith, addRankPoints, buildMonument, dailyUpkeep, disobeyChance, disobedient, monumentError, rankOf, setCaptain } from './lobby';
@@ -331,5 +334,166 @@ describe('C: lobby', () => {
     const s = buyOffer(rich([]), offer.id, at);
     expect(s.currency.gold).toBe(1e6 - offer.gold);
     expect(buyOffer(s, offer.id, at)).toBe(s);
+  });
+});
+
+describe('D: grade, doutrinas, regras, ordens e Quebra de Limite', () => {
+  const [S, G, A, M] = (['escudeiro', 'guerreiro', 'arqueiro', 'mago'] as const).map((heroClass, i) => ({ ...generateHero(mulberry32(70 + i), 3, new Set(), NOW, heroClass), id: `f${i}`, traits: ['glutao', 'sociavel'] }) satisfies Hero);
+  const team = [S, G, A, M];
+  const engine = (opts: BattleOptions = {}, heroes = team, floor = 4) => new BattleEngine(heroes, floor, 5, opts);
+  /** Avança até a primeira onda aparecer. */
+  const toFight = (e: BattleEngine) => {
+    while (e.phase === 'advance') e.update(1 / 30);
+    return e;
+  };
+  const unit = (e: BattleEngine, h: Hero) => e.heroes.find((u) => u.hero!.id === h.id)!;
+  const spy = (e: BattleEngine) => e as unknown as { enemyTarget(u: Unit): Unit; nearest(u: Unit, side: 'enemy'): Unit; atkValue(u: Unit): number; applyDamage(u: Unit, raw: number, crit: boolean, silent: boolean): void };
+  const cell = (row: 0 | 1 | 2, lane: 0 | 1 | 2) => ({ row, lane });
+
+  it('a grade automática dá o mesmo resultado de hoje', () => {
+    for (let seed = 1; seed <= 5; seed++) {
+      for (const g of [team, party(5, 15, 3)]) expect(simulateBattle(g, 6, seed, { formation: autoFormation(g) })).toEqual(simulateBattle(g, 6, seed));
+    }
+    const five = party(5, 1, 1);
+    for (const heroClass of ['mago', 'escudeiro'] as const) {
+      const same = five.map((h) => ({ ...h, heroClass }));
+      expect(formationError(autoFormation(same), same.map((h) => h.id))).toBeNull();
+    }
+  });
+
+  it('grade: erros, troca de lugar e chegada de novos heróis', () => {
+    const f = { f0: cell(0, 1), f1: cell(0, 0) };
+    expect(formationError(f, ['f0', 'f1'])).toBeNull();
+    expect(formationError(f, ['f0', 'f1', 'f2'])).toMatch(/sem posição/);
+    expect(formationError(f, ['f0'])).toMatch(/fora do grupo/);
+    expect(formationError({ f0: cell(0, 1), f1: cell(0, 1) }, ['f0', 'f1'])).toMatch(/mesma casa/);
+    expect(moveTo(f, 'f0', cell(0, 0))).toEqual({ f0: cell(0, 0), f1: cell(0, 1) });
+    expect(arrange([S, A], f)).toEqual({ f0: cell(0, 1), f2: cell(2, 1) });
+  });
+
+  it('corpo a corpo não alcança a Retaguarda enquanto a Vanguarda da faixa vive', () => {
+    const formation = { f0: cell(0, 1), f1: cell(0, 0), f2: cell(2, 1), f3: cell(2, 0) };
+    const e = toFight(engine({ formation }));
+    const foe = e.makeMonster('goblin', false, unit(e, A).x, 134);
+    expect(spy(e).enemyTarget(foe).cell!.row).toBe(0);
+    unit(e, S).dead = true;
+    expect(spy(e).enemyTarget(foe).hero!.id).toBe('f1');
+    unit(e, G).dead = true;
+    expect(spy(e).enemyTarget(foe).cell!.row).toBe(2);
+    // sem grade montada, o inimigo colado no arqueiro bate nele
+    const old = toFight(engine());
+    expect(spy(old).enemyTarget(old.makeMonster('goblin', false, unit(old, A).x, unit(old, A).y)).hero!.id).toBe('f2');
+    // e quem atira de longe alcança a Retaguarda da grade
+    const far = toFight(engine({ formation }));
+    const archers = [0, 1].map(() => spy(far).enemyTarget(far.makeMonster('skeleton', false, unit(far, S).x + 80, 134)).cell!.row);
+    expect(archers.sort()).toEqual([0, 2]);
+  });
+
+  it('Escudeiro na Vanguarda cobre a faixa', () => {
+    const e = engine({ formation: { f0: cell(0, 1), f1: cell(0, 0), f2: cell(2, 1), f3: cell(2, 0) } });
+    expect(e.defenseOf(unit(e, A))).toBeCloseTo(unit(e, A).def * 1.1);
+    expect(e.defenseOf(unit(e, M))).toBe(unit(e, M).def);
+    unit(e, S).dead = true;
+    expect(e.defenseOf(unit(e, A))).toBe(unit(e, A).def);
+  });
+
+  it('cada doutrina faz o que promete, e o desobediente fica de fora', () => {
+    const fal = engine({ doctrine: 'falange', disobey: ['f1'] });
+    expect(fal.defenseOf(unit(fal, S))).toBeCloseTo(unit(fal, S).def * 1.25);
+    expect(fal.defenseOf(unit(fal, G))).toBe(unit(fal, G).def);
+    expect(fal.defenseOf(unit(fal, A))).toBe(unit(fal, A).def);
+    fal.update(0.1);
+    expect(fal.camX).toBeCloseTo(3.6);
+
+    const con = toFight(engine({ doctrine: 'conjuradores' }));
+    const before = unit(con, M).hp;
+    spy(con).applyDamage(unit(con, M), 20, false, true);
+    expect(before - unit(con, M).hp).toBeCloseTo(15);
+    for (const u of con.units) u.hp = u.maxHp = 1e6;
+    while (con.fightT < 8.05) con.update(1 / 30);
+    expect(unit(con, S).taunt).toBeGreaterThan(2);
+
+    const formation = { f0: cell(0, 1), f1: cell(0, 0), f2: cell(2, 2), f3: cell(1, 1) };
+    const pin = engine({ doctrine: 'pinca', formation });
+    expect(spy(pin).atkValue(unit(pin, G))).toBeCloseTo(unit(pin, G).atk * 1.15);
+    expect(spy(pin).atkValue(unit(pin, A))).toBe(unit(pin, A).atk);
+    expect(pin.defenseOf(unit(pin, S))).toBeCloseTo(unit(pin, S).def * 0.9);
+
+    const amb = toFight(engine({ doctrine: 'emboscada' }));
+    const plain = toFight(engine());
+    expect(amb.enemies[0].cd - plain.enemies[0].cd).toBeCloseTo(1.5);
+    const blow = (e: BattleEngine) => {
+      const foe = e.makeMonster('goblin', false, 0, 0);
+      foe.hp = 1e6;
+      e.hit(unit(e, G), foe, 10, true);
+      return 1e6 - foe.hp;
+    };
+    expect(blow(amb)).toBeCloseTo(blow(plain) * 1.4);
+    amb.fightT = plain.fightT = 5;
+    expect(blow(amb)).toBeCloseTo(blow(plain));
+  });
+
+  it('doutrina travada pela patente não entra na expedição; a grade fica guardada', () => {
+    let s = withHeroes(team);
+    const formation = { f0: cell(0, 1), f1: cell(0, 0) };
+    expect(validPlan(s, { doctrine: 'emboscada', formation }, ['f0', 'f1'])).toEqual({ formation, rules: {} });
+    s = startExpedition(s, 1, ['f0', 'f1'], undefined, NOW, { doctrine: 'falange', formation, rules: { focusCasters: true } });
+    expect(s.expedition!.plan).toEqual({ formation, doctrine: 'falange', rules: { focusCasters: true } });
+    expect(s.lastFormation).toEqual(formation);
+    expect(normalizeState(JSON.parse(JSON.stringify(s))).lastFormation).toEqual(formation);
+    expect(battleOptionsFor(s, ['f0', 'f1'])).toMatchObject({ formation, doctrine: 'falange', limitBreak: { faith: 50 }, disobey: [] });
+    expect(startDungeon(withHeroes(team), 'despensa', 1, ['f0', 'f1'], NOW, { formation }).expedition!.plan!.formation).toEqual(formation);
+  });
+
+  it('regras: recuar abaixo de 30% e focar conjuradores', () => {
+    const e = toFight(engine({ rules: { retreatBelow30: true, focusCasters: true } }));
+    const g = unit(e, G);
+    for (const u of e.units) u.hp = u.maxHp = 1e6;
+    g.hp = g.maxHp * 0.25;
+    const x0 = (g.x = e.camX + 128);
+    for (let i = 0; i < 90; i++) e.update(1 / 30);
+    expect(g.x).toBeLessThan(x0 - 40);
+    g.hp = g.maxHp * 0.6;
+    e.update(1 / 30);
+    expect(g.retreating).toBe(false);
+    e.units = e.units.filter((u) => u.side === 'hero');
+    const goblin = e.makeMonster('goblin', false, unit(e, A).x + 20, 130);
+    const archer = e.makeMonster('skeleton', false, unit(e, A).x + 70, 130);
+    e.units.push(goblin, archer);
+    expect(spy(e).nearest(unit(e, A), 'enemy')).toBe(archer);
+    const old = toFight(engine());
+    old.units = [...old.heroes, goblin, archer];
+    expect(spy(old).nearest(unit(old, A), 'enemy')).toBe(goblin);
+  });
+
+  it('Quebra de Limite: só com Fé 70, às vezes com 100, e vira habilidade e feito', () => {
+    const run = (faith: number, length = 200) => Array.from({ length }, (_, seed) => simulateBattle(team, 5, seed, { limitBreak: { faith } }));
+    expect(run(69, 20)).toEqual(Array.from({ length: 20 }, (_, seed) => simulateBattle(team, 5, seed)));
+    expect(run(69, 20).every((r) => r.limitBreaks.length === 0)).toBe(true);
+    const hits = run(100).flatMap((r) => r.limitBreaks);
+    expect(hits.length).toBeGreaterThan(5);
+    const b = hits[0];
+    const hero = team.find((h) => h.id === b.heroId)!;
+    expect(hero.skills).not.toContain(b.skillId);
+    const s = resolveExpedition(startExpedition(withHeroes(team), 1, team.map((h) => h.id), undefined, NOW), 'victory', [], false, NOW, [], [b]);
+    const after = s.heroes.find((h) => h.id === b.heroId)!;
+    expect(after.skills).toContain(b.skillId);
+    expect(after.feats.some((f) => f.kind === 'quebra_limite')).toBe(true);
+  }, 20000);
+
+  it('ordens Avançar e Proteger: efeito, recarga e desobediência', () => {
+    const e = toFight(engine({ disobey: ['f1'] }));
+    expect(e.order('advance')).toBe(true);
+    expect(spy(e).atkValue(unit(e, A))).toBeCloseTo(unit(e, A).atk * 1.2);
+    expect(spy(e).atkValue(unit(e, G))).toBe(unit(e, G).atk);
+    expect(e.order('protect', 'f3')).toBe(false);
+    e.orderCd = 0;
+    expect(e.order('protect', 'f3')).toBe(true);
+    expect(unit(e, S).taunt).toBe(6);
+    e.orderCd = 0;
+    // sem tanque que obedeça, a ordem é recusada e não gasta a recarga
+    unit(e, S).dead = true;
+    expect(e.order('protect', 'f3')).toBe(false);
+    expect(e.orderCd).toBe(0);
   });
 });

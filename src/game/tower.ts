@@ -1,4 +1,4 @@
-import type { BuildingId, ExpeditionResult, GameState, Hero, TacticResult, Rewards } from '../types';
+import type { BattlePlan, BuildingId, ExpeditionResult, GameState, Hero, LimitBreak, TacticResult, Rewards } from '../types';
 import { killHeroes } from './death';
 import { DIFFICULTIES, type Difficulty } from '../data/difficulty';
 import { BOSSES, CHAPTER_ELITE, CHAPTER_MONSTERS, MONSTERS, type BossKind, type MonsterKind } from '../data/monsters';
@@ -9,6 +9,8 @@ import { addLog } from './jarvis';
 import { gainHeroXp } from './heroes';
 import { recordFloor } from './codex';
 import { addFeat, addScar, floorFeat, floorPlace } from './feats';
+import { validPlan } from './formation';
+import { applyLimitBreaks } from './limitBreak';
 import { celebrateLobby } from './lobby';
 import { calmDown } from './sanity';
 import { awayReason } from './availability';
@@ -81,7 +83,13 @@ export function canJoin(hero: Hero, state: GameState): string | null {
   return null;
 }
 
-export function startExpedition(state: GameState, floor: number, heroIds: string[], tactic?: TacticResult, now = Date.now()): GameState {
+/** Guarda a grade e as ordens para a próxima vez. */
+export const rememberPlan = (state: GameState, plan?: BattlePlan): GameState =>
+  plan ? { ...state, lastFormation: plan.formation, lastOrders: { doctrine: plan.doctrine, rules: plan.rules } } : state;
+/** Plano já conferido, pronto para espalhar na expedição. */
+export const withPlan = (state: GameState, plan: BattlePlan | undefined, ids: string[]) => (plan ? { plan: validPlan(state, plan, ids) } : {});
+
+export function startExpedition(state: GameState, floor: number, heroIds: string[], tactic?: TacticResult, now = Date.now(), plan?: BattlePlan): GameState {
   if (state.expedition || floor > state.tower.unlocked || floor < 1) return state;
   const ids = heroIds.filter((id) => {
     const h = state.heroes.find((x) => x.id === id);
@@ -89,8 +97,8 @@ export function startExpedition(state: GameState, floor: number, heroIds: string
   }).slice(0, MAX_PARTY);
   if (!ids.length) return state;
   const s: GameState = {
-    ...state,
-    expedition: { floor, heroIds: ids, seed: (now ^ (floor * 2654435761)) >>> 0, startedAt: now, phase: 'marching', ...(tactic ? { tactic } : {}) },
+    ...rememberPlan(state, plan),
+    expedition: { floor, heroIds: ids, ...withPlan(state, plan, ids), seed: (now ^ (floor * 2654435761)) >>> 0, startedAt: now, phase: 'marching', ...(tactic ? { tactic } : {}) },
     tactic: null, // a próxima expedição pode preparar de novo
     lastResult: null,
   };
@@ -109,6 +117,7 @@ export function resolveExpedition(
   now = Date.now(),
   /** Sobreviventes que passaram por um triz (menos de 20% da vida). */
   lowHpIds: string[] = [],
+  limitBreaks: LimitBreak[] = [],
 ): GameState {
   const exp = state.expedition;
   if (!exp) return state;
@@ -119,7 +128,7 @@ export function resolveExpedition(
   const rewards: Rewards = victory ? floorRewards(floor, first, state.settings.difficulty) : { gold: 0, gems: 0, items: {}, xp: outcome === 'defeat' ? 0 : 5 * floor };
   const survivorIds: string[] = [];
 
-  let s = state;
+  let s = applyLimitBreaks(state, limitBreaks, floorPlace(floor), now);
   if (first) s = recordFloor(s, floor, exp.heroIds.filter((id) => !dead.has(id)), now);
   const heroes = s.heroes.map((h) => {
     if (!exp.heroIds.includes(h.id) || dead.has(h.id)) return h;

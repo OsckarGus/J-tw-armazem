@@ -17,6 +17,7 @@ const LOOK: Record<FeatKind, { icon: IconName; color: string }> = {
   passiva: { icon: 'bolt', color: '#fde047' },
   despertar: { icon: 'fire', color: '#f0abfc' },
   patente: { icon: 'shield', color: '#fbbf24' },
+  quebra_limite: { icon: 'bolt', color: '#fbbf24' },
   fenda: { icon: 'shield', color: '#a78bfa' },
 };
 

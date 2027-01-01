@@ -5,6 +5,7 @@ import { simulateBattle, type BattleOptions } from '../../game/battle/engine';
 /** Previsão honesta: roda o motor real sem tela com 10 sementes. */
 export function useForecast(heroes: Hero[], floor: number, opts: BattleOptions) {
   const key = heroes.map((h) => `${h.id}:${h.level}:${Math.round(h.energy / 10)}`).join('|');
+  const plan = JSON.stringify([opts.formation, opts.doctrine, opts.rules, opts.captain, opts.limitBreak]);
   return useMemo(() => {
     if (!heroes.length) return null;
     let wins = 0;
@@ -15,7 +16,7 @@ export function useForecast(heroes: Hero[], floor: number, opts: BattleOptions) 
       deaths += r.deadIds.length;
     }
     return { wins, deaths: deaths / 10 };
-  }, [key, floor, [...(opts.partnered ?? [])].join(), opts.difficulty, opts.echoes?.length, opts.tactic, opts.config?.chapter]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, floor, [...(opts.partnered ?? [])].join(), opts.difficulty, opts.echoes?.length, opts.tactic, opts.config && `${opts.config.chapter}:${opts.config.floor}`, plan]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 export const forecastColor = (wins: number) => (wins >= 8 ? 'text-emerald-300' : wins >= 4 ? 'text-amber-300' : 'text-red-300');

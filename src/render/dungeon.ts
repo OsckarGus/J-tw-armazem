@@ -66,6 +66,8 @@ export class DungeonRenderer {
   /** Distância voada desde a última partícula do rastro, por projétil. */
   private trails = new WeakMap<object, number>();
   private redFlash = 0;
+  /** Clarão dourado da Quebra de Limite. */
+  private goldFlash = 0;
   private lastWalk = new Map<string, number>();
   private graves: { x: number; y: number; name: string }[] = [];
   /** Clarões curtos (críticos, áreas, conjurações), em coordenadas do mundo. */
@@ -180,6 +182,14 @@ export class DungeonRenderer {
           this.casts.push({ unit: e.unit, name: 'Não consigo!', color: '#c4b5fd', t: 0 });
           this.particles.emit(e.unit.x, e.unit.y - 30, 5, ['#c4b5fd', '#ffffff'], { speed: 18, life: 0.6 });
           break;
+        case 'limitBreak':
+          this.goldFlash = 1;
+          this.banner = { text: 'QUEBRA DE LIMITE', sub: e.skill ? `${e.unit.name} despertou ${e.skill.name}` : e.unit.name, color: '#fbbf24', t: 0 };
+          this.addTrauma(0.7);
+          this.flash(e.unit.x, e.unit.y - 14, 130, '#fde047', 1.1);
+          this.rings.push({ x: e.unit.x, y: e.unit.y, r: 70, color: '#fde047', t: 0, element: elementOf('#fde047') });
+          this.particles.emit(e.unit.x, e.unit.y - 12, 70, ['#fde047', '#fffbeb', '#f59e0b'], { speed: 120, life: 1.1 });
+          break;
         case 'order':
           this.banner = { text: e.name.toUpperCase(), sub: 'Ordem do Mestre', color: '#fde047', t: 0 };
           for (const h of this.eng.heroes) if (!h.dead) this.particles.emit(h.x, h.y - 10, 8, ['#fde047', '#ffffff'], { speed: 40, life: 0.5 });
@@ -218,6 +228,7 @@ export class DungeonRenderer {
     this.particles.update(dt);
     this.trauma = Math.max(0, this.trauma - dt * 1.5);
     this.redFlash = Math.max(0, this.redFlash - dt * 1.2);
+    this.goldFlash = Math.max(0, this.goldFlash - dt * 1.1);
     const cam = this.eng.camX;
 
     ctx.save();
@@ -319,6 +330,10 @@ export class DungeonRenderer {
 
     // vinheta, antes dos textos (mais leve quando há iluminação)
     ctx.drawImage(this.vignette, 0, 0, ARENA_W, ARENA_H);
+    if (this.goldFlash > 0) {
+      ctx.fillStyle = `rgba(253,224,71,${this.goldFlash * 0.5})`;
+      ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+    }
     if (this.redFlash > 0) {
       ctx.fillStyle = `rgba(220,38,38,${this.redFlash * 0.35})`;
       ctx.fillRect(0, 0, ARENA_W, ARENA_H);

@@ -9,7 +9,9 @@ import { BUILDING_INFO } from '../../game/simulation';
 import { battleOptionsFor } from '../../game/battleOptions';
 import { LORE_MAX_FLOOR, chapterOf, isBossFloor, loreFor } from '../../game/towerLore';
 import { BIOMES } from '../../render/biomes';
-import type { Hero } from '../../types';
+import type { BattlePlan, Hero } from '../../types';
+import { arrange } from '../../game/formation';
+import { FormationGrid } from './FormationGrid';
 import { OperationsPanel } from '../operations/OperationsPanel';
 import { tacticFor } from '../../game/tactics/tactics';
 import { TacticPanel } from '../tactics/TacticPanel';
@@ -22,18 +24,21 @@ export function TowerView() {
   const { unlocked, bestCleared } = state.tower;
   const [floor, setFloor] = useState(Math.min(unlocked, bestCleared + 1));
   const [party, setParty] = useState<string[]>([]);
+  const [draft, setDraft] = useState<BattlePlan>({ ...state.lastOrders, formation: state.lastFormation });
 
   const alive = useMemo(() => state.heroes.filter((h) => h.alive).sort((a, b) => power(b) - power(a)), [state.heroes]);
   const first = floor > bestCleared;
   const rewards = floorRewards(floor, first, state.settings.difficulty);
   const partyHeroes = party.map((id) => state.heroes.find((h) => h.id === id)).filter((h): h is Hero => !!h);
-  const forecast = useForecast(partyHeroes, floor, battleOptionsFor(state, party, tacticFor(state, floor, party)));
+  // a grade guarda a casa de quem já passou por ela; para a batalha vai só o grupo atual
+  const plan: BattlePlan = { ...draft, formation: draft.formation && arrange(partyHeroes, draft.formation) };
+  const forecast = useForecast(partyHeroes, floor, battleOptionsFor(state, party, tacticFor(state, floor, party), plan));
 
   const toggle = (id: string) =>
     setParty((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < MAX_PARTY ? [...p, id] : p));
 
   const start = () => {
-    dispatch({ type: 'START_EXPEDITION', floor, heroIds: party });
+    dispatch({ type: 'START_EXPEDITION', floor, heroIds: party, plan });
     setParty([]);
   };
 
@@ -114,11 +119,12 @@ export function TowerView() {
             </button>
           </div>
           {alive.length === 0 && <p className="text-sm text-slate-500">Nenhum herói vivo. Invoque heróis no Altar.</p>}
+          {partyHeroes.length > 0 && <div className="mb-3"><FormationGrid heroes={partyHeroes} plan={draft} onChange={setDraft} onRemove={toggle} /></div>}
           <PartyPicker heroes={alive} party={party} onToggle={toggle} />
           <p className="mt-2 text-[11px] text-slate-500">Requisitos: vivo, livre (sem tarefa) e energia ≥ {MIN_ENERGY}.</p>
         </div>
         {isBossFloor(floor) && <TacticPanel floor={floor} heroes={partyHeroes} onRestore={(f, ids) => { setFloor(f); setParty(ids.filter((id) => alive.some((h) => h.id === id && !canJoin(h, state)))); }} />}
-        <DungeonsPanel heroes={alive} party={party} onToggle={toggle} />
+        <DungeonsPanel heroes={alive} party={party} plan={plan} onToggle={toggle} />
         <OperationsPanel />
       </section>
     </div>

@@ -108,7 +108,7 @@ export interface Scar {
   at: number;
 }
 
-export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda' | 'masmorra' | 'memoria' | 'passiva' | 'despertar' | 'patente';
+export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda' | 'masmorra' | 'memoria' | 'passiva' | 'despertar' | 'patente' | 'quebra_limite';
 /** Um momento da história do herói (V5.0). */
 export interface Feat {
   at: number;
@@ -219,6 +219,31 @@ export interface PendingTactic {
   open: boolean;
 }
 
+/** Fileira da grade: 0 Vanguarda, 1 Meio, 2 Retaguarda. */
+export type Row = 0 | 1 | 2;
+/** Faixa da grade: 0 topo, 1 centro, 2 base. */
+export type Lane = 0 | 1 | 2;
+/** heroId → casa (uma por casa). */
+export type Formation = Record<string, { row: Row; lane: Lane }>;
+export type DoctrineId = 'falange' | 'conjuradores' | 'pinca' | 'emboscada';
+export interface BattleRules {
+  /** Preferir inimigos à distância quando alcançáveis. */
+  focusCasters?: boolean;
+  /** Abaixo de 30% de vida, recuar até passar de 50%. */
+  retreatBelow30?: boolean;
+}
+/** Plano de batalha montado antes de entrar (V7.0). */
+export interface BattlePlan {
+  /** Ausente = posição clássica. */
+  formation?: Formation;
+  doctrine?: DoctrineId;
+  rules?: BattleRules;
+}
+export interface LimitBreak {
+  heroId: string;
+  skillId: string | null;
+}
+
 export interface Expedition {
   floor: number;
   heroIds: string[];
@@ -226,6 +251,7 @@ export interface Expedition {
   startedAt: number;
   phase: 'marching' | 'battle';
   tactic?: TacticResult;
+  plan?: BattlePlan;
   /** Masmorra Diária: `floor` é o andar equivalente. */
   dungeon?: { id: DungeonId; tier: number };
 }
@@ -408,6 +434,10 @@ export interface GameState {
   settings: { difficulty: Difficulty; graphics: 'alto' | 'baixo' };
   /** Último uso de cada poder do Mestre (para a recarga). */
   powers: { lastUsed: Partial<Record<PowerId, number>> };
+  /** Última grade usada, para repetir (V7.0). */
+  lastFormation?: Formation;
+  /** Última doutrina e regras usadas. */
+  lastOrders?: Omit<BattlePlan, 'formation'>;
   /** Patente, Fé, Capitão e vida da ilha (V7.0). */
   lobby: LobbyState;
   /** Masmorras Diárias (V6.0): entradas do dia `day` e maior nível vencido. */
