@@ -254,6 +254,8 @@ export interface Expedition {
   plan?: BattlePlan;
   /** Masmorra Diária: `floor` é o andar equivalente. */
   dungeon?: { id: DungeonId; tier: number };
+  /** Prova de Promoção (V7.0): o herói luta sozinho, com o custo já pago. */
+  trial?: { heroId: string; toRarity: Rarity };
 }
 
 /** Recompensa de batalhas e operações. O XP é por herói. */
@@ -276,6 +278,7 @@ export interface ExpeditionResult {
   auto: boolean;
   at: number;
   dungeon?: Expedition['dungeon'];
+  trial?: Expedition['trial'];
   /** Masmorra: quem caiu e voltou exausto (não morre). */
   exhaustedIds?: string[];
 }

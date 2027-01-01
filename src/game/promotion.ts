@@ -39,15 +39,22 @@ export function promoteError(state: GameState, heroId: string): string | null {
 /** Câmara de Promoção: sobe 1★ com Pedras e Ouro. Ninguém é sacrificado. */
 export function promote(state: GameState, heroId: string, now = Date.now()): GameState {
   if (promoteError(state, heroId)) return state;
+  return raise(spend(state, promoteCost(state.heroes.find((x) => x.id === heroId)!.rarity))!, heroId, now);
+}
+
+/** Sobe a estrela sem cobrar. */
+function raise(state: GameState, heroId: string, now: number): GameState {
   const h = state.heroes.find((x) => x.id === heroId)!;
   const up = promoted(h);
   const next = addFeat(up, { at: now, kind: 'promovido', text: `Ascendeu para ${up.rarity}★.` });
-  const s = { ...spend(state, promoteCost(h.rarity))!, heroes: state.heroes.map((x) => (x.id === heroId ? next : x)) };
+  const s = { ...state, heroes: state.heroes.map((x) => (x.id === heroId ? next : x)) };
   return addLog(s, `Câmara de Promoção: ${h.name} ascendeu para ${up.rarity}★ ${RARITY_INFO[up.rarity].label}! Novo nível máximo: ${up.levelCap}.`, 'success', now);
 }
 
-/** Promoção como acontece no jogo: sobe a estrela e recupera uma memória do mundo natal. */
+/** Vitória na Prova (o custo foi pago na entrada): sobe a estrela e recupera uma memória do mundo natal. */
 export function ascend(state: GameState, heroId: string, now = Date.now()): GameState {
-  const s = promote(state, heroId, now);
-  return s === state ? s : { ...s, heroes: s.heroes.map((h) => (h.id === heroId ? recoverMemory(h, now) : h)) };
+  const h = state.heroes.find((x) => x.id === heroId);
+  if (!h || !readyToPromote(h)) return state;
+  const s = raise(state, heroId, now);
+  return { ...s, heroes: s.heroes.map((h) => (h.id === heroId ? recoverMemory(h, now) : h)) };
 }

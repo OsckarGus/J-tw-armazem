@@ -9,6 +9,7 @@ import { addLog } from './jarvis';
 import { gainHeroXp } from './heroes';
 import { recordFloor } from './codex';
 import { addFeat, addScar, floorFeat, floorPlace } from './feats';
+import { FLOOR_MODES } from '../data/floorModes';
 import { validPlan } from './formation';
 import { applyLimitBreaks } from './limitBreak';
 import { celebrateLobby } from './lobby';
@@ -26,7 +27,7 @@ export interface FloorConfig {
   floor: number;
   waves: MonsterKind[][];
   /** Fecha o andar: chefe do capítulo (andar múltiplo de 5) ou elite. */
-  final: { kind: MonsterKind | BossKind; boss: boolean };
+  final: { kind: MonsterKind | BossKind; boss: boolean; twins?: boolean };
   scale: number;
   chapter: number;
 }
@@ -126,6 +127,7 @@ export function resolveExpedition(
   const victory = outcome === 'victory';
   const first = victory && floor > state.tower.bestCleared;
   const rewards: Rewards = victory ? floorRewards(floor, first, state.settings.difficulty) : { gold: 0, gems: 0, items: {}, xp: outcome === 'defeat' ? 0 : 5 * floor };
+  if (victory && FLOOR_MODES[floor] === 'extracao') rewards.items = { ...rewards.items, pedra_promocao: (rewards.items.pedra_promocao ?? 0) + 1 };
   const survivorIds: string[] = [];
 
   let s = applyLimitBreaks(state, limitBreaks, floorPlace(floor), now);

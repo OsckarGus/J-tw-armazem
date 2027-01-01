@@ -15,6 +15,11 @@ import { advanceTime } from './simulation';
 import type { BattleOptions, Unit } from './battle/engine';
 import { arrange, autoFormation, formationError, moveTo, validPlan } from './formation';
 import { startDungeon } from './dungeons';
+import { FLOOR_MODES } from '../data/floorModes';
+import { bootState } from './boot';
+import { resolveBattle } from './dungeons';
+import { startTrial, trialConfig, trialError } from './promotionTrial';
+import { promoteCost } from './promotion';
 import { boatIsIn, buyOffer, merchantOffers } from './merchant';
 import { FAIRY_BRIBE, bribeError, bribeFairy, fairyHint } from './fairy';
 import { addFaith, addRankPoints, buildMonument, dailyUpkeep, disobeyChance, disobedient, monumentError, rankOf, setCaptain } from './lobby';
@@ -495,5 +500,109 @@ describe('D: grade, doutrinas, regras, ordens e Quebra de Limite', () => {
     unit(e, S).dead = true;
     expect(e.order('protect', 'f3')).toBe(false);
     expect(e.orderCd).toBe(0);
+  });
+});
+
+describe('E: Prova de Promoção e andares com objetivo', () => {
+  const ready = (heroClass: Hero['heroClass'] = 'guerreiro', k = 1): Hero => {
+    const base: Hero = { ...generateHero(mulberry32(8), 2, new Set(), NOW, heroClass), id: 'p0', traits: ['glutao', 'sociavel'], potential: 'B' };
+    const h = gainHeroXp({ ...base, levelCap: heroLevelCap(base) }, 1e9).hero;
+    return { ...h, stats: Object.fromEntries(Object.entries(h.stats).map(([s, v]) => [s, v * k])) as unknown as Hero['stats'] };
+  };
+  const wallet = (h: Hero): GameState => withHeroes([h], { currency: { gold: 1e5, gems: 0 }, inventory: { ...createInitialState().inventory, pedra_promocao: 30 } });
+  const fight = (h: Hero, seed = 3) => simulateBattle([h], trialConfig(h).floor, seed, { config: trialConfig(h) }).phase;
+
+  it('a Prova tem 2 ondas e uma dupla de elite; fortes vencem, fracos caem', () => {
+    const c = trialConfig(ready());
+    expect([c.floor, c.waves.length, c.final.boss]).toEqual([9, 2, false]);
+    const eng = new BattleEngine([ready('guerreiro', 50)], 9, 1, { config: c });
+    while (!eng.finalSpawned) eng.update(1 / 30);
+    expect(eng.enemies.filter((e) => e.elite)).toHaveLength(2);
+    expect(fight(ready('guerreiro', 2))).toBe('victory');
+    expect(fight(ready('guerreiro', 0.4))).toBe('defeat');
+  });
+
+  it('cobra na entrada; vitória promove sem cobrar de novo e traz uma memória', () => {
+    const h = ready();
+    const s = startTrial(wallet(h), 'p0', NOW);
+    const cost = promoteCost(2);
+    expect([s.currency.gold, s.inventory.pedra_promocao]).toEqual([1e5 - cost.gold!, 30 - cost.pedra_promocao!]);
+    expect(s.expedition).toMatchObject({ phase: 'battle', heroIds: ['p0'], trial: { heroId: 'p0', toRarity: 3 } });
+    expect(battleOptionsFor(s, ['p0']).config).toEqual(trialConfig(h));
+    const won = resolveBattle(s, 'victory', [], false, NOW);
+    expect([won.heroes[0].rarity, won.heroes[0].memories, won.currency.gold, won.expedition]).toEqual([3, 1, s.currency.gold, null]);
+    expect(won.tower).toEqual(s.tower);
+    expect(startTrial(s, 'p0', NOW)).toBe(s);
+    expect(trialError({ ...wallet(h), currency: { gold: 0, gems: 0 } }, 'p0')).toMatch(/Ouro/);
+    expect(trialError(wallet({ ...h, energy: 5 }), 'p0')).toMatch(/energia/);
+  });
+
+  it('derrota mata e grava o lugar no Memorial; recuar só custa caro', () => {
+    const s = startTrial(wallet(ready()), 'p0', NOW);
+    const lost = resolveBattle(s, 'defeat', ['p0'], false, NOW);
+    expect(lost.heroes[0].alive).toBe(false);
+    expect(lost.memorial[0].place).toBe('Prova de Promoção ★3');
+    expect(lost.currency).toEqual(s.currency);
+    const ran = resolveBattle(s, 'fled', [], false, NOW);
+    expect(ran.heroes[0]).toMatchObject({ alive: true, rarity: 2, sanity: 70 });
+    expect(ran.currency).toEqual(s.currency);
+  });
+
+  it('Prova interrompida é decidida ao reabrir', () => {
+    const done = (k: number) => bootState(JSON.parse(JSON.stringify(startTrial(wallet(ready('guerreiro', k)), 'p0', NOW))), NOW + 1000);
+    expect(done(3).heroes[0].rarity).toBe(3);
+    expect(done(0.3).heroes[0].alive).toBe(false);
+    expect(done(0.3).expedition).toBeNull();
+  });
+
+  const strong = party(5, 60, 6).map((h) => ({ ...h, traits: ['glutao', 'sociavel'] as Hero['traits'] }));
+  it('andares especiais: fora da regressão e só com a opção', () => {
+    for (const f of [1, 5, 10, 25, 50]) expect(FLOOR_MODES[f]).toBeUndefined();
+    for (const f of [7, 13]) {
+      const e = new BattleEngine(strong, f, 2);
+      expect([e.ally, e.artifact]).toEqual([undefined, null]);
+      expect(battleOptionsFor(startExpedition(withHeroes(strong, { tower: { unlocked: 50, bestCleared: 49, clears: 0 } }), f, ['h0']), ['h0']).mode).toBe(FLOOR_MODES[f]);
+    }
+  });
+
+  it('Escolta: o Mercador morto é derrota, mesmo com o grupo de pé', () => {
+    const e = new BattleEngine(strong, 7, 2, { mode: 'escolta' });
+    expect(e.heroes).toHaveLength(5);
+    while (e.phase === 'advance') e.update(1 / 30);
+    e.hit(e.enemies[0], e.ally!, 1e9, false);
+    e.update(1 / 30);
+    expect([e.phase, e.deadHeroIds]).toEqual(['defeat', []]);
+    expect(simulateBattle(strong, 7, 2, { mode: 'escolta' }).phase).toBe('victory');
+    let hunters = 0;
+    for (let seed = 0; seed < 200; seed++) {
+      const x = new BattleEngine(strong, 7, seed, { mode: 'escolta' });
+      while (x.phase === 'advance') x.update(1 / 30);
+      x.update(1 / 30);
+      hunters += x.enemies.filter((m) => m.timers.hunt).length / x.enemies.length / 200;
+    }
+    expect(Math.abs(hunters - 0.25)).toBeLessThan(0.07);
+  });
+
+  it('Extração: sair a tempo vence sem limpar o andar; estourar o tempo perde', () => {
+    const e = new BattleEngine(strong, 13, 2, { mode: 'extracao' });
+    while (e.collapseT === null) e.update(1 / 30);
+    expect(e.waveIndex).toBe(1);
+    expect(e.artifact!.carrier).not.toBeNull();
+    for (const u of e.heroes) u.hp = u.maxHp = 1e7;
+    while (!e.done) e.update(1 / 30);
+    expect(e.phase).toBe('victory');
+    expect(e.collapseT!).toBeGreaterThan(0);
+
+    const late = new BattleEngine(strong, 13, 2, { mode: 'extracao' });
+    while (late.collapseT === null) late.update(1 / 30);
+    for (const u of late.heroes) {
+      u.hp = u.maxHp = 1e7;
+      u.speed = 1;
+    }
+    while (!late.done) late.update(1 / 30);
+    expect([late.phase, late.collapseT]).toEqual(['defeat', 0]);
+
+    const s = startExpedition(withHeroes(strong, { tower: { unlocked: 13, bestCleared: 12, clears: 0 } }), 13, ['h0'], undefined, NOW);
+    expect(resolveExpedition(s, 'victory', [], false, NOW).lastResult!.rewards.items.pedra_promocao).toBe(1);
   });
 });

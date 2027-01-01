@@ -3,13 +3,17 @@ import type { BattleOptions } from './battle/engine';
 import { partneredInParty } from './bonds';
 import { ORDER_COOLDOWN } from './battle/engine';
 import { dungeonConfig } from './dungeons';
+import { FLOOR_MODES } from '../data/floorModes';
+import { trialConfig } from './promotionTrial';
 import { disobedient } from './lobby';
 import { masteryBonus } from './mastery';
 
 /** Mesmas regras na batalha ao vivo, na previsão e na resolução offline. */
 export function battleOptionsFor(state: GameState, heroIds: string[], tactic: TacticResult | undefined = state.expedition?.tactic, plan: BattlePlan | undefined = state.expedition?.plan): BattleOptions {
   const party = state.heroes.filter((h) => heroIds.includes(h.id));
-  const dungeon = state.expedition?.dungeon;
+  const { dungeon, trial, floor } = state.expedition ?? {};
+  const mode = floor && !dungeon && !trial ? FLOOR_MODES[floor] : undefined;
+  const contender = trial && party[0];
   return {
     partnered: partneredInParty(state, heroIds),
     difficulty: state.settings.difficulty,
@@ -24,6 +28,8 @@ export function battleOptionsFor(state: GameState, heroIds: string[], tactic: Ta
     limitBreak: { faith: state.lobby.faith },
     sanity: Object.fromEntries(party.map((h) => [h.id, h.sanity])),
     panicked: party.filter((h) => h.marks.some((m) => m.kind === 'panico')).map((h) => h.id),
+    ...(mode ? { mode } : {}),
+    ...(contender ? { config: trialConfig(contender) } : {}),
     ...(dungeon ? { config: dungeonConfig(dungeon.id, dungeon.tier) } : {}),
   };
 }

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
+import { FLOOR_MODES, MODE_INFO } from '../../data/floorModes';
 import { DungeonsPanel } from '../dungeons/DungeonsPanel';
 import { PartyPicker } from './PartyPicker';
 import { heroPower as power } from '../../game/heroes';
@@ -32,7 +33,8 @@ export function TowerView() {
   const partyHeroes = party.map((id) => state.heroes.find((h) => h.id === id)).filter((h): h is Hero => !!h);
   // a grade guarda a casa de quem já passou por ela; para a batalha vai só o grupo atual
   const plan: BattlePlan = { ...draft, formation: draft.formation && arrange(partyHeroes, draft.formation) };
-  const forecast = useForecast(partyHeroes, floor, battleOptionsFor(state, party, tacticFor(state, floor, party), plan));
+  const mode = FLOOR_MODES[floor];
+  const forecast = useForecast(partyHeroes, floor, { ...battleOptionsFor(state, party, tacticFor(state, floor, party), plan), ...(mode ? { mode } : {}) });
 
   const toggle = (id: string) =>
     setParty((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < MAX_PARTY ? [...p, id] : p));
@@ -61,6 +63,7 @@ export function TowerView() {
               >
                 <span className="min-w-0">
                   <span className="font-mono">{isBossFloor(f) ? '☠' : '♜'} Andar {f}</span>
+                  {FLOOR_MODES[f] && <span className="ml-1.5 text-[11px] text-cyan-300">{MODE_INFO[FLOOR_MODES[f]].name}</span>}
                   {f % 5 === 1 && f <= LORE_MAX_FLOOR && <span className="block truncate text-[10px] text-slate-500">{chapterOf(f).title}</span>}
                 </span>
                 <span className="text-xs">{locked ? '🔒' : cleared ? <span className="text-emerald-400">✓</span> : <span className="text-amber-300">novo</span>}</span>
@@ -85,6 +88,7 @@ export function TowerView() {
                 {state.codex.entries[floor] && loreFor(floor) && <span className="text-slate-400">: {loreFor(floor)!.title}</span>}
               </h1>
               <p className="text-sm text-slate-400">{floorThreat(floor)}</p>
+              {mode && <p className="mt-1 max-w-xl text-xs text-cyan-200"><b>{MODE_INFO[mode].name}.</b> {MODE_INFO[mode].desc}</p>}
               {isBossFloor(floor) && floor <= LORE_MAX_FLOOR && <p className="mt-1 text-xs text-red-300">☠ {chapterOf(floor).bossDesc}</p>}
             </div>
             <div className="text-right font-mono text-xs">
@@ -102,7 +106,7 @@ export function TowerView() {
           <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-xs">
             <span className="chip py-1 text-amber-300"><Icon name="gold" /> {rewards.gold}</span>
             {rewards.gems > 0 && <span className="chip py-1 text-fuchsia-300"><Icon name="gem" /> {rewards.gems}</span>}
-            <ItemChips bag={rewards.items} />
+            <ItemChips bag={mode === 'extracao' ? { ...rewards.items, pedra_promocao: 1 } : rewards.items} />
             <span className="chip py-1 text-cyan-300">XP {rewards.xp}</span>
             {first && <span className="chip py-1 text-emerald-300">1ª vitória: {BUILDING_INFO[upgradeTarget(floor)].name} +1 nível</span>}
           </div>

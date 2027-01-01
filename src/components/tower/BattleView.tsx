@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
 import { BattleEngine, ORDERS, type OrderKind } from '../../game/battle/engine';
 import { SCAR_HP } from '../../game/feats';
-import { dungeonName } from '../../data/dungeons';
+import { battleTitle } from '../../game/promotionTrial';
 import { battleOptionsFor } from '../../game/battleOptions';
 import { ARENA_H, ARENA_SCALE, ARENA_W, DungeonRenderer } from '../../render/dungeon';
 import { RARITY_INFO } from '../../data/heroData';
@@ -48,7 +48,7 @@ export function BattleView() {
   useEffect(() => {
     const eng = engineRef.current!;
     const ctx = canvasRef.current!.getContext('2d')!;
-    const renderer = new DungeonRenderer(eng, stateRef.current.settings.graphics, exp.dungeon && dungeonName(exp.dungeon));
+    const renderer = new DungeonRenderer(eng, stateRef.current.settings.graphics, battleTitle(exp), !!exp.trial);
     let raf = 0;
     let last = performance.now();
     let endT = 0;
@@ -112,7 +112,7 @@ export function BattleView() {
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-black">
       <div className="flex items-center gap-2 border-b border-ink-700 bg-ink-950 px-3 py-2">
-        <span className="font-mono text-sm text-fuchsia-300">♜ {exp.dungeon ? dungeonName(exp.dungeon) : `Torre · Andar ${exp.floor}`}</span>
+        <span className="font-mono text-sm text-fuchsia-300">♜ {battleTitle(exp) ?? `Torre · Andar ${exp.floor}`}</span>
         <span className="hidden text-xs text-slate-500 sm:inline">{exp.dungeon ? 'Sem morte permanente' : 'Morte permanente ativa'}</span>
         <div className="ml-auto flex gap-2">
           <button className="btn px-2 py-1 font-mono text-xs" onClick={toggleSpeed} disabled={done}>{speed}x</button>
@@ -133,7 +133,7 @@ export function BattleView() {
 
       <div className="flex flex-wrap items-center gap-2 border-t border-ink-700 bg-ink-900 px-3 py-2">
         <span className="font-mono text-xs text-yellow-300" title="Ganhe Energia do Mestre cumprindo missões pessoais e o quadro do Jarvis"><Icon name="bolt" /> {state.master.energy} · Ordem do Mestre</span>
-        {(Object.keys(ORDERS) as OrderKind[]).map((k) => (
+        {(Object.keys(ORDERS) as OrderKind[]).filter((k) => k !== 'protect' || exp.heroIds.length > 1).map((k) => (
           <button
             key={k}
             className="btn min-h-10 px-2 py-1 text-xs"

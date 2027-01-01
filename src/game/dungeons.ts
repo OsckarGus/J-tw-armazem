@@ -8,6 +8,7 @@ import { addRewards, bagText, scaleBag } from './inventory';
 import { addLog } from './jarvis';
 import { masteryBonus } from './mastery';
 import { dayKey } from './missions';
+import { resolveTrial } from './promotionTrial';
 import { applyLimitBreaks } from './limitBreak';
 import { calmDown } from './sanity';
 import { clamp, hashString, mulberry32, pick, randInt } from './rng';
@@ -129,7 +130,8 @@ export function resolveDungeon(state: GameState, outcome: ExpeditionResult['outc
   return addLog(s, `Derrota em ${name}. O grupo voltou exausto${items ? `, com ${items}` : ' e de mãos vazias'}.`, 'warn', now);
 }
 
-/** Encerra a batalha em andamento pela regra certa: Masmorra ou Torre. */
+/** Encerra a batalha em andamento pela regra certa: Masmorra, Prova de Promoção ou Torre. */
 export function resolveBattle(state: GameState, outcome: ExpeditionResult['outcome'], deadIds: string[], auto = false, now = Date.now(), lowHpIds: string[] = [], limitBreaks: LimitBreak[] = []): GameState {
+  if (state.expedition?.trial) return resolveTrial(state, outcome, auto, now, lowHpIds, limitBreaks);
   return state.expedition?.dungeon ? resolveDungeon(state, outcome, deadIds, auto, now, limitBreaks) : resolveExpedition(state, outcome, deadIds, auto, now, lowHpIds, limitBreaks);
 }

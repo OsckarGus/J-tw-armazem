@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { FAIRY_BRIBE, bribeError, fairyHint, hintBought, hintFloor } from '../../game/fairy';
 import { potentialKnown } from '../../game/potential';
 import { useGame } from '../../store/GameProvider';
+import { MODE_INFO } from '../../data/floorModes';
 import { Modal } from '../ui/Modal';
 import { Icon } from '../ui/Icon';
 
@@ -27,6 +28,7 @@ export function FairyDialog({ onClose }: { onClose: () => void }) {
           <dl className="space-y-1.5 rounded-lg border border-ink-700 bg-ink-900 p-3">
             <div><dt className="label">Inimigos</dt><dd>{hint.monsters.join(', ')} · {hint.waves} {hint.waves > 1 ? 'ondas' : 'onda'}</dd></div>
             <div><dt className="label">No fim</dt><dd className="text-rose-300">{hint.final}</dd></div>
+            {hint.mode && <div><dt className="label">{MODE_INFO[hint.mode].name}</dt><dd>{MODE_INFO[hint.mode].desc}</dd></div>}
             {hint.bossSkills && <div><dt className="label">O que ele faz</dt><dd>{hint.bossSkills}</dd></div>}
             <div><dt className="label">Poder recomendado</dt><dd className="font-mono text-amber-300">PWR {hint.power} somando o grupo</dd></div>
           </dl>

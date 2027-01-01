@@ -5,7 +5,7 @@ import { simulateBattle, type BattleOptions } from '../../game/battle/engine';
 /** Previsão honesta: roda o motor real sem tela com 10 sementes. */
 export function useForecast(heroes: Hero[], floor: number, opts: BattleOptions) {
   const key = heroes.map((h) => `${h.id}:${h.level}:${Math.round(h.energy / 10)}`).join('|');
-  const plan = JSON.stringify([opts.formation, opts.doctrine, opts.rules, opts.captain, opts.limitBreak]);
+  const plan = JSON.stringify([opts.formation, opts.doctrine, opts.rules, opts.captain, opts.limitBreak, opts.mode, opts.config?.scale]);
   return useMemo(() => {
     if (!heroes.length) return null;
     let wins = 0;

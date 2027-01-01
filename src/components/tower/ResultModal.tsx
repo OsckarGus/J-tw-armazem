@@ -5,6 +5,7 @@ import { useUI } from '../../store/UIContext';
 import { BUILDING_INFO } from '../../game/simulation';
 import { Modal } from '../ui/Modal';
 import { HeroAvatar } from '../heroes/HeroAvatar';
+import { RitualCanvas } from '../chambers/RitualCanvas';
 import { Icon } from '../ui/Icon';
 import { gearOf } from '../../render/heroSprite';
 import { dungeonName } from '../../data/dungeons';
@@ -26,7 +27,21 @@ export function ResultModal() {
   const close = () => dispatch({ type: 'CLEAR_RESULT' });
   // Primeira vitória num andar com história: mostra a pista antes das recompensas.
   const entry = r.firstClear ? state.codex.entries[r.floor] : undefined;
+  // Prova vencida: o ritual da estrela nova vem antes do resumo
+  const risen = r.trial && r.outcome === 'victory' && !r.auto ? byId.get(r.trial.heroId) : undefined;
+  const [ritual, setRitual] = useState(!!risen);
   const [story, setStory] = useState(!!entry && entry.at === r.at);
+
+  if (ritual && risen) {
+    return (
+      <Modal locked className="max-w-2xl">
+        <div className="p-3">
+          <RitualCanvas main={risen} fodder={[]} color="#f59e0b" onDone={() => setRitual(false)} />
+          <p className="mt-2 text-center font-mono text-xs text-amber-200">As Pedras se desfazem em luz…</p>
+        </div>
+      </Modal>
+    );
+  }
 
   if (story && entry) {
     return (
@@ -39,10 +54,17 @@ export function ResultModal() {
   return (
     <Modal onClose={close} className="max-w-lg">
       <div className="p-5 text-center">
-        <div className="font-mono text-xs tracking-widest text-slate-500">{r.dungeon ? 'MASMORRA DIÁRIA' : `ANDAR ${r.floor}`}</div>
+        <div className="font-mono text-xs tracking-widest text-slate-500">{r.dungeon ? 'MASMORRA DIÁRIA' : r.trial ? 'PROVA DE PROMOÇÃO' : `ANDAR ${r.floor}`}</div>
         {r.dungeon && <div className="text-sm text-slate-300">{dungeonName(r.dungeon)}</div>}
         <h2 className={`text-3xl font-bold ${t.color}`}>{t.icon} {t.text}</h2>
         {r.auto && <p className="mt-1 text-xs text-amber-300">A batalha foi decidida enquanto o app estava fechado.</p>}
+
+        {r.trial && (
+          <p className="mt-2 text-sm text-slate-300">
+            {r.outcome === 'victory' ? <span className="text-amber-200">Ascendeu para {r.trial.toRarity}★ e recuperou uma memória do mundo natal.</span>
+              : r.outcome === 'fled' ? 'O herói vive, mas as Pedras e o Ouro se foram.' : 'A Torre cobrou o preço da ambição.'}
+          </p>
+        )}
 
         {(r.rewards.gold > 0 || r.rewards.xp > 0 || bagEntries(r.rewards.items).length > 0) && (
           <div className="mt-4 flex flex-wrap justify-center gap-2 font-mono text-sm">

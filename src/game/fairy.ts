@@ -1,5 +1,6 @@
 import type { GameState } from '../types';
 import { BOSSES, MONSTERS, type BossKind, type MonsterKind } from '../data/monsters';
+import { FLOOR_MODES, type FloorMode } from '../data/floorModes';
 import { spend } from './inventory';
 import { addLog } from './jarvis';
 import { dayKey } from './missions';
@@ -16,6 +17,7 @@ export interface FairyHint {
   /** Chefe do capítulo ou elite que fecha o andar. */
   final: string;
   bossSkills: string | null;
+  mode: FloorMode | null;
   /** Poder somado do grupo que costuma vencer (mesma régua do PWR da lista). */
   power: number;
 }
@@ -37,6 +39,7 @@ export function fairyHint(state: GameState, floor: number): FairyHint {
     waves: c.waves.length,
     final: c.final.boss ? BOSSES[c.final.kind as BossKind].name : `Elite: ${MONSTERS[c.final.kind as MonsterKind].name}`,
     bossSkills: c.final.boss ? CHAPTERS[c.chapter].bossDesc : null,
+    mode: FLOOR_MODES[floor] ?? null,
     power: recommendedPower(floor, state.settings.difficulty),
   };
 }
