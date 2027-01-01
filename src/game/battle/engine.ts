@@ -132,6 +132,8 @@ export interface BattleOptions {
   rules?: BattleRules;
   /** Quebra de Limite: a Fé no Mestre decide a chance. */
   limitBreak?: { faith: number };
+  /** Portal Vermelho: sem Recuar, sem Ordens do Mestre e sem fuga. */
+  sealed?: boolean;
   /** Objetivo próprio do andar (Escolta ou Extração). */
   mode?: FloorMode;
   /** Vieram de uma crise de pânico: recuam já na metade da vida. */
@@ -275,10 +277,11 @@ export class BattleEngine {
     const d = boss ? BOSSES[kind as BossKind] : MONSTERS[kind as MonsterKind];
     const sc = this.cfg.scale;
     const diff = DIFFICULTIES[this.opts.difficulty ?? 'normal'];
+    const hp = d.hp * sc * diff.hp * ENEMY_BASE.hp * (this.cfg.hpMult ?? 1);
     return {
       id: `u${this.nextId++}`, side: 'enemy', name: d.name, monster: kind, boss,
       x, y, formX: 0, laneOff: boss ? 0 : randRange(this.rng, -8, 8),
-      hp: d.hp * sc * diff.hp * ENEMY_BASE.hp, maxHp: d.hp * sc * diff.hp * ENEMY_BASE.hp, atk: d.atk * sc * diff.atk * ENEMY_BASE.atk, def: d.def * Math.sqrt(sc), agi: d.agi + diff.agi, int: 0,
+      hp, maxHp: hp, atk: d.atk * sc * diff.atk * ENEMY_BASE.atk, def: d.def * Math.sqrt(sc), agi: d.agi + diff.agi, int: 0,
       range: d.range, speed: d.speed, size: d.size, cd: randRange(this.rng, 0.5, 1.5), skills: [],
       crit: 0.05, shield: 0, taunt: 0, poison: null, dead: false, deathT: 0, attackT: 0, hurtT: 0, castT: 0, walkT: 0,
       fleeing: false, coward: false, berserk: false, slamCd: 6,
@@ -294,7 +297,7 @@ export class BattleEngine {
 
   /** Ordem do Mestre (paga com Energia do Mestre na UI). */
   order(kind: OrderKind, targetId?: string): boolean {
-    if (this.done || this.orderCd > 0) return false;
+    if (this.done || this.opts.sealed || this.orderCd > 0) return false;
     const guard = kind === 'protect' ? this.guardFor(targetId) : null;
     if (kind === 'protect' && !guard) return false;
     this.orderCd = this.opts.orderCooldown ?? ORDER_COOLDOWN;
@@ -324,7 +327,7 @@ export class BattleEngine {
   }
 
   flee() {
-    if (!this.done) this.end('fled');
+    if (!this.done && !this.opts.sealed) this.end('fled');
   }
 
   private end(phase: Phase) {
@@ -595,7 +598,7 @@ export class BattleEngine {
     if (!target) return;
 
     // Medroso: recua com pouca vida.
-    u.fleeing = (u.coward && u.hp < u.maxHp * 0.3) || (u.hp < u.maxHp * PANIC_FLEE_HP && this.panicked(u));
+    u.fleeing = !this.opts.sealed && ((u.coward && u.hp < u.maxHp * 0.3) || (u.hp < u.maxHp * PANIC_FLEE_HP && this.panicked(u)));
     if (u.fleeing) {
       const safe = this.camX + 20;
       if (u.x > safe) {

@@ -48,7 +48,7 @@ export function BattleView() {
   useEffect(() => {
     const eng = engineRef.current!;
     const ctx = canvasRef.current!.getContext('2d')!;
-    const renderer = new DungeonRenderer(eng, stateRef.current.settings.graphics, battleTitle(exp), !!exp.trial);
+    const renderer = new DungeonRenderer(eng, stateRef.current.settings.graphics, exp.redPortal ? 'PORTAL VERMELHO: NÃO HÁ SAÍDA' : battleTitle(exp), !!exp.trial, !!exp.redPortal);
     let raf = 0;
     let last = performance.now();
     let endT = 0;
@@ -112,11 +112,11 @@ export function BattleView() {
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-black">
       <div className="flex items-center gap-2 border-b border-ink-700 bg-ink-950 px-3 py-2">
-        <span className="font-mono text-sm text-fuchsia-300">♜ {battleTitle(exp) ?? `Torre · Andar ${exp.floor}`}</span>
-        <span className="hidden text-xs text-slate-500 sm:inline">{exp.dungeon ? 'Sem morte permanente' : 'Morte permanente ativa'}</span>
+        <span className={`font-mono text-sm ${exp.redPortal ? 'text-red-400' : 'text-fuchsia-300'}`}>♜ {exp.redPortal ? 'Portal Vermelho · ' : ''}{battleTitle(exp) ?? `Torre · Andar ${exp.floor}`}</span>
+        <span className="hidden text-xs text-slate-500 sm:inline">{exp.redPortal ? 'Sem volta, mas sem morte permanente' : exp.dungeon ? 'Sem morte permanente' : 'Morte permanente ativa'}</span>
         <div className="ml-auto flex gap-2">
           <button className="btn px-2 py-1 font-mono text-xs" onClick={toggleSpeed} disabled={done}>{speed}x</button>
-          {confirmFlee ? (
+          {exp.redPortal ? <span className="chip border-red-500/50 text-red-300">Saída selada</span> : confirmFlee ? (
             <>
               <button className="btn btn-danger px-2 py-1 text-xs" onClick={() => engineRef.current?.flee()}>Confirmar recuo</button>
               <button className="btn px-2 py-1 text-xs" onClick={() => setConfirmFlee(false)}>Continuar</button>
@@ -131,7 +131,7 @@ export function BattleView() {
         <canvas ref={canvasRef} width={ARENA_W * ARENA_SCALE} height={ARENA_H * ARENA_SCALE} className="pixel max-h-full w-full max-w-[1100px] rounded-lg border border-ink-700 object-contain" style={{ aspectRatio: `${ARENA_W}/${ARENA_H}` }} />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-ink-700 bg-ink-900 px-3 py-2">
+      {exp.redPortal ? <p className="border-t border-red-900 bg-red-950/40 px-3 py-2 text-xs text-red-200">A voz do Mestre não atravessa o Portal Vermelho. O grupo luta sozinho.</p> : <div className="flex flex-wrap items-center gap-2 border-t border-ink-700 bg-ink-900 px-3 py-2">
         <span className="font-mono text-xs text-yellow-300" title="Ganhe Energia do Mestre cumprindo missões pessoais e o quadro do Jarvis"><Icon name="bolt" /> {state.master.energy} · Ordem do Mestre</span>
         {(Object.keys(ORDERS) as OrderKind[]).filter((k) => k !== 'protect' || exp.heroIds.length > 1).map((k) => (
           <button
@@ -149,7 +149,7 @@ export function BattleView() {
         {choosing && !done && <span className="text-xs text-cyan-200">Toque em quem deve ser protegido.</span>}
         {refused && !done && <span className="text-xs text-amber-300">Não há outro herói de frente para cobrir.</span>}
         {orderCd > 0 && !done && <span className="font-mono text-[11px] text-slate-500">recarga {orderCd.toFixed(1)}s</span>}
-      </div>
+      </div>}
 
       <div className="flex gap-2 overflow-x-auto border-t border-ink-700 bg-ink-950 px-3 py-2">
         {hud.map((u) => {

@@ -10,7 +10,7 @@ import { addLog } from '../jarvis';
 import { clamp, hashString, mulberry32, pick, randRange, type Rng } from '../rng';
 import { chapterIndexOf } from '../towerLore';
 import { COMBAT_TEXT, ELITE_TEXT, FIND_TEXT, REST_TEXT, TRAVEL_TEXT } from './texts';
-import { SANITY, affectSanity } from '../sanity';
+import { SANITY, affectSanity, wounded } from '../sanity';
 import { addRewards, bagText, itemCount, scaleRewards, spend } from '../inventory';
 
 export const MAX_ACTIVE_OPERATIONS = 2;
@@ -76,6 +76,7 @@ export function heroOperationError(state: GameState, hero: Hero): string | null 
   if (!hero.alive) return `${hero.name} não está vivo.`;
   const away = awayText(state, hero);
   if (away) return away;
+  if (wounded(hero)) return `${hero.name} se recupera de uma Ferida Grave.`;
   if (hero.task) return `${hero.name} está ocupado com uma tarefa.`;
   if (hero.energy < OPERATION_MIN_ENERGY) return `${hero.name} precisa de energia ≥ ${OPERATION_MIN_ENERGY}.`;
   return null;

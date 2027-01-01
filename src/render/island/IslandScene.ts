@@ -33,6 +33,7 @@ const { w: W, h: H } = ISO_CANVAS;
 export type IslandSpot = 'fada' | 'barco' | 'praca';
 type Volume = keyof typeof VOLUMES;
 /** Bases que escondem quem passa atrás. */
+const clampGate = (v: number) => Math.max(0, Math.min(1, v));
 const SOLIDS = [...Object.values(VOLUMES), PORTAL_BASE];
 
 /** Objeto na fila de desenho; `d` é a profundidade isométrica. */
@@ -55,6 +56,8 @@ export class IslandScene {
   private particles = new Particles();
   private dummyHits = DUMMIES.map(() => 0);
   private portalFlash = 0;
+  /** 0 a 1: o Portal vai ficando vermelho durante a marcha. */
+  private redGate = 0;
   t = 0;
   hoverId: string | null = null;
   dropTarget: BuildingId | null = null;
@@ -198,6 +201,7 @@ export class IslandScene {
     }
     for (let i = 0; i < this.dummyHits.length; i++) this.dummyHits[i] = Math.max(0, this.dummyHits[i] - dt);
     this.portalFlash = Math.max(0, this.portalFlash - dt * 1.5);
+    this.redGate = clampGate(this.redGate + (state.expedition?.redPortal ? dt * 0.5 : -dt * 2));
 
     const working = (b: BuildingId) => [...this.agents.agents.values()].some((a) => a.work === b && a.mode === 'work');
     if (working('kitchen') && Math.random() < dt * 8) {
@@ -288,7 +292,7 @@ export class IslandScene {
     list.push({ d: isoDepth(ANVIL.x, ANVIL.y), draw: () => drawAnvil(ctx, this.forgeOpen) });
     ALEMBICS.forEach((o, i) => list.push({ d: isoDepth(o.x, o.y), draw: () => drawAlembic(ctx, o, i, this.t, busy('alchemy')) }));
     list.push({ d: isoDepth(BONFIRE.x, BONFIRE.y), draw: () => drawBonfire(ctx, this.t) });
-    list.push({ d: boxDepth(PORTAL_BASE), draw: () => drawPortal(ctx, this.t, portalOn) });
+    list.push({ d: boxDepth(PORTAL_BASE), draw: () => drawPortal(ctx, this.t, portalOn, this.redGate) });
 
     for (let i = 0; i < monumentSlots(state); i++) {
       const o = MONUMENT_SLOTS[i];
@@ -494,7 +498,7 @@ export class IslandScene {
     L.begin('#0a0e2e', night * 0.56);
     const fire = this.at(BONFIRE.x, BONFIRE.y, 5);
     add(fire, 78, '#f97316', 1, 0.07);
-    add(this.at(PORTAL.x, PORTAL.y, 16), 50, '#a855f7', 0.85);
+    add(this.at(PORTAL.x, PORTAL.y, 16), 50, this.redGate > 0.5 ? '#ef4444' : '#a855f7', 0.85);
     // colunas de luz com poeira: fogueira para cima, lampiões para baixo
     L.addCone(fire.x, fire.y, -Math.PI / 2, 0.55, 78, '#fb923c', 0.5 * night, this.t);
     for (const l of getIslandMap().lamps) {

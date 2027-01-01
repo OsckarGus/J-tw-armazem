@@ -3,7 +3,7 @@ import type { BattlePlan, Hero } from '../../types';
 import { DUNGEONS, DUNGEON_RUNS_PER_DAY, TIER_NAME, type DungeonDef, type DungeonId } from '../../data/dungeons';
 import { MONSTERS, type MonsterKind } from '../../data/monsters';
 import { battleOptionsFor } from '../../game/battleOptions';
-import { dungeonConfig, dungeonError, dungeonRewards, dungeonRuns, tierUnlocked } from '../../game/dungeons';
+import { RED_PORTAL, dungeonConfig, dungeonError, dungeonRewards, dungeonRuns, tierUnlocked } from '../../game/dungeons';
 import { MAX_PARTY } from '../../game/tower';
 import { CHAPTERS } from '../../game/towerLore';
 import { ARENA_H, ARENA_W, BIOMES, BiomeScenery } from '../../render/biomes';
@@ -120,6 +120,9 @@ export function DungeonsPanel({ heroes, party, plan, onToggle }: { heroes: Hero[
             Entrar na masmorra
           </button>
         </div>
+        {tier >= RED_PORTAL.minTier && (
+          <p className="mt-2 text-xs text-red-300">{Math.round(RED_PORTAL.chance * 100)}% de chance de Portal Vermelho: sem recuo, sem Ordens e com o chefe do capítulo no fim, mas com itens ×{String(RED_PORTAL.drops).replace('.', ',')} e 1 Minério Mítico. Quem cai fica 24 h fora.</p>
+        )}
         {error && party.length > 0 && <p className="mt-1.5 text-right text-xs text-amber-300">{error}</p>}
         {picking && <div className="mt-3"><PartyPicker heroes={heroes} party={party} onToggle={onToggle} /></div>}
       </div>

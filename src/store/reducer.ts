@@ -1,3 +1,4 @@
+import { stepPenalty, type PenaltyStep } from '../game/penalty';
 import type { BuildingId, ExpeditionResult, GameState, GiftItem, Hero, BattlePlan, ItemQuality, LimitBreak, MonumentId, Pillar, PowerId, SummonSource, TacticResult } from '../types';
 import { cancelBrew, startBrew } from '../game/alchemy';
 import { evolveBuilding, prepareBanquet, serveBanquet } from '../game/buildings';
@@ -35,6 +36,7 @@ export type Action =
   | { type: 'DIAGNOSE'; answers: Answers }
   | { type: 'RENAME'; name: string }
   | { type: 'TIMER_START' | 'TIMER_PAUSE' | 'TIMER_RESET' | 'MISSION_COMPLETE'; id: string }
+  | { type: 'PENALTY'; step: PenaltyStep }
   | { type: 'SUMMON'; source: SummonSource; hero: Hero }
   | { type: 'ASSIGN'; heroId: string; building: BuildingId; ms: number }
   | { type: 'CANCEL_TASK' | 'USE_TOME' | 'FEED' | 'USE_ELIXIR'; heroId: string }
@@ -94,6 +96,8 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
       return resetTimer(state, action.id);
     case 'MISSION_COMPLETE':
       return completeMission(state, action.id, now);
+    case 'PENALTY':
+      return stepPenalty(state, action.step, now);
     case 'SUMMON':
       return applySummon(state, action.source, action.hero, now);
     case 'ASSIGN':

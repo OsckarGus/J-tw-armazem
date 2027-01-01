@@ -13,7 +13,7 @@ import { FLOOR_MODES } from '../data/floorModes';
 import { validPlan } from './formation';
 import { applyLimitBreaks } from './limitBreak';
 import { celebrateLobby } from './lobby';
-import { calmDown } from './sanity';
+import { calmDown, wounded } from './sanity';
 import { awayReason } from './availability';
 
 export const MAX_PARTY = 5;
@@ -29,6 +29,8 @@ export interface FloorConfig {
   /** Fecha o andar: chefe do capítulo (andar múltiplo de 5) ou elite. */
   final: { kind: MonsterKind | BossKind; boss: boolean; twins?: boolean };
   scale: number;
+  /** Vida extra dos inimigos (Portal Vermelho). */
+  hpMult?: number;
   chapter: number;
 }
 
@@ -80,6 +82,7 @@ export function canJoin(hero: Hero, state: GameState): string | null {
   if (awayReason(state, hero.id) === 'operacao') return 'Em operação';
   if (hero.task) return 'Ocupado';
   if (state.expedition) return 'Expedição ativa';
+  if (wounded(hero)) return 'Ferida Grave';
   if (hero.energy < MIN_ENERGY) return 'Sem energia';
   return null;
 }

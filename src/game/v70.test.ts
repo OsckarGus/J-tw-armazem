@@ -13,7 +13,12 @@ import { hashString, mulberry32 } from './rng';
 import { AWAKEN_BONUS, affectSanity, changeSanity, expireMarks, sanityCrisis, sanityState, useElixir } from './sanity';
 import type { BattleOptions, Unit } from './battle/engine';
 import { arrange, autoFormation, formationError, moveTo, validPlan } from './formation';
-import { startDungeon } from './dungeons';
+import { canJoin } from './tower';
+import { RED_PORTAL, dungeonConfig, dungeonRewards, isRedPortal, startDungeon } from './dungeons';
+import { PENALTIES } from '../data/penalty';
+import { PENALTY_DEBUFF, activePenalty, stepPenalty } from './penalty';
+import { closeDays, disciplineStats } from './discipline';
+import { heroOperationError } from './operations/operations';
 import { ITEM_ORDER, ITEMS } from '../data/items';
 import { ALCHEMY_RECIPES, ALCHEMY_YIELD } from '../data/alchemy';
 import { advanceAlchemy, cancelBrew, startBrew } from './alchemy';
@@ -722,5 +727,99 @@ describe('F: minigames, obras, alquimia e Banquete', () => {
     expect(buildingPower(s, 'alchemy')).toBe(1);
     expect([...ITEM_ORDER].sort()).toEqual(Object.keys(ITEMS).sort());
     expect(QUALITIES.slice(0, 4)).toEqual(['comum', 'refinada', 'obra_prima', 'lendaria']);
+  });
+});
+
+describe('G: Portal Vermelho e Zona de Penalidade', () => {
+  const open = (n = 2): GameState => withHeroes(party(n, 30, 4), { tower: { unlocked: 31, bestCleared: 30, clears: 30 } });
+  /** Procura um horário de entrada que dê (ou não) Portal Vermelho. */
+  const enter = (tier: number, red: boolean) => {
+    for (let t = NOW; ; t++) {
+      const s = startDungeon(open(), 'minas_minerio', tier, ['h0', 'h1'], t);
+      if (!!s.expedition!.redPortal === red) return s;
+    }
+  };
+
+  it('só a partir do nível III, em cerca de 7% das entradas', () => {
+    const rate = (tier: number) => Array.from({ length: 1000 }, (_, i) => isRedPortal(tier, i * 7919)).filter(Boolean).length / 1000;
+    expect([rate(1), rate(2)]).toEqual([0, 0]);
+    expect(rate(3)).toBeGreaterThan(0.045);
+    expect(rate(3)).toBeLessThan(0.095);
+    expect(rate(5)).toBe(rate(3));
+    for (let t = NOW; t < NOW + 60; t++) expect(startDungeon(open(), 'despensa', 2, ['h0'], t).expedition).not.toHaveProperty('redPortal');
+  });
+
+  it('fecha com o chefe do capítulo, +30% de vida, e não deixa recuar nem mandar Ordens', () => {
+    const plain = dungeonConfig('minas_minerio', 3);
+    const red = dungeonConfig('minas_minerio', 3, true);
+    expect(plain.hpMult).toBeUndefined();
+    expect([red.waves, red.final, red.hpMult]).toEqual([plain.waves, { kind: 'capataz', boss: true }, 1.3]);
+    const s = enter(3, true);
+    const opts = battleOptionsFor(s, ['h0', 'h1']);
+    expect([opts.sealed, opts.config]).toEqual([true, red]);
+    expect(battleOptionsFor(enter(3, false), ['h0', 'h1'])).not.toHaveProperty('sealed');
+    const eng = new BattleEngine(s.heroes, 15, 1, opts);
+    const free = new BattleEngine(s.heroes, 15, 1, { ...opts, sealed: false, config: plain });
+    eng.flee();
+    expect([eng.done, eng.order('defend'), free.order('defend')]).toEqual([false, false, true]);
+    while (!eng.enemies.length) eng.update(1 / 30);
+    while (!free.enemies.length) free.update(1 / 30);
+    expect(eng.enemies[0].maxHp / free.enemies[0].maxHp).toBeCloseTo(1.3);
+    free.flee();
+    expect(free.done).toBe(true);
+  });
+
+  it('paga mais; quem cai não morre: Ferida Grave, 24 h fora e sanidade abalada', () => {
+    const s = enter(3, true);
+    const now = s.expedition!.startedAt;
+    const won = resolveBattle(s, 'victory', ['h1'], false, now);
+    const base = dungeonRewards(s, 'minas_minerio', 3).items;
+    expect(won.lastResult!.rewards.items).toEqual({ minerio_ferro: Math.round(base.minerio_ferro! * RED_PORTAL.drops), minerio_cristal: Math.round(base.minerio_cristal! * RED_PORTAL.drops), minerio_mitico: 1 });
+    expect([won.memorial.length, won.heroes.every((h) => h.alive), won.lastResult!.deadIds]).toEqual([0, true, []]);
+    const hurt = won.heroes[1];
+    expect([hurt.sanity, hurt.energy, hurt.scars.length, canJoin(hurt, won)]).toEqual([s.heroes[1].sanity - 25, 0, 1, 'Ferida Grave']);
+    expect(heroOperationError(won, { ...hurt, energy: 100 })).toMatch(/Ferida Grave/);
+    expect(won.heroes[0].marks).toEqual([]);
+    const later = expireMarks(won, now + RED_PORTAL.woundMs);
+    expect(canJoin({ ...later.heroes[1], energy: 100 }, later)).toBeNull();
+    expect(resolveBattle(s, 'defeat', ['h0', 'h1'], false, now).lastResult!.rewards.items.minerio_mitico ?? 0).toBe(0);
+    // no portal comum, cair continua custando só a energia
+    const normal = enter(3, false);
+    expect(resolveBattle(normal, 'defeat', ['h0', 'h1'], false, now).heroes.every((h) => !h.marks.length && !h.scars.length && h.sanity === 80)).toBe(true);
+  });
+
+  const DAY = 24 * 3600_000;
+  const day = (n: number) => dayKey(NOW + n * DAY);
+  const diagnosed = (over: Partial<GameState> = {}): GameState => {
+    const s = createInitialState(NOW);
+    return { ...s, master: { ...s.master, diagnosedAt: NOW - 10 * DAY, energy: 3 }, discipline: { ...s.discipline, lastClosedDay: day(-1) }, ...over };
+  };
+
+  it('penalidade só quando o dia fecha sem nenhuma missão, e nunca acumula', () => {
+    const s = diagnosed();
+    expect(closeDays({ ...s, master: { ...s.master, diagnosedAt: null } }, NOW + DAY).penalty).toBeNull();
+    expect(closeDays({ ...s, master: { ...s.master, lastMissionDay: day(0) } }, NOW + DAY).penalty).toBeNull();
+    expect(closeDays({ ...s, discipline: { ...s.discipline, log: { habito: { [day(0)]: 'c' } } } }, NOW + DAY).penalty).toBeNull();
+    const a = closeDays(s, NOW + DAY);
+    expect(a.penalty).toMatchObject({ day: day(1), cleared: false });
+    expect(PENALTIES.map((p) => p.id)).toContain(a.penalty!.mission.id);
+    expect(closeDays(s, NOW + DAY).penalty).toEqual(a.penalty);
+    expect([a.missions, disciplineStats(a, 'all', 'month', NOW)]).toEqual([s.missions, { ...disciplineStats(a, 'jarvis', 'month', NOW) }]);
+    const b = closeDays(a, NOW + 2 * DAY);
+    expect([b.penalty!.day, b.penalty!.cleared]).toEqual([day(2), false]);
+    // vários dias fora: um único aviso
+    expect(closeDays(s, NOW + 6 * DAY).log.filter((l) => l.text.startsWith('ZONA DE PENALIDADE'))).toHaveLength(1);
+  });
+
+  it('enquanto ativa, Treino e Biblioteca rendem 25% menos; cumprir devolve tudo e dá Energia', () => {
+    const s = closeDays(diagnosed(), NOW + DAY);
+    expect([buildingPower(s, 'training'), buildingPower(s, 'library'), buildingPower(s, 'kitchen')]).toEqual([1 - PENALTY_DEBUFF, 1 - PENALTY_DEBUFF, 1]);
+    const timed = stepPenalty(stepPenalty(s, 'start', NOW), 'pause', NOW + 60_000);
+    expect(timed.penalty!.mission).toMatchObject({ timerElapsed: 60_000, timerStartedAt: null });
+    expect(stepPenalty(timed, 'reset', NOW).penalty!.mission.timerElapsed).toBe(0);
+    const done = stepPenalty(timed, 'clear', NOW);
+    expect([buildingPower(done, 'training'), done.master.energy, activePenalty(done)]).toEqual([1, 4, null]);
+    expect(stepPenalty(done, 'clear', NOW)).toBe(done);
+    expect(normalizeState(JSON.parse(JSON.stringify(s)), NOW).penalty).toEqual(s.penalty);
   });
 });

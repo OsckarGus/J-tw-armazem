@@ -2,6 +2,7 @@ import type { GameState } from '../types';
 import { addRewards, bagText } from './inventory';
 import { addLog } from './jarvis';
 import { dayKey } from './missions';
+import { applyPenalty, didAnything, penaltyNotice } from './penalty';
 
 /**
  * Histórico de Disciplina: por meta, por dia, "c" (concluído) ou "f" (falhado).
@@ -49,7 +50,12 @@ export function closeDays(state: GameState, now = Date.now()): GameState {
 
   let s = state;
   let day = addDays(d0, 1);
+  let idle = false;
   for (let i = 0; day <= yesterday && i < MAX_BACKFILL_DAYS; i++, day = addDays(day, 1)) {
+    if (!didAnything(s, day)) {
+      s = applyPenalty(s, addDays(day, 1));
+      idle = true;
+    }
     if (!s.discipline.log[JARVIS_META]?.[day]) s = setStatus(s, JARVIS_META, day, 'f', JARVIS_META_NAME);
     for (const m of s.personalMissions) {
       if (dayKey(m.createdAt) > day) continue;
@@ -57,6 +63,7 @@ export function closeDays(state: GameState, now = Date.now()): GameState {
     }
   }
   s = { ...s, discipline: { ...s.discipline, lastClosedDay: yesterday } };
+  if (idle) s = addLog(s, penaltyNotice(s), 'danger', now);
   return closeMonths(s, now);
 }
 

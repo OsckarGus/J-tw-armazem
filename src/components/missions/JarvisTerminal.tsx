@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { activePenalty } from '../../game/penalty';
 import type { LogTone } from '../../types';
 import { useGame } from '../../store/GameProvider';
 import { APP_VERSION, BUILD_LABEL } from '../../version';
@@ -15,6 +16,7 @@ const time = (t: number) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-d
 
 export function JarvisTerminal({ lines = 60, className = '' }: { lines?: number; className?: string }) {
   const { state } = useGame();
+  const penalty = !!activePenalty(state);
   const entries = state.log.slice(-lines);
   const last = entries[entries.length - 1];
   const [typed, setTyped] = useState(last?.text.length ?? 0);
@@ -43,9 +45,9 @@ export function JarvisTerminal({ lines = 60, className = '' }: { lines?: number;
   }, [entries.length, typed]);
 
   return (
-    <div className={`panel flex flex-col overflow-hidden border-cyan-900/60 bg-ink-950 ${className}`}>
-      <div className="flex items-center gap-2 border-b border-cyan-900/50 px-3 py-1.5 font-mono text-[11px] text-cyan-500">
-        <span className="h-2 w-2 animate-pulse rounded-full bg-cyan-400" /> JARVIS://log
+    <div className={`panel flex flex-col overflow-hidden border-cyan-900/60 bg-ink-950 ${penalty ? '!border-red-600/70 shadow-[0_0_18px_rgba(220,38,38,0.25)]' : ''} ${className}`}>
+      <div className={`flex items-center gap-2 border-b px-3 py-1.5 font-mono text-[11px] ${penalty ? 'border-red-900 bg-red-950/40 text-red-300' : 'border-cyan-900/50 text-cyan-500'}`}>
+        <span className={`h-2 w-2 rounded-full motion-safe:animate-pulse ${penalty ? 'bg-red-500' : 'bg-cyan-400'}`} /> JARVIS://{penalty ? 'penalidade' : 'log'}
         <span className="ml-auto text-cyan-700" title={`Versão publicada em ${BUILD_LABEL}`}>
           v{APP_VERSION} · {BUILD_LABEL}
         </span>

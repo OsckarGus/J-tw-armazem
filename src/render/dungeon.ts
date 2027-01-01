@@ -79,14 +79,14 @@ export class DungeonRenderer {
   private calm = prefersReducedMotion();
   t = 0;
 
-  constructor(private eng: BattleEngine, quality: GraphicsQuality = 'alto', private title?: string, private trial = false) {
+  constructor(private eng: BattleEngine, quality: GraphicsQuality = 'alto', private title?: string, private trial = false, private red = false) {
     const ch = CHAPTERS[eng.cfg.chapter];
     this.scenery = new BiomeScenery(ch.biome, quality);
     this.lights = quality === 'alto' ? new LightLayer(ARENA_W, ARENA_H) : null;
     this.vignette = makeVignette(quality === 'alto' ? 0.35 : 0.6);
     this.particles.density = quality === 'alto' ? 1 : 0.5;
     this.accent = this.scenery.def.accent;
-    this.banner = { text: title?.toUpperCase() ?? `ANDAR ${eng.cfg.floor}`, sub: ch.title, color: this.accent, t: 0 };
+    this.banner = { text: title?.toUpperCase() ?? `ANDAR ${eng.cfg.floor}`, sub: red ? 'O chefe espera no fim' : ch.title, color: red ? '#ef4444' : this.accent, t: 0 };
   }
 
   private addTrauma(v: number) {
@@ -227,7 +227,7 @@ export class DungeonRenderer {
         case 'end':
           this.banner =
             e.phase === 'victory'
-              ? { text: 'VITÓRIA', sub: this.trial ? 'Uma nova estrela se acende' : this.title ?? `Andar ${this.eng.cfg.floor} conquistado`, color: '#fbbf24', t: 0 }
+              ? { text: 'VITÓRIA', sub: this.trial ? 'Uma nova estrela se acende' : this.red ? 'O Portal Vermelho se apaga' : this.title ?? `Andar ${this.eng.cfg.floor} conquistado`, color: '#fbbf24', t: 0 }
               : e.phase === 'defeat'
                 ? { text: 'DERROTA', sub: this.lossText(), color: '#ef4444', t: 0 }
                 : { text: 'RECUAR', sub: 'O grupo volta à ilha', color: '#94a3b8', t: 0 };
@@ -351,6 +351,12 @@ export class DungeonRenderer {
     this.scenery.drawFront(ctx, cam, this.t);
     this.scenery.drawAmbient(ctx);
     this.composeLights(ctx, cam, dt);
+
+    // Portal Vermelho: véu de sangue que respira devagar (parado com menos movimento)
+    if (this.red) {
+      ctx.fillStyle = `rgba(185,28,28,${0.2 + (this.calm ? 0 : Math.sin(this.t * 1.2) * 0.04)})`;
+      ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+    }
 
     // vinheta, antes dos textos (mais leve quando há iluminação)
     ctx.drawImage(this.vignette, 0, 0, ARENA_W, ARENA_H);
@@ -631,7 +637,7 @@ export class DungeonRenderer {
   private lossText() {
     if (this.eng.ally?.dead) return 'O Mercador Ferido não resistiu';
     if (this.eng.collapseT === 0) return 'A saída desabou';
-    return this.trial ? 'A Torre cobrou o preço' : this.title ? 'O grupo volta exausto' : 'O grupo foi aniquilado';
+    return this.trial ? 'A Torre cobrou o preço' : this.red ? 'O grupo volta gravemente ferido' : this.title ? 'O grupo volta exausto' : 'O grupo foi aniquilado';
   }
 
   private drawArtifact(ctx: CanvasRenderingContext2D, x: number, y: number) {

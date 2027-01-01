@@ -3,7 +3,7 @@ import type { BuildingId } from '../../types';
 import { evolveCost, evolveError } from '../../game/buildings';
 import { QUALITY_COLOR, QUALITY_NAME } from '../../game/forgeQuality';
 import type { ItemBag } from '../../game/inventory';
-import { BUILDING_INFO, WORK_QUALITY, buildingLevel, buildingPower } from '../../game/simulation';
+import { BUILDING_INFO, WORK_QUALITY, buildingLevel, powerLabel } from '../../game/simulation';
 import { MAX_BUILDING_LEVEL } from '../../game/tower';
 import { useGame } from '../../store/GameProvider';
 import { ItemChips } from '../inventory/ItemChips';
@@ -34,7 +34,7 @@ export function EvolveSection({ building }: { building: BuildingId }) {
   return (
     <section className="rounded-lg border border-ink-700 bg-ink-900 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <span>Nível {level}/{MAX_BUILDING_LEVEL} <span className="text-slate-400">· bônus +{Math.round((buildingPower(state, building) - 1) * 100)}%</span></span>
+        <span>Nível {level}/{MAX_BUILDING_LEVEL} <span className="text-slate-400">· bônus {powerLabel(state, building)}</span></span>
         {quality && <span className="text-xs" style={{ color: QUALITY_COLOR[quality] }}>Obra {QUALITY_NAME[quality]} (+{Math.round(WORK_QUALITY[quality] * 100)}%)</span>}
       </div>
       {level < MAX_BUILDING_LEVEL ? (

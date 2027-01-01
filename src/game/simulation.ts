@@ -5,6 +5,7 @@ import { spend } from './inventory';
 import { addLog } from './jarvis';
 import { gainHeroXp, traitMult, unlockSpells } from './heroes';
 import { advanceAlchemy } from './alchemy';
+import { PENALTY_DEBUFF, activePenalty } from './penalty';
 import { advanceForge, forgeUnlocked } from './forge';
 import { LUTO_TRAIN_MULT, accrueBonds, inMourning } from './bonds';
 import { masteryBonus } from './mastery';
@@ -34,7 +35,14 @@ export const WORK_QUALITY: Record<ItemQuality, number> = { comum: 0, refinada: 0
 export const buildingMult = (level: number, quality: ItemQuality = 'comum') => (1 + 0.2 * (level - 1)) * (1 + WORK_QUALITY[quality]);
 export const buildingLevel = (state: Pick<GameState, 'island'>, b: BuildingId) => state.island.buildings[b] ?? 1;
 /** Multiplicador de um prédio da ilha, com nível e qualidade da obra. */
-export const buildingPower = (state: GameState, b: BuildingId) => buildingMult(buildingLevel(state, b), state.island.quality?.[b]);
+/** Bônus com sinal para a tela: "+20%" ou "−25%". */
+export const powerLabel = (state: GameState, b: BuildingId) => {
+  const pct = Math.round((buildingPower(state, b) - 1) * 100);
+  return `${pct < 0 ? '−' : '+'}${Math.abs(pct)}%`;
+};
+/** Rendimento real do prédio: nível, qualidade da obra e Zona de Penalidade (Treino e Biblioteca). */
+export const buildingPower = (state: GameState, b: BuildingId) =>
+  buildingMult(buildingLevel(state, b), state.island.quality?.[b]) * ((b === 'training' || b === 'library') && activePenalty(state) ? 1 - PENALTY_DEBUFF : 1);
 
 export interface TickSummary {
   minutes: number;

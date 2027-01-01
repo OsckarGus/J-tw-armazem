@@ -83,7 +83,9 @@ export type HeroMark =
   /** Crises de Sanidade (V7.0). O pânico vale até o fim da próxima batalha. */
   | { kind: 'trauma'; until: number; from: string; at: number }
   | { kind: 'panico'; at: number }
-  | { kind: 'despertar'; at: number };
+  | { kind: 'despertar'; at: number }
+  /** Ferida Grave do Portal Vermelho: fora de qualquer escalação até `until`. */
+  | { kind: 'ferida'; until: number; from: string; at: number };
 
 export interface HeroTask {
   building: BuildingId;
@@ -175,6 +177,14 @@ export interface Mission {
   completedAt: number | null;
 }
 
+/** Missão da Zona de Penalidade: fica fora de `missions.list` para não contar na Disciplina. */
+export interface Penalty {
+  /** Dia em que ela passou a valer. */
+  day: string;
+  cleared: boolean;
+  mission: Pick<Mission, 'id' | 'title' | 'description' | 'minutes' | 'timerStartedAt' | 'timerElapsed'>;
+}
+
 export type LogTone = 'info' | 'success' | 'warn' | 'danger' | 'system';
 
 export interface LogEntry {
@@ -254,6 +264,8 @@ export interface Expedition {
   plan?: BattlePlan;
   /** Masmorra Diária: `floor` é o andar equivalente. */
   dungeon?: { id: DungeonId; tier: number };
+  /** Portal Vermelho (V7.0): sem Recuar, sem Ordens e com o chefe do capítulo no fim. */
+  redPortal?: boolean;
   /** Prova de Promoção (V7.0): o herói luta sozinho, com o custo já pago. */
   trial?: { heroId: string; toRarity: Rarity };
 }
@@ -281,6 +293,8 @@ export interface ExpeditionResult {
   trial?: Expedition['trial'];
   /** Masmorra: quem caiu e voltou exausto (não morre). */
   exhaustedIds?: string[];
+  /** A Masmorra virou Portal Vermelho: quem caiu voltou com Ferida Grave. */
+  redPortal?: boolean;
 }
 
 export interface PersonalMission {
@@ -459,6 +473,8 @@ export interface GameState {
   lastFormation?: Formation;
   /** Última doutrina e regras usadas. */
   lastOrders?: Omit<BattlePlan, 'formation'>;
+  /** Última Zona de Penalidade (V7.0), já cumprida ou não. */
+  penalty?: Penalty | null;
   /** Patente, Fé, Capitão e vida da ilha (V7.0). */
   lobby: LobbyState;
   /** Masmorras Diárias (V6.0): entradas do dia `day` e maior nível vencido. */

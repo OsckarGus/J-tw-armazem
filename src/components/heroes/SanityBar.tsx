@@ -10,7 +10,7 @@ const HELP = `Sobe: descanso sem tarefa (+${SANITY.restPerHour}/h), Chuva Revigo
 /** Barra de Sanidade e as marcas que as crises deixaram. */
 export function SanityBar({ hero }: { hero: Hero }) {
   const look = LOOK[sanityState(hero)];
-  const marks = hero.marks.flatMap((m) => (m.kind === 'trauma' ? ['Trauma: −10% ATQ'] : m.kind === 'panico' ? ['Em choque: recua na próxima batalha'] : m.kind === 'despertar' ? ['Despertar: +10% nos atributos base'] : []));
+  const marks = hero.marks.flatMap((m) => (m.kind === 'trauma' ? ['Trauma: −10% ATQ'] : m.kind === 'ferida' ? [`Ferida Grave: fora de combate até ${new Date(m.until).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`] : m.kind === 'panico' ? ['Em choque: recua na próxima batalha'] : m.kind === 'despertar' ? ['Despertar: +10% nos atributos base'] : []));
   return (
     <div title={HELP}>
       <Bar label={`Sanidade (${look.name})`} value={hero.sanity} max={100} color={look.color} />

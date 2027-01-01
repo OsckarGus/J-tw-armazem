@@ -67,7 +67,7 @@ export function ensureDailyMissions(state: GameState, now = Date.now()): GameSta
   return addLog({ ...state, missions: { day, list } }, jarvis.newDay(state.master.weaknesses), 'system', now);
 }
 
-export const timerElapsed = (m: Mission, now = Date.now()) =>
+export const timerElapsed = (m: Pick<Mission, 'timerElapsed' | 'timerStartedAt'>, now = Date.now()) =>
   m.timerElapsed + (m.timerStartedAt ? now - m.timerStartedAt : 0);
 
 export const timerComplete = (m: Mission, now = Date.now()) => timerElapsed(m, now) >= m.minutes * 60_000;

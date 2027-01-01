@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import type { BuildingId } from '../../types';
 import { useGame } from '../../store/GameProvider';
 import { useUI } from '../../store/UIContext';
-import { BUILDING_INFO, MEAL_COST, TASK_DURATIONS, buildingLevel, buildingPower } from '../../game/simulation';
+import { BUILDING_INFO, MEAL_COST, TASK_DURATIONS, buildingLevel, powerLabel } from '../../game/simulation';
 import { ALCHEMY_RECIPES } from '../../data/alchemy';
 import { battleTitle } from '../../game/promotionTrial';
 import { BuildingPanel } from './BuildingPanel';
@@ -39,8 +39,8 @@ export function IslandView() {
     <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
       <section>
         {exp?.phase === 'marching' && (
-          <div className="mb-2 animate-pulse rounded-lg border border-fuchsia-500/50 bg-fuchsia-950/40 px-3 py-2 text-center font-mono text-sm text-fuchsia-200">
-            ♜ O grupo marcha até o Portal da Torre · {battleTitle(exp) ?? `Andar ${exp.floor}`}
+          <div className={`mb-2 rounded-lg border px-3 py-2 text-center font-mono text-sm motion-safe:animate-pulse ${exp.redPortal ? 'border-red-500/60 bg-red-950/50 text-red-200' : 'border-fuchsia-500/50 bg-fuchsia-950/40 text-fuchsia-200'}`}>
+            ♜ {exp.redPortal ? 'PORTAL VERMELHO: não há saída' : 'O grupo marcha até o Portal da Torre'} · {battleTitle(exp) ?? `Andar ${exp.floor}`}
           </div>
         )}
         <WeatherChip />
@@ -79,7 +79,7 @@ export function IslandView() {
                   </span>
                 </div>
                 <div className="text-xs text-slate-400">
-                  {BUILDING_INFO[b].desc} Bônus +{Math.round((buildingPower(state, b) - 1) * 100)}%.
+                  {BUILDING_INFO[b].desc} Bônus {powerLabel(state, b)}.
                 </div>
                 <div className="mt-1 text-xs text-slate-300">
                   {workers.length ? workers.map((w) => w.name).join(', ') : <span className="text-slate-500">Ninguém aqui.</span>}

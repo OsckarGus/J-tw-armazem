@@ -454,14 +454,15 @@ const gate = () => prop('portal', () => {
 const GATE = { x: PORTAL.x - 20, y: PORTAL.y - 12 };
 export const PORTAL_BASE = { x: PORTAL.x - 15, y: PORTAL.y - 4, w: 30, h: 7 };
 
-export function drawPortal(ctx: Ctx, t: number, active: boolean) {
+export function drawPortal(ctx: Ctx, t: number, active: boolean, red = 0) {
   const o = worldToIso(GATE.x, GATE.y, 1);
   const c = worldToIso(PORTAL.x, PORTAL.y, 1);
   const cy = c.sy - 17;
   const r = active ? 46 : 32;
   const g = ctx.createRadialGradient(c.sx, cy, 2, c.sx, cy, r);
-  g.addColorStop(0, active ? 'rgba(192,132,252,0.55)' : 'rgba(168,85,247,0.32)');
-  g.addColorStop(1, 'rgba(168,85,247,0)');
+  const hot = red > 0.5;
+  g.addColorStop(0, hot ? 'rgba(239,68,68,0.6)' : active ? 'rgba(192,132,252,0.55)' : 'rgba(168,85,247,0.32)');
+  g.addColorStop(1, hot ? 'rgba(185,28,28,0)' : 'rgba(168,85,247,0)');
   blit(ctx, gate(), o.sx, o.sy);
   // espiral no plano do vão, que olha para o sul
   for (let i = 0; i < 70; i++) {
@@ -469,12 +470,13 @@ export function drawPortal(ctx: Ctx, t: number, active: boolean) {
     const k = ((i % 14) + 1) / 14;
     const dx = Math.cos(a) * k * 8.6;
     const up = 17.5 + Math.sin(a) * k * 12.6;
-    ctx.fillStyle = i % 4 === 0 ? '#fae8ff' : i % 4 === 1 ? '#e879f9' : i % 4 === 2 ? '#a855f7' : '#7c3aed';
+    // o vermelho entra do centro para a borda
+    ctx.fillStyle = (k < red ? ['#fee2e2', '#f87171', '#dc2626', '#7f1d1d'] : ['#fae8ff', '#e879f9', '#a855f7', '#7c3aed'])[i % 4];
     ctx.fillRect(Math.round((c.sx + dx * 0.8) * 2) / 2, Math.round((c.sy + dx * 0.4 - up) * 2) / 2, k > 0.6 ? 1 : 1.5, 1);
   }
   // runas nos pilares
   for (const x of [-12, 12]) for (const up of [12, 20, 28]) {
-    ctx.fillStyle = Math.sin(t * 3 + x + up) > 0 ? '#f0abfc' : '#7e22ce';
+    ctx.fillStyle = Math.sin(t * 3 + x + up) > 0 ? (hot ? '#fca5a5' : '#f0abfc') : hot ? '#991b1b' : '#7e22ce';
     ctx.fillRect(c.sx + x * 0.8 - 1.5, c.sy + x * 0.4 - up + 1.5, 1, 2);
   }
   ctx.fillStyle = g;

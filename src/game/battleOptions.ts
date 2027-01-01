@@ -11,7 +11,7 @@ import { masteryBonus } from './mastery';
 /** Mesmas regras na batalha ao vivo, na previsão e na resolução offline. */
 export function battleOptionsFor(state: GameState, heroIds: string[], tactic: TacticResult | undefined = state.expedition?.tactic, plan: BattlePlan | undefined = state.expedition?.plan): BattleOptions {
   const party = state.heroes.filter((h) => heroIds.includes(h.id));
-  const { dungeon, trial, floor } = state.expedition ?? {};
+  const { dungeon, trial, floor, redPortal } = state.expedition ?? {};
   const mode = floor && !dungeon && !trial ? FLOOR_MODES[floor] : undefined;
   const contender = trial && party[0];
   return {
@@ -30,6 +30,7 @@ export function battleOptionsFor(state: GameState, heroIds: string[], tactic: Ta
     panicked: party.filter((h) => h.marks.some((m) => m.kind === 'panico')).map((h) => h.id),
     ...(mode ? { mode } : {}),
     ...(contender ? { config: trialConfig(contender) } : {}),
-    ...(dungeon ? { config: dungeonConfig(dungeon.id, dungeon.tier) } : {}),
+    ...(redPortal ? { sealed: true } : {}),
+    ...(dungeon ? { config: dungeonConfig(dungeon.id, dungeon.tier, redPortal) } : {}),
   };
 }

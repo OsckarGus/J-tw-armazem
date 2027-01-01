@@ -24,6 +24,9 @@ export const changeSanity = (h: Hero, delta: number): Hero => ({ ...h, sanity: c
 
 export const sanityState = (h: Pick<Hero, 'sanity'>): 'estavel' | 'abalado' | 'panico' => (h.sanity >= 50 ? 'estavel' : h.sanity >= 25 ? 'abalado' : 'panico');
 
+/** Ferida Grave (Portal Vermelho): fora de combate até sarar. */
+export const wounded = (h: Hero) => h.marks.some((m) => m.kind === 'ferida');
+
 export const awakened = (h: Hero) => h.marks.some((m) => m.kind === 'despertar');
 
 /** A mente cede quando a Sanidade zera: 60% trauma, 35% pânico, 5% Despertar (uma vez na vida). */
@@ -55,7 +58,7 @@ export function affectSanity(state: GameState, heroId: string, delta: number, no
 
 /** Marcas com prazo somem quando o relógio passa (o motor de combate não olha a hora). */
 export function expireMarks(state: GameState, now: number): GameState {
-  const over = (m: Hero['marks'][number]) => m.kind === 'trauma' && m.until <= now;
+  const over = (m: Hero['marks'][number]) => (m.kind === 'trauma' || m.kind === 'ferida') && m.until <= now;
   if (!state.heroes.some((h) => h.marks.some(over))) return state;
   return { ...state, heroes: state.heroes.map((h) => (h.marks.some(over) ? { ...h, marks: h.marks.filter((m) => !over(m)) } : h)) };
 }

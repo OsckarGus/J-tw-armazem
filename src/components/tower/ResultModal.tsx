@@ -54,7 +54,7 @@ export function ResultModal() {
   return (
     <Modal onClose={close} className="max-w-lg">
       <div className="p-5 text-center">
-        <div className="font-mono text-xs tracking-widest text-slate-500">{r.dungeon ? 'MASMORRA DIÁRIA' : r.trial ? 'PROVA DE PROMOÇÃO' : `ANDAR ${r.floor}`}</div>
+        <div className="font-mono text-xs tracking-widest text-slate-500">{r.redPortal ? <span className="text-red-400">PORTAL VERMELHO</span> : r.dungeon ? 'MASMORRA DIÁRIA' : r.trial ? 'PROVA DE PROMOÇÃO' : `ANDAR ${r.floor}`}</div>
         {r.dungeon && <div className="text-sm text-slate-300">{dungeonName(r.dungeon)}</div>}
         <h2 className={`text-3xl font-bold ${t.color}`}>{t.icon} {t.text}</h2>
         {r.auto && <p className="mt-1 text-xs text-amber-300">A batalha foi decidida enquanto o app estava fechado.</p>}
@@ -94,7 +94,7 @@ export function ResultModal() {
           </div>
         )}
         {(r.exhaustedIds?.length ?? 0) > 0 && (
-          <p className="mt-3 text-sm text-amber-200">{r.exhaustedIds!.map((id) => byId.get(id)?.name).filter(Boolean).join(', ')} {r.exhaustedIds!.length > 1 ? 'voltaram exaustos' : 'voltou exausto'}, sem energia. Ninguém morre nas Masmorras.</p>
+          <p className="mt-3 text-sm text-amber-200">{r.exhaustedIds!.map((id) => byId.get(id)?.name).filter(Boolean).join(', ')} {r.exhaustedIds!.length > 1 ? 'voltaram exaustos' : 'voltou exausto'}, {r.redPortal ? 'com Ferida Grave: 24 h fora de combate e Sanidade abalada.' : 'sem energia.'} Ninguém morre nas Masmorras.</p>
         )}
         {(r.relicIds?.length ?? 0) > 0 && (
           <p className="mt-2 text-xs text-zinc-300">✝ {r.relicIds.length === 1 ? 'Uma Relíquia do Caído foi guardada' : `${r.relicIds.length} Relíquias foram guardadas`} no Memorial. Equipe num sobrevivente pela ficha.</p>
