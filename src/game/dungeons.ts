@@ -8,6 +8,7 @@ import { addRewards, bagText, scaleBag } from './inventory';
 import { addLog } from './jarvis';
 import { masteryBonus } from './mastery';
 import { dayKey } from './missions';
+import { calmDown } from './sanity';
 import { clamp, hashString, mulberry32, pick, randInt } from './rng';
 import { MAX_PARTY, canJoin, floorRewards, floorScale, resolveExpedition, type FloorConfig } from './tower';
 
@@ -96,8 +97,9 @@ export function resolveDungeon(state: GameState, outcome: ExpeditionResult['outc
   const survivorIds = exp.heroIds.filter((x) => !fallen.has(x));
 
   let s = state;
-  const heroes = state.heroes.map((h) => {
-    if (!exp.heroIds.includes(h.id)) return h;
+  const heroes = state.heroes.map((before) => {
+    if (!exp.heroIds.includes(before.id)) return before;
+    const h = calmDown(before);
     if (fallen.has(h.id)) return { ...h, energy: 0, satiety: clamp(h.satiety - 30, 0, 100) };
     const tired = { ...h, energy: clamp(h.energy - 30, 0, 100), satiety: clamp(h.satiety - 15, 0, 100) };
     if (outcome !== 'victory') return tired;

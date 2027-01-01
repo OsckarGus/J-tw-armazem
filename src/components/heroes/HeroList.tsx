@@ -67,7 +67,7 @@ export function HeroList() {
             >
               <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} rarity={h.rarity} scale={2} glow={r.color} />
               <div className="w-full truncate text-center text-sm font-semibold">{h.name}</div>
-              <div className="flex items-center gap-1.5"><Stars rarity={h.rarity} className="text-xs" /><PotentialBadge hero={h} /></div>
+              <div className="flex items-center gap-1.5"><Stars rarity={h.rarity} className="text-xs" /><PotentialBadge hero={h} />{h.sanity < 25 && <span title={`Em pânico: sanidade ${Math.floor(h.sanity)}`}><Icon name="skull" size={12} color="#c4b5fd" /></span>}</div>
               <div className="mt-0.5 flex w-full justify-between font-mono text-[11px] text-slate-400">
                 <span><Icon name={CLASS_ICON[h.heroClass]} /> Nv.{h.level}</span>
                 <span>{heroStatus(h, awayReason(state, h.id))}</span>

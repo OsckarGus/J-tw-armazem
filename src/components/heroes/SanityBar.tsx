@@ -1,0 +1,20 @@
+import type { Hero } from '../../types';
+import { SANITY, sanityState } from '../../game/sanity';
+import { Bar } from '../ui/Bar';
+
+const LOOK = { estavel: { name: 'estável', color: '#a78bfa' }, abalado: { name: 'abalado', color: '#e879f9' }, panico: { name: 'em pânico', color: '#f43f5e' } };
+const HELP = `Sobe: descanso sem tarefa (+${SANITY.restPerHour}/h), Chuva Revigorante (+${SANITY.rainOfRevive}), Banquete (+${SANITY.banquet}) e Elixir (+${SANITY.elixir}).\n`
+  + `Desce: ver um aliado morrer (${SANITY.allyDeath}), perder um Parceiro (${SANITY.partnerDeath}), ser o principal na Síntese (${SANITY.synthesisMain}) e faltar Ração (${SANITY.missingRation}).\n`
+  + 'Abaixo de 25, pode hesitar no combate. Em 0, a mente cede.';
+
+/** Barra de Sanidade e as marcas que as crises deixaram. */
+export function SanityBar({ hero }: { hero: Hero }) {
+  const look = LOOK[sanityState(hero)];
+  const marks = hero.marks.flatMap((m) => (m.kind === 'trauma' ? ['Trauma: −10% ATQ'] : m.kind === 'panico' ? ['Em choque: recua na próxima batalha'] : m.kind === 'despertar' ? ['Despertar: +10% nos atributos base'] : []));
+  return (
+    <div title={HELP}>
+      <Bar label={`Sanidade (${look.name})`} value={hero.sanity} max={100} color={look.color} />
+      {marks.map((m) => <div key={m} className="text-[11px] text-fuchsia-300">{m}</div>)}
+    </div>
+  );
+}

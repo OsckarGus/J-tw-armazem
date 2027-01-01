@@ -109,6 +109,7 @@ export function generateHero(
     scars: [],
     feats: [],
     infusions: 0,
+    sanity: 80,
     // neutro: quem sorteia o Potencial é a invocação (`rollPotential`)
     potential: 'D',
     potentialRevealed: false,
@@ -135,12 +136,13 @@ export function traitAdd(hero: Hero, key: 'crit' | 'chat'): number {
 
 export const hasTrait = (hero: Hero, id: TraitId) => hero.traits.includes(id);
 
-/** Bônus somados de tudo que o herói carrega além do equipamento (passivas do mundo natal). */
+/** Bônus somados de tudo que o herói carrega além do equipamento (trauma e passivas do mundo natal). */
 export function heroMods(hero: Hero): StatMods {
   const out: StatMods = {};
   const add = (m: StatMods | undefined) => {
     for (const [k, v] of Object.entries(m ?? {})) out[k as keyof StatMods] = (out[k as keyof StatMods] ?? 0) + v;
   };
+  if (hero.marks?.some((m) => m.kind === 'trauma')) add({ atk: -0.1 });
   for (const id of hero.hiddenPassives ?? []) add(HIDDEN_PASSIVES[id]?.mods);
   return out;
 }
@@ -151,6 +153,8 @@ export const critBonus = (hero: Hero) => traitAdd(hero, 'crit') + (heroMods(hero
 /** Stats finais: base + equipamento, com modificadores de traço e passivas. */
 export function effectiveStats(hero: Hero): Stats {
   const s = { ...hero.stats };
+  // Despertar de Sobrevivência: só os atributos base
+  if (hero.marks?.some((m) => m.kind === 'despertar')) for (const k of Object.keys(s) as (keyof Stats)[]) s[k] *= 1.1;
   for (const item of [hero.equipment.weapon, hero.equipment.armor, hero.equipment.relic]) {
     if (!item) continue;
     for (const [k, v] of Object.entries(item.bonus)) s[k as keyof Stats] += v ?? 0;

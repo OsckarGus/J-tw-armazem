@@ -7,6 +7,7 @@ import { gainHeroXp, traitMult, unlockSpells } from './heroes';
 import { advanceForge, forgeUnlocked } from './forge';
 import { LUTO_TRAIN_MULT, accrueBonds, inMourning } from './bonds';
 import { masteryBonus } from './mastery';
+import { SANITY } from './sanity';
 
 export const STEP_MS = 5 * 60_000;
 export const MAX_OFFLINE_MS = 7 * 24 * 3600_000;
@@ -51,6 +52,7 @@ function stepHero(hero: Hero, t0: number, t1: number, ctx: StepCtx): Hero {
   let h = { ...hero };
   let workMin = 0;
   const hungry = h.satiety < 20 ? 0.5 : 1;
+  if (!h.task) h.sanity = clamp((h.sanity ?? 80) + (SANITY.restPerHour * dtMin) / 60, 0, 100);
 
   if (h.task) {
     const task = h.task;

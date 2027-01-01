@@ -5,6 +5,7 @@ import { SKILLS, type SkillDef } from '../../data/skills';
 import { critBonus, effectiveStats, hasTrait } from '../heroes';
 import { floorConfig, type FloorConfig } from '../tower';
 import { mulberry32, randRange, type Rng } from '../rng';
+import { HESITATE_CHANCE, PANIC_FLEE_HP } from '../sanity';
 import { bossAct } from './bossAi';
 import { SCAR_HP } from '../feats';
 import { DIFFICULTIES, ENEMY_BASE, type Difficulty } from '../../data/difficulty';
@@ -76,6 +77,7 @@ export type BattleEvent =
   | { type: 'wave'; index: number; total: number; boss: boolean; elite?: boolean }
   | { type: 'bossSkill'; unit: Unit; name: string; color: string }
   | { type: 'phase'; unit: Unit }
+  | { type: 'hesitate'; unit: Unit }
   | { type: 'order'; kind: OrderKind; name: string }
   | { type: 'end'; phase: Phase };
 
@@ -100,6 +102,10 @@ export interface BattleOptions {
   tactic?: TacticResult;
   /** Andar pronto (Masmorras Diárias); sem ele, vale o `floorConfig` do andar. */
   config?: FloorConfig;
+  /** Sanidade de cada herói: abaixo de 25, ele pode hesitar na hora de atacar. */
+  sanity?: Record<string, number>;
+  /** Vieram de uma crise de pânico: recuam já na metade da vida. */
+  panicked?: string[];
 }
 
 export interface Projectile {
@@ -341,6 +347,8 @@ export class BattleEngine {
     return alive.reduce((a, b) => (b.hp < a.hp ? b : a));
   }
 
+  private panicked = (u: Unit) => !!u.hero && !!this.opts.panicked?.includes(u.hero.id);
+
   private nearest(u: Unit, side: Side): Unit | undefined {
     if (side === 'enemy' && this.focusT > 0) {
       const f = this.focusTarget();
@@ -376,7 +384,7 @@ export class BattleEngine {
     if (!target) return;
 
     // Medroso: recua com pouca vida.
-    u.fleeing = u.coward && u.hp < u.maxHp * 0.3;
+    u.fleeing = (u.coward && u.hp < u.maxHp * 0.3) || (u.hp < u.maxHp * PANIC_FLEE_HP && this.panicked(u));
     if (u.fleeing) {
       const safe = this.camX + 20;
       if (u.x > safe) {
@@ -411,6 +419,10 @@ export class BattleEngine {
 
     if (u.cd > 0) return;
     u.cd = 1.4 * (12 / (12 + u.agi));
+    if (u.hero && (this.opts.sanity?.[u.hero.id] ?? 100) < 25 && this.rng() < HESITATE_CHANCE) {
+      this.events.push({ type: 'hesitate', unit: u });
+      return;
+    }
     u.attackT = 0.25;
 
     if (u.side === 'hero' && this.tryCast(u, target)) return;

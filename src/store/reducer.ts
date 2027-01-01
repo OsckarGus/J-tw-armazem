@@ -16,6 +16,7 @@ import { setExpeditionPhase, startExpedition } from '../game/tower';
 import { addLog } from '../game/jarvis';
 import { markReportSeen, sendGift, startOperation } from '../game/operations/operations';
 import { beginTactic, finishTactic, tacticFor } from '../game/tactics/tactics';
+import { useElixir } from '../game/sanity';
 import { usePower } from '../game/powers';
 import type { StrikeResult } from '../game/forgeQuality';
 import { createInitialState } from '../game/state';
@@ -28,7 +29,7 @@ export type Action =
   | { type: 'TIMER_START' | 'TIMER_PAUSE' | 'TIMER_RESET' | 'MISSION_COMPLETE'; id: string }
   | { type: 'SUMMON'; source: SummonSource; hero: Hero }
   | { type: 'ASSIGN'; heroId: string; building: BuildingId; ms: number }
-  | { type: 'CANCEL_TASK' | 'USE_TOME' | 'FEED'; heroId: string }
+  | { type: 'CANCEL_TASK' | 'USE_TOME' | 'FEED' | 'USE_ELIXIR'; heroId: string }
   | { type: 'START_EXPEDITION'; floor: number; heroIds: string[] }
   | { type: 'START_DUNGEON'; id: DungeonId; tier: number; heroIds: string[] }
   | { type: 'TACTIC_BEGIN'; floor: number; heroIds: string[]; result: TacticResult | null }
@@ -84,6 +85,8 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
       return cancelTask(state, action.heroId);
     case 'USE_TOME':
       return readTome(state, action.heroId, now);
+    case 'USE_ELIXIR':
+      return useElixir(state, action.heroId, now);
     case 'FEED':
       return feedHero(state, action.heroId);
     case 'START_EXPEDITION':

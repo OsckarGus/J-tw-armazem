@@ -9,6 +9,7 @@ import { addLog } from './jarvis';
 import { gainHeroXp } from './heroes';
 import { recordFloor } from './codex';
 import { addFeat, addScar, floorFeat, floorPlace } from './feats';
+import { calmDown } from './sanity';
 import { awayReason } from './availability';
 
 export const MAX_PARTY = 5;
@@ -123,7 +124,7 @@ export function resolveExpedition(
     if (!exp.heroIds.includes(h.id) || dead.has(h.id)) return h;
     survivorIds.push(h.id);
     let hero: Hero = {
-      ...h,
+      ...calmDown(h),
       energy: clamp(h.energy - 30, 0, 100),
       satiety: clamp(h.satiety - 15, 0, 100),
       floorsSurvived: [...h.floorsSurvived, { floor, at: now, victory }],

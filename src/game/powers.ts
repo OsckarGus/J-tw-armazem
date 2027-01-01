@@ -2,13 +2,14 @@ import type { GameState, PowerId } from '../types';
 import { addLog } from './jarvis';
 import { awayText, onIsland } from './availability';
 import { clamp } from './rng';
+import { SANITY } from './sanity';
 
 export type { PowerId };
 
 /** Poderes da Mão do Mestre: custam Energia do Mestre, ganha com missões na vida real. */
 export const POWERS: Record<PowerId, { name: string; cost: number; cooldownMs: number; desc: string }> = {
   bencao: { name: 'Bênção de Energia', cost: 1, cooldownMs: 0, desc: '+40 energia em 1 herói' },
-  chuva: { name: 'Chuva Revigorante', cost: 2, cooldownMs: 6 * 3600_000, desc: '+15 energia e +10 saciedade em todos na ilha' },
+  chuva: { name: 'Chuva Revigorante', cost: 2, cooldownMs: 6 * 3600_000, desc: '+15 energia, +10 saciedade e +5 sanidade em todos na ilha' },
 };
 
 /** Milissegundos até o poder voltar (0 = pronto). */
@@ -36,16 +37,16 @@ export function usePower(state: GameState, id: PowerId, targetId: string | null,
   if (powerError(state, id, targetId, now)) return state;
   const p = POWERS[id];
   const targets = new Set(id === 'chuva' ? onIsland(state).map((h) => h.id) : [targetId]);
-  const [energy, satiety] = id === 'chuva' ? [15, 10] : [40, 0];
+  const [energy, satiety, sanity] = id === 'chuva' ? [15, 10, SANITY.rainOfRevive] : [40, 0, 0];
   const s: GameState = {
     ...state,
     master: { ...state.master, energy: state.master.energy - p.cost },
     powers: { ...state.powers, lastUsed: { ...state.powers.lastUsed, [id]: now } },
-    heroes: state.heroes.map((h) => (targets.has(h.id) ? { ...h, energy: clamp(h.energy + energy, 0, 100), satiety: clamp(h.satiety + satiety, 0, 100) } : h)),
+    heroes: state.heroes.map((h) => (targets.has(h.id) ? { ...h, energy: clamp(h.energy + energy, 0, 100), satiety: clamp(h.satiety + satiety, 0, 100), sanity: clamp(h.sanity + sanity, 0, 100) } : h)),
   };
   const text =
     id === 'chuva'
-      ? `${p.name}: ${targets.size} herói(s) na ilha receberam +15 de energia e +10 de saciedade.`
+      ? `${p.name}: ${targets.size} herói(s) na ilha receberam +15 de energia, +10 de saciedade e +5 de sanidade.`
       : `${p.name}: ${state.heroes.find((h) => h.id === targetId)!.name} recebeu +40 de energia.`;
   return addLog(s, text, 'success', now);
 }

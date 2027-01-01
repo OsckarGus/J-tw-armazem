@@ -1,4 +1,4 @@
-import type { Hero } from '../../types';
+import type { Hero, HeroMark } from '../../types';
 import { useGame } from '../../store/GameProvider';
 import { useUI } from '../../store/UIContext';
 import { BOND_LEVELS, PARTNER_MIN, bondLevel, bondsOf, inMourning } from '../../game/bonds';
@@ -12,7 +12,7 @@ export function BondsSection({ hero }: { hero: Hero }) {
   const bonds = bondsOf(state, hero.id).slice(0, 6);
   const byId = new Map(state.heroes.map((h) => [h.id, h]));
   const now = Date.now();
-  const marks = hero.marks.filter((m) => m.kind === 'vontade' || inMourning(hero, now));
+  const marks = hero.marks.filter((m): m is Extract<HeroMark, { kind: 'vontade' | 'luto' }> => m.kind === 'vontade' || (m.kind === 'luto' && inMourning(hero, now)));
 
   return (
     <section>

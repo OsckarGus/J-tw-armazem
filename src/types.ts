@@ -76,10 +76,14 @@ export interface Equipment {
   relic?: Relic | null;
 }
 
-/** Marcas deixadas pela morte de um Parceiro. */
+/** Marcas deixadas por perdas e crises de Sanidade. */
 export type HeroMark =
   | { kind: 'vontade'; from: string; chapter: number; at: number }
-  | { kind: 'luto'; from: string; until: number; at: number };
+  | { kind: 'luto'; from: string; until: number; at: number }
+  /** Crises de Sanidade (V7.0). O pânico vale até o fim da próxima batalha. */
+  | { kind: 'trauma'; until: number; from: string; at: number }
+  | { kind: 'panico'; at: number }
+  | { kind: 'despertar'; at: number };
 
 export interface HeroTask {
   building: BuildingId;
@@ -104,7 +108,7 @@ export interface Scar {
   at: number;
 }
 
-export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda' | 'masmorra' | 'memoria' | 'passiva';
+export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda' | 'masmorra' | 'memoria' | 'passiva' | 'despertar';
 /** Um momento da história do herói (V5.0). */
 export interface Feat {
   at: number;
@@ -137,6 +141,8 @@ export interface Hero {
   feats: Feat[];
   /** Doadores já absorvidos na Câmara de Síntese. */
   infusions: number;
+  /** Sanidade, de 0 a 100 (V7.0). */
+  sanity: number;
   /** Potencial Oculto (V7.0): aparece como "???" até ser revelado. */
   potential: PotentialRank;
   potentialRevealed: boolean;
@@ -309,8 +315,8 @@ export interface OperationSnapshot extends Stats {
   name: string;
 }
 
-/** Presente enviado pela Transmissão ao Vivo (V6.0). Só a Poção tem alvo. */
-export type GiftItem = 'racao' | 'pocao' | 'pergaminho';
+/** Presente enviado pela Transmissão ao Vivo (V6.0). Só a Poção e o Elixir têm alvo. */
+export type GiftItem = 'racao' | 'pocao' | 'pergaminho' | 'elixir_sanidade';
 export interface Gift {
   at: number;
   item: GiftItem;

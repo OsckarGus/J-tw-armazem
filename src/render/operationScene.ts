@@ -415,26 +415,27 @@ export class OperationScene {
     if (this.dropT > 3.5) return;
     const before = this.dropT;
     this.dropT += dt;
-    if (this.gift === 'pocao') {
+    if (this.gift === 'pocao' || this.gift === 'elixir_sanidade') {
+      const [main, light, line] = this.gift === 'pocao' ? ['#f87171', '#fecaca', '248,113,113'] : ['#a78bfa', '#ddd6fe', '167,139,250'];
       const p = (this.target && this.pos.get(this.target)) || { x: 140, y: GROUND + 24 };
       const y = p.y - 42 - (1 - Math.min(1, this.dropT / 1.4)) * 120;
       if (this.dropT < 1.4) {
         px(ctx, p.x - 2, y - 9, 4, 3, '#d6b48a');
         px(ctx, p.x - 2, y - 6, 4, 3, '#e2e8f0');
         px(ctx, p.x - 4, y - 3, 8, 8, '#e2e8f0');
-        px(ctx, p.x - 3, y - 1, 6, 5, '#ef4444');
-        px(ctx, p.x - 2, y, 1, 2, '#fecaca');
+        px(ctx, p.x - 3, y - 1, 6, 5, this.gift === 'pocao' ? '#ef4444' : '#8b5cf6');
+        px(ctx, p.x - 2, y, 1, 2, light);
       } else {
-        if (before < 1.4) this.particles.emit(p.x, p.y - 22, 30, ['#f87171', '#fecaca', '#ffffff'], { speed: 45, life: 1.1 });
+        if (before < 1.4) this.particles.emit(p.x, p.y - 22, 30, [main, light, '#ffffff'], { speed: 45, life: 1.1 });
         const k = (this.dropT - 1.4) / 2.1;
-        ctx.strokeStyle = `rgba(248,113,113,${1 - k})`;
+        ctx.strokeStyle = `rgba(${line},${1 - k})`;
         for (let i = 0; i < 3; i++) {
           ctx.beginPath();
           ctx.ellipse(p.x, p.y - 3 - ((k * 60 + i * 9) % 27), 12, 4, 0, 0, Math.PI * 2);
           ctx.stroke();
         }
       }
-      glow.push({ x: p.x, y: y - 2, r: 34, color: '#f87171', a: 0.9 });
+      glow.push({ x: p.x, y: y - 2, r: 34, color: main, a: 0.9 });
       return;
     }
     // pergaminho: abre no ar e solta runas azuis sobre o grupo

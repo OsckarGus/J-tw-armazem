@@ -2,7 +2,7 @@ import type { IconName } from '../components/ui/Icon';
 
 export type ItemId =
   | 'pedra_promocao' | 'livro_habilidade' | 'pocao' | 'racao' | 'pergaminho'
-  | 'minerio_ferro' | 'minerio_cristal';
+  | 'minerio_ferro' | 'minerio_cristal' | 'elixir_sanidade';
 export type ItemCategory = 'promocao' | 'habilidade' | 'consumivel' | 'forja';
 
 /** Pilha do inventário (não confundir com `EquipItem`, a peça forjada de um herói). */
@@ -48,6 +48,12 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     uses: 'Presente que protege o grupo por 1 hora nas Operações.',
     sources: 'Masmorra Despensa Abandonada, a partir do nível III.',
   },
+  elixir_sanidade: {
+    id: 'elixir_sanidade', name: 'Elixir de Sanidade', category: 'consumivel', icon: 'flask', color: '#c4b5fd',
+    desc: 'Líquido violeta que silencia as vozes por um tempo.',
+    uses: '+35 de Sanidade, pela ficha do herói ou como presente numa Operação.',
+    sources: 'Barco Mercador e Laboratório de Alquimia.',
+  },
   minerio_ferro: {
     id: 'minerio_ferro', name: 'Minério de Ferro', category: 'forja', icon: 'ore', color: '#cbd5e1',
     desc: 'Pedra pesada com veios escuros de metal.',
@@ -63,7 +69,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 };
 
 /** Ordem de exibição, já agrupada por categoria. */
-export const ITEM_ORDER: ItemId[] = ['pedra_promocao', 'livro_habilidade', 'racao', 'pocao', 'pergaminho', 'minerio_ferro', 'minerio_cristal'];
+export const ITEM_ORDER: ItemId[] = ['pedra_promocao', 'livro_habilidade', 'racao', 'pocao', 'pergaminho', 'elixir_sanidade', 'minerio_ferro', 'minerio_cristal'];
 
 export const CATEGORY_NAME: Record<ItemCategory, string> = {
   promocao: 'Promoção', habilidade: 'Habilidade', consumivel: 'Consumíveis', forja: 'Forja',

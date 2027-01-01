@@ -12,6 +12,8 @@ import { Stars } from '../ui/Stars';
 import { FeatsTimeline, ScarList } from './FeatsTimeline';
 import { HomeWorldSection } from './HomeWorldSection';
 import { PotentialBadge } from './PotentialBadge';
+import { SanityBar } from './SanityBar';
+import { elixirError } from '../../game/sanity';
 import { HeroBody } from './HeroBody';
 import { HeroPortrait } from './HeroPortrait';
 import { TaskButtons } from './TaskButtons';
@@ -70,10 +72,11 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
 
           {/* Coluna de dados */}
           <div className="space-y-3 md:col-start-2 md:row-span-2 md:row-start-1">
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="grid gap-2 sm:grid-cols-2">
               <Bar label={`Nível ${hero.level}/${hero.levelCap}`} value={hero.level >= hero.levelCap ? heroXpToNext(hero.level) : hero.xp} max={heroXpToNext(hero.level)} color={hero.level >= hero.levelCap ? '#f59e0b' : '#22d3ee'} />
               <Bar label="Energia" value={hero.energy} max={100} color="#facc15" />
               <Bar label="Saciedade" value={hero.satiety} max={100} color="#fb923c" />
+              <SanityBar hero={hero} />
             </div>
 
             <div className="grid grid-cols-5 gap-1 text-center font-mono">
@@ -141,12 +144,15 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
                   <button className="btn btn-gold min-h-10 w-full text-sm" onClick={() => setPromoting(true)}><Icon name="star" /> Promover para {hero.rarity + 1}★</button>
                 )}
                 <TaskButtons hero={hero} />
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button className="btn flex-1 text-xs" disabled={!itemCount(state, 'livro_habilidade')} onClick={() => dispatch({ type: 'USE_TOME', heroId: hero.id })}>
                     <ItemIcon id="livro_habilidade" /> Ler Livro de Habilidade ({itemCount(state, 'livro_habilidade')})
                   </button>
                   <button className="btn flex-1 text-xs" disabled={!itemCount(state, 'racao')} onClick={() => dispatch({ type: 'FEED', heroId: hero.id })}>
                     <ItemIcon id="racao" /> Dar Ração ({itemCount(state, 'racao')})
+                  </button>
+                  <button className="btn flex-1 text-xs" disabled={!!elixirError(state, hero.id)} title={elixirError(state, hero.id) ?? undefined} onClick={() => dispatch({ type: 'USE_ELIXIR', heroId: hero.id })}>
+                    <ItemIcon id="elixir_sanidade" /> Dar Elixir ({itemCount(state, 'elixir_sanidade')})
                   </button>
                 </div>
               </section>

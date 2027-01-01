@@ -176,6 +176,10 @@ export class DungeonRenderer {
           this.flash(e.unit.x, e.unit.y - 20, 60, e.color, 0.6);
           this.particles.emit(e.unit.x, e.unit.y - 20, 18, [e.color, '#ffffff'], { speed: 50, life: 0.6 });
           break;
+        case 'hesitate':
+          this.casts.push({ unit: e.unit, name: 'Não consigo!', color: '#c4b5fd', t: 0 });
+          this.particles.emit(e.unit.x, e.unit.y - 30, 5, ['#c4b5fd', '#ffffff'], { speed: 18, life: 0.6 });
+          break;
         case 'order':
           this.banner = { text: e.name.toUpperCase(), sub: 'Ordem do Mestre', color: '#fde047', t: 0 };
           for (const h of this.eng.heroes) if (!h.dead) this.particles.emit(h.x, h.y - 10, 8, ['#fde047', '#ffffff'], { speed: 40, life: 0.5 });
@@ -479,6 +483,14 @@ export class DungeonRenderer {
     if (u.shield > 1) {
       ctx.fillStyle = '#bfdbfe';
       ctx.fillRect(sx - bw / 2, by - 1, Math.min(bw, Math.ceil(bw * (u.shield / u.maxHp))), 1);
+    }
+    // recuando em pânico: balão com três pontos
+    if (u.hero && u.fleeing) {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(sx - 6, by - 11, 12, 7);
+      ctx.fillRect(sx - 1, by - 4, 2, 2);
+      ctx.fillStyle = '#7c3aed';
+      for (let i = 0; i < 3; i++) ctx.fillRect(sx - 4 + i * 3, by - 8 - (Math.floor(this.t * 5) % 3 === i ? 1 : 0), 2, 2);
     }
     if (u.poison) {
       ctx.fillStyle = '#84cc16';
