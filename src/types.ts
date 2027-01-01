@@ -1,3 +1,4 @@
+import type { ChapterBossKind } from './game/towerLore';
 import type { BetId } from './data/bets';
 import type { MythicPassiveId } from './data/mythic';
 import type { HeroTitleId, MasterTitleId } from './data/titles';
@@ -9,7 +10,7 @@ import type { ItemBag } from './game/inventory';
 export type Pillar = 'comunicacao' | 'disciplina' | 'foco' | 'vitalidade' | 'coragem' | 'intelecto';
 export type Rarity = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type HeroClass = 'guerreiro' | 'arqueiro' | 'mago' | 'escudeiro' | 'assassino';
-export type BuildingId = 'training' | 'library' | 'kitchen' | 'forge' | 'alchemy';
+export type BuildingId = 'training' | 'library' | 'kitchen' | 'forge' | 'alchemy' | 'carpentry' | 'mansion' | 'maze';
 export type SummonSource = 'gold' | 'gems';
 
 export type TraitId =
@@ -40,7 +41,7 @@ export interface Appearance {
 }
 
 /** Visual da arma no sprite (V2.2: itens forjados mudam cor e formato). */
-export type WeaponStyle = 'basico' | 'aco' | 'runico' | 'pesado' | 'longo' | 'placas' | 'manto';
+export type WeaponStyle = 'basico' | 'aco' | 'runico' | 'pesado' | 'longo' | 'placas' | 'manto' | 'composto' | 'freixo' | 'carvalho';
 
 /** Qualidade decidida no minigame de têmpera da Forja (V4.0). */
 export type ItemQuality = 'comum' | 'refinada' | 'obra_prima' | 'lendaria' | 'mitica';
@@ -162,7 +163,7 @@ export interface Hero {
   /** Fragmentos do mundo natal já recuperados (um por promoção). */
   memories: number;
   hiddenPassives: string[];
-  /** Percepção, de 0 a 100 (V8.0). */
+  /** Percepção de nascença mais a treinada, de 0 a 100 (V8.0). Ausente = padrão da classe; ler por `perceptionOf`. */
   perception?: number;
   createdAt: number;
   diedAt?: number;
@@ -492,6 +493,8 @@ export interface LobbyState {
   requestsDay: string | null;
   fairy: { day: string; hintsUsed: number[] };
   merchant: { day: string; bought: string[] };
+  /** Titulares do 1º Esquadrão (V8.0). */
+  squad: string[];
 }
 
 // ---------------------------------------------------------------- Tutorial (V8.0)
@@ -533,8 +536,11 @@ export interface GameState {
   heroes: Hero[];
   memorial: MemorialEntry[];
   island: {
-    /** Nível de cada prédio. O Laboratório (V7.0) só aparece aqui depois de evoluir: ausente = 1 (ler por `buildingLevel`). */
-    buildings: Record<Exclude<BuildingId, 'alchemy'>, number> & { alchemy?: number };
+    /**
+     * Nível de cada prédio (ler por `buildingLevel`). O Laboratório (V7.0) só aparece aqui depois de evoluir: ausente = 1.
+     * Marcenaria, Mansão e Labirinto (V8.0): ausentes = não construídos, nível 0.
+     */
+    buildings: Record<'training' | 'library' | 'kitchen' | 'forge', number> & Partial<Record<BuildingId, number>>;
     mealProgress: number;
     mealsServed: number;
     /** Qualidade da última obra de cada prédio (V7.0). */
@@ -544,6 +550,14 @@ export interface GameState {
   };
   /** Preparo em andamento no Laboratório de Alquimia (V7.0). */
   alchemy?: { job: AlchemyJob | null };
+  /** Marcenaria (V8.0): encomenda em andamento e minutos já gastos na próxima Madeira. */
+  carpentry: { job: ForgeJob | null; wood?: number };
+  /** Manual Tático sendo escrito na Biblioteca (V8.0). */
+  library: { project: { boss: ChapterBossKind; progress: number } | null };
+  /** Chefes já enfrentados e o nível do manual de cada um (V8.0). */
+  bestiary: { seen: ChapterBossKind[]; manuals: Partial<Record<ChapterBossKind, 1 | 2 | 3>> };
+  /** Última sessão guiada no Labirinto (V8.0). */
+  maze?: { until: number; bonus: number };
   tower: { unlocked: number; bestCleared: number; clears: number };
   gacha: { pulls: number; pityGem: number };
   codex: { entries: Record<number, CodexEntry> };

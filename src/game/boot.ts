@@ -1,6 +1,6 @@
 import { endInvestigation } from './tower';
 import type { GameState } from '../types';
-import { advanceTime } from './simulation';
+import { LOBBY_TIME_SCALE, advanceTime } from './simulation';
 import { resolveOperations } from './operations/operations';
 import { worldTick } from './worldTick';
 import { addLog } from './jarvis';
@@ -58,7 +58,7 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
   const summary = { minutes: 0, meals: 0, levelUps: 0, spells: 0, finished: 0 };
   const stops = s.operations.active.map((o) => o.endsAt).filter((t) => t <= now).sort((a, b) => a - b);
   for (const t of [...stops, now]) {
-    const r = advanceTime(s, t);
+    const r = advanceTime(s, t, LOBBY_TIME_SCALE);
     for (const k of Object.keys(summary) as (keyof typeof summary)[]) summary[k] += r.summary[k];
     s = resolveOperations(r.state, t);
   }

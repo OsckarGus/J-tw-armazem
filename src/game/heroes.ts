@@ -222,6 +222,6 @@ export const nextSpell = (hero: Hero) => LIBRARY_SPELLS.find((s) => !hero.skills
 export function heroStatus(hero: Hero, away: AwayReason | null): string {
   if (!hero.alive) return 'Morto';
   if (away) return away === 'torre' ? 'Em expedição' : 'Em operação';
-  if (hero.task) return { training: 'Treinando', library: 'Estudando', kitchen: 'Cozinhando', forge: 'Forjando', alchemy: 'Destilando' }[hero.task.building];
+  if (hero.task) return { training: 'Treinando', library: 'Estudando', kitchen: 'Cozinhando', forge: 'Forjando', alchemy: 'Destilando', carpentry: 'Na Marcenaria', mansion: 'Na Mansão', maze: 'No Labirinto' }[hero.task.building];
   return 'Livre';
 }

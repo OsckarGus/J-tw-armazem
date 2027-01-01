@@ -2,7 +2,7 @@ import type { IconName } from '../components/ui/Icon';
 
 export type ItemId =
   | 'pedra_promocao' | 'livro_habilidade' | 'pocao' | 'racao' | 'pergaminho'
-  | 'minerio_ferro' | 'minerio_cristal' | 'elixir_sanidade' | 'banquete' | 'minerio_mitico' | 'pedra_alma';
+  | 'minerio_ferro' | 'minerio_cristal' | 'elixir_sanidade' | 'banquete' | 'minerio_mitico' | 'pedra_alma' | 'madeira';
 export type ItemCategory = 'promocao' | 'habilidade' | 'consumivel' | 'forja';
 
 /** Pilha do inventário (não confundir com `EquipItem`, a peça forjada de um herói). */
@@ -66,6 +66,12 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     uses: 'Forjar e aprimorar itens.',
     sources: 'Minas de Minério, vitórias na Torre, operações e cada missão real concluída.',
   },
+  madeira: {
+    id: 'madeira', name: 'Madeira', category: 'forja', icon: 'wood', color: '#d6a46a',
+    desc: 'Toras secas ao sol. Ainda cheiram a mata.',
+    uses: 'Arcos, lanças e escudos da Marcenaria.',
+    sources: 'Marcenaria, quando não há encomenda, e Barco Mercador.',
+  },
   minerio_cristal: {
     id: 'minerio_cristal', name: 'Minério de Cristal', category: 'forja', icon: 'ore', color: '#67e8f9',
     desc: 'Cristal Pálido das minas. Não encoste na pele.',
@@ -87,7 +93,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 };
 
 /** Ordem de exibição, já agrupada por categoria. */
-export const ITEM_ORDER: ItemId[] = ['pedra_promocao', 'livro_habilidade', 'racao', 'pocao', 'pergaminho', 'elixir_sanidade', 'banquete', 'minerio_ferro', 'minerio_cristal', 'minerio_mitico', 'pedra_alma'];
+export const ITEM_ORDER: ItemId[] = ['pedra_promocao', 'livro_habilidade', 'racao', 'pocao', 'pergaminho', 'elixir_sanidade', 'banquete', 'madeira', 'minerio_ferro', 'minerio_cristal', 'minerio_mitico', 'pedra_alma'];
 
 export const CATEGORY_NAME: Record<ItemCategory, string> = {
   promocao: 'Promoção', habilidade: 'Habilidade', consumivel: 'Consumíveis', forja: 'Forja',

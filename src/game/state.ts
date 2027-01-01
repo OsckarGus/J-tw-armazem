@@ -1,3 +1,4 @@
+import { seenUpTo } from './bestiary';
 import { LORE_MAX_FLOOR } from './towerLore';
 import { freshTutorial, veteranTutorial } from './tutorial';
 import { dayKey } from './missions';
@@ -64,6 +65,9 @@ export function createInitialState(now = Date.now()): GameState {
     intel: null,
     infinite: { best: 0, records: [] },
     chronicle: [],
+    carpentry: { job: null },
+    library: { project: null },
+    bestiary: { seen: [], manuals: {} },
     dungeons: { day: '', runs: {}, best: {} },
     penalty: null,
     discipline: { log: {}, names: {}, lastClosedDay: null, monthsClosed: [] },
@@ -174,6 +178,9 @@ export function normalizeState(raw: Partial<GameState>, now = Date.now()): GameS
     intel: raw.intel ?? null,
     infinite: raw.infinite ?? { best: (raw.tower?.bestCleared ?? 0) > LORE_MAX_FLOOR ? raw.tower!.bestCleared : 0, records: [] },
     chronicle: raw.chronicle ?? [],
+    carpentry: raw.carpentry ?? { job: null },
+    library: raw.library ?? { project: null },
+    bestiary: raw.bestiary ?? { seen: seenUpTo(raw.tower?.bestCleared ?? 0), manuals: {} },
     penalty: raw.penalty ?? null,
     tactic: raw.tactic ?? null,
     operations: { active: (raw.operations?.active ?? []).map(withGifts), reports: (raw.operations?.reports ?? []).map(withItems) },

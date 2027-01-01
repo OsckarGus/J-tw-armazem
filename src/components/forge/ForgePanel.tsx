@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { RECIPES } from '../../data/forge';
+import { FORGE_RECIPES, RECIPES } from '../../data/forge';
 import { MAX_UPGRADES, canAfford, canUse, forgedItems, upgradeCost, upgradeError, upgradedQuality } from '../../game/forge';
 import { QUALITY_COLOR, QUALITY_NAME, qualityFromStrikes } from '../../game/forgeQuality';
 import { itemCount } from '../../game/inventory';
@@ -112,7 +112,7 @@ export function ForgePanel({ onClose }: { onClose: () => void }) {
         )}
 
         <div className="grid gap-2 sm:grid-cols-2">
-          {RECIPES.map((r) => {
+          {FORGE_RECIPES.map((r) => {
             const target = alive.find((h) => h.id === forHero);
             const wrongClass = target && !canUse(target, r);
             const ok = !job && canAfford(state, r) && !wrongClass;

@@ -6,6 +6,8 @@ import { useUI } from '../../store/UIContext';
 import { BUILDING_INFO, MEAL_COST, TASK_DURATIONS, buildingLevel, powerLabel } from '../../game/simulation';
 import { ALCHEMY_RECIPES } from '../../data/alchemy';
 import { battleTitle } from '../../game/promotionTrial';
+import { evolveError } from '../../game/buildings';
+import { DurationPicker } from './DurationPicker';
 import { BuildingPanel } from './BuildingPanel';
 import { IslandCanvas } from './IslandCanvas';
 import { MasterToolbar, type MasterTool } from './MasterToolbar';
@@ -48,7 +50,7 @@ export function IslandView() {
         <MasterToolbar tool={tool} onChange={setTool} />
         <IslandCanvas tool={tool} onToolDone={() => setTool('mao')} onHeroClick={openHero} onAssign={onAssign} onBuildingClick={(b) => (b === 'forge' ? setForgeOpen(true) : setSelected(b))} onSpot={setSpot} onMarchDone={onMarchDone} />
         <p className="mt-2 text-xs text-slate-500">
-          Toque num boneco para abrir a ficha. O progresso continua com o app fechado.
+          Toque num boneco para abrir a ficha. No Lobby o tempo passa 3× mais rápido, mesmo com o app fechado.
         </p>
       </section>
 
@@ -56,13 +58,7 @@ export function IslandView() {
         <LobbyCard onOpen={setSpot} />
         <div className="panel p-3">
           <div className="label mb-1.5">Duração ao arrastar</div>
-          <div className="flex gap-1">
-            {TASK_DURATIONS.map((d, i) => (
-              <button key={d.label} onClick={() => setDur(i)} className={`chip flex-1 justify-center py-1.5 ${dur === i ? 'border-cyan-500 text-cyan-300' : 'text-slate-400'}`}>
-                {d.label}
-              </button>
-            ))}
-          </div>
+          <DurationPicker value={dur} onChange={setDur} />
         </div>
 
         <div className="panel divide-y divide-ink-700">
@@ -79,10 +75,10 @@ export function IslandView() {
                   </span>
                 </div>
                 <div className="text-xs text-slate-400">
-                  {BUILDING_INFO[b].desc} Bônus {powerLabel(state, b)}.
+                  {BUILDING_INFO[b].desc} {lvl ? `Bônus ${powerLabel(state, b)}.` : ''}
                 </div>
                 <div className="mt-1 text-xs text-slate-300">
-                  {workers.length ? workers.map((w) => w.name).join(', ') : <span className="text-slate-500">Ninguém aqui.</span>}
+                  {!lvl ? <span className="text-amber-300/90">{evolveError(state, b) ?? 'Pronto para construir.'}</span> : workers.length ? workers.map((w) => w.name).join(', ') : <span className="text-slate-500">Ninguém aqui.</span>}
                 </div>
                 {brew && (
                   <div className="mt-1.5 h-1 overflow-hidden rounded bg-ink-950" title="Progresso do preparo">

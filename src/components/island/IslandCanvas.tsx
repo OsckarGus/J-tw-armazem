@@ -1,3 +1,4 @@
+import { taskError } from '../../game/simulation';
 import { useEffect, useRef } from 'react';
 import type { BuildingId } from '../../types';
 import { useGame } from '../../store/GameProvider';
@@ -121,7 +122,10 @@ export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDo
       s.heldId = null;
       s.heldPos = null;
       s.dropTarget = null;
-      if (target && (stateRef.current.heroes.find((h) => h.id === pr.id)?.energy ?? 0) < 5) {
+      const hero = stateRef.current.heroes.find((h) => h.id === pr.id);
+      const no = target && hero && taskError(stateRef.current, hero, target);
+      if (no) s.say(p.x, p.y, no);
+      else if (target && target !== 'mansion' && (stateRef.current.heroes.find((h) => h.id === pr.id)?.energy ?? 0) < 5) {
         s.say(p.x, p.y, 'Exausto demais');
         cb.current.onAssign(pr.id, target);
       } else if (target) {

@@ -298,6 +298,7 @@ export class AgentSystem {
             a.facing = toward(a, CAULDRON);
             if (!a.emote && Math.random() < dt * 0.08) a.emote = { kind: 'food', t: 0, dur: 1.4 };
           } else {
+            if (a.work === 'mansion' && !a.emote && Math.random() < dt * 0.2) a.emote = { kind: 'zzz', t: 0, dur: 1.6 };
             a.facing = a.slot % 2 ? -1 : 1;
           }
           break;

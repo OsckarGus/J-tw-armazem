@@ -8,7 +8,9 @@ export interface Recipe {
   classes: HeroClass[];
   bonus: Partial<Stats>;
   style?: WeaponStyle;
-  cost: { minerio_ferro: number; minerio_cristal: number; gold: number };
+  cost: { minerio_ferro: number; minerio_cristal: number; gold: number; madeira?: number };
+  /** Ausente = Forja. */
+  workshop?: 'marcenaria';
   /** Minutos de trabalho de um ferreiro (afetado por nível, fome e traços). */
   work: number;
   desc: string;
@@ -45,7 +47,26 @@ export const RECIPES: Recipe[] = [
     bonus: { int: 5, def: 4, hp: 40 }, cost: { minerio_ferro: 0, minerio_cristal: 5, gold: 350 }, work: 45,
     desc: 'Tecido trançado com pó de cristal. Leve e encantado.',
   },
+  {
+    id: 'arco_composto', name: 'Arco Composto', slot: 'weapon', classes: ['arqueiro'], style: 'composto', workshop: 'marcenaria',
+    bonus: { atk: 9, agi: 7 }, cost: { madeira: 10, minerio_ferro: 2, minerio_cristal: 0, gold: 220 }, work: 35,
+    desc: 'Lâminas de madeira coladas em camadas. Curto, leve e rápido.',
+  },
+  {
+    id: 'lanca_freixo', name: 'Lança de Freixo', slot: 'weapon', classes: ['guerreiro'], style: 'freixo', workshop: 'marcenaria',
+    bonus: { atk: 10, agi: 5 }, cost: { madeira: 9, minerio_ferro: 3, minerio_cristal: 0, gold: 220 }, work: 30,
+    desc: 'Haste que verga e não quebra, com ponta de ferro.',
+  },
+  {
+    id: 'escudo_carvalho', name: 'Escudo de Carvalho', slot: 'weapon', classes: ['escudeiro'], style: 'carvalho', workshop: 'marcenaria',
+    bonus: { def: 9, hp: 90 }, cost: { madeira: 12, minerio_ferro: 2, minerio_cristal: 0, gold: 250 }, work: 40,
+    desc: 'Tábuas grossas com aro de ferro. Absorve mais do que desvia.',
+  },
 ];
+
+/** O que cada oficina faz. */
+export const FORGE_RECIPES = RECIPES.filter((r) => !r.workshop);
+export const WOOD_RECIPES = RECIPES.filter((r) => r.workshop === 'marcenaria');
 
 export const recipeById = (id: string) => RECIPES.find((r) => r.id === id);
 /** V3.0: a Forja já existe desde o início (os primeiros andares exigem armas forjadas). */

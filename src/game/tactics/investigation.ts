@@ -1,6 +1,7 @@
 import type { DoctrineId, Hero, IntelKind, InvestigationRun, InvestigationStep, Sector, SectorChoice } from '../../types';
 import { effectiveStats, hasTrait } from '../heroes';
 import { clamp, mulberry32, pick, randRange, type Rng } from '../rng';
+import { perceptionOf } from '../perception';
 import { floorScale } from '../tower';
 
 /** Andar de Investigação: 6 setores, pistas e armadilhas, e um Alerta que não pode chegar a 100. */
@@ -36,9 +37,6 @@ function shuffle<T>(rng: Rng, list: T[]): T[] {
   return out;
 }
 
-/** Percepção de quem ainda não tem o atributo próprio. */
-export const BASE_PERCEPTION = 10;
-
 export function startInvestigation(heroes: Hero[], floor: number, seed: number, doctrine?: DoctrineId): InvestigationRun {
   const st = heroes.map(effectiveStats);
   const top = (v: number[]) => Math.max(0, ...v);
@@ -47,7 +45,7 @@ export function startInvestigation(heroes: Hero[], floor: number, seed: number, 
   return {
     floor, seed: seed >>> 0, sectors: sectorsOf(floor),
     stealth: top(st.map((s) => s.agi)) * (heroes.some((h) => h.heroClass === 'assassino') ? INVESTIGATION.assassin : 1) + INVESTIGATION.coward * count('medroso'),
-    perception: top(heroes.map((h) => h.perception ?? BASE_PERCEPTION)) + int * 0.25,
+    perception: top(heroes.map(perceptionOf)) + int * 0.25,
     int,
     noise: INVESTIGATION.berserker * count('berserker') + INVESTIGATION.crowd * Math.max(0, heroes.length - 3),
     alertMult: (doctrine && INVESTIGATION.doctrine[doctrine]) || 1,

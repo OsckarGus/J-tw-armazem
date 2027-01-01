@@ -8,7 +8,8 @@ import { clamp, hashString, mulberry32 } from './rng';
 /** Quanto cada evento mexe na Sanidade (0 a 100). */
 export const SANITY = {
   allyDeath: -15, partnerDeath: -25, synthesisMain: -10, synthesisWitness: 0,
-  restPerHour: 1, banquet: 20, elixir: 35, missingRation: -5, rainOfRevive: 5,
+  /** Encarar um Administrador (chefes do Andar 51 em diante). */
+  bossDread: -6, restPerHour: 1, banquet: 20, elixir: 35, missingRation: -5, rainOfRevive: 5,
 };
 export const START_SANITY = 80;
 export const TRAUMA_MS = 24 * 3600_000;

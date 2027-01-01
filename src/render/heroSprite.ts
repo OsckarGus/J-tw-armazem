@@ -38,6 +38,9 @@ const STYLE_COLORS: Partial<Record<WeaponStyle, { w: string; g: string; k: strin
   runico: { w: '#ecfeff', g: '#22d3ee', k: '#4c1d95' },
   pesado: { w: '#4b5563', g: '#9ca3af', k: '#4b5563' },
   longo: { w: '#a5f3fc', g: '#fbbf24', k: '#92400e' },
+  composto: { w: '#fef3c7', g: '#65a30d', k: '#5b3a1e' },
+  freixo: { w: '#e2e8f0', g: '#b91c1c', k: '#c89058' },
+  carvalho: { w: '#8f6032', g: '#cbd5e1', k: '#6b4423' },
 };
 
 /** Cor do rastro do golpe: estilo da arma forjada; Lendária deixa rastro dourado. */

@@ -11,10 +11,19 @@ import { advanceForge, forgeUnlocked } from './forge';
 import { LUTO_TRAIN_MULT, accrueBonds, inMourning } from './bonds';
 import { masteryBonus } from './mastery';
 import { SANITY, sanityMax } from './sanity';
+import { advanceCarpentry } from './carpentry';
+import { advanceManual } from './bestiary';
+import { MAX_PERCEPTION, basePerception } from './perception';
 
 export const STEP_MS = 5 * 60_000;
+/** O Lobby vive três horas para cada hora real. Só a ilha: Operações, Masmorras, missões e recargas seguem o relógio. */
+export const LOBBY_TIME_SCALE = 3;
 export const MAX_OFFLINE_MS = 7 * 24 * 3600_000;
 export const MEAL_COST = 15;
+/** Percepção por minuto no Labirinto. */
+export const MAZE_PERCEPTION = 0.03;
+/** Energia extra na Mansão (×1,5 no nível 1). A Sanidade dobra. */
+export const MANSION_ENERGY = 0.5;
 
 export const BUILDING_INFO: Record<BuildingId, { name: string; verb: string; energy: number; desc: string }> = {
   training: { name: 'Campo de Treino', verb: 'Treinar', energy: 0.5, desc: 'XP, Ataque e Agilidade.' },
@@ -22,6 +31,9 @@ export const BUILDING_INFO: Record<BuildingId, { name: string; verb: string; ene
   kitchen: { name: 'Cozinha', verb: 'Cozinhar', energy: 0.4, desc: 'Refeições para toda a ilha.' },
   forge: { name: 'Forja', verb: 'Forjar', energy: 0.5, desc: 'Forja armas e armaduras com materiais da Torre.' },
   alchemy: { name: 'Laboratório de Alquimia', verb: 'Destilar', energy: 0.45, desc: 'Elixires, poções e pergaminhos.' },
+  carpentry: { name: 'Marcenaria', verb: 'Marcenaria', energy: 0.45, desc: 'Madeira e armas leves.' },
+  mansion: { name: 'Mansão do 1º Esquadrão', verb: 'Mansão', energy: 0, desc: 'Descanso melhor para os titulares.' },
+  maze: { name: 'Labirinto de Armadilhas', verb: 'Labirinto', energy: 0.5, desc: 'Agilidade e Percepção.' },
 };
 
 export const TASK_DURATIONS = [
@@ -31,10 +43,19 @@ export const TASK_DURATIONS = [
   { label: '8 h', ms: 8 * 3600_000 },
 ];
 
+/** Tempo real de uma duração do Lobby: "40 min", "2 h 40 min", "1 min 40 s". */
+export function lobbyToReal(ms: number): string {
+  const s = Math.round(ms / LOBBY_TIME_SCALE / 1000);
+  const parts: [number, string][] = [[Math.floor(s / 3600), 'h'], [Math.floor((s % 3600) / 60), 'min'], [s % 60, 's']];
+  return parts.filter(([n]) => n).map(([n, u]) => `${n} ${u}`).join(' ') || '0 s';
+}
+
 /** Bônus permanente da obra bem alinhada, sobre o multiplicador do prédio. */
 export const WORK_QUALITY: Record<ItemQuality, number> = { comum: 0, refinada: 0.05, obra_prima: 0.1, lendaria: 0.15, mitica: 0.15 };
 export const buildingMult = (level: number, quality: ItemQuality = 'comum') => (1 + 0.2 * (level - 1)) * (1 + WORK_QUALITY[quality]);
-export const buildingLevel = (state: Pick<GameState, 'island'>, b: BuildingId) => state.island.buildings[b] ?? 1;
+/** Prédios que precisam ser construídos: ausentes do save valem nível 0. */
+const TO_BUILD: BuildingId[] = ['carpentry', 'mansion', 'maze'];
+export const buildingLevel = (state: Pick<GameState, 'island'>, b: BuildingId) => state.island.buildings[b] ?? (TO_BUILD.includes(b) ? 0 : 1);
 /** Multiplicador de um prédio da ilha, com nível e qualidade da obra. */
 /** Bônus com sinal para a tela: "+20%" ou "−25%". */
 export const powerLabel = (state: GameState, b: BuildingId) => {
@@ -55,39 +76,58 @@ export interface TickSummary {
 
 interface StepCtx {
   state: GameState;
+  /** Minutos de Lobby por minuto real. */
+  scale: number;
   summary: TickSummary;
   cook: number;
   forge: number;
   alchemy: number;
+  carpentry: number;
+  manual: number;
   /** Minutos trabalhados por herói neste passo (para os Laços). */
   work: Map<string, { building: string; min: number }>;
   at: number;
 }
 
 function stepHero(hero: Hero, t0: number, t1: number, ctx: StepCtx): Hero {
-  const dtMin = (t1 - t0) / 60_000;
+  const dtMin = ((t1 - t0) / 60_000) * ctx.scale;
   let h = { ...hero };
   let workMin = 0;
   const hungry = h.satiety < 20 ? 0.5 : 1;
-  if (!h.task) h.sanity = clamp((h.sanity ?? 80) + (SANITY.restPerHour * dtMin) / 60, 0, sanityMax(h));
+  const lodge = h.task?.building === 'mansion';
+  /** Minutos de descanso na Mansão, já com o bônus do nível. */
+  let cozy = 0;
+  if (!h.task || lodge) h.sanity = clamp((h.sanity ?? 80) + (SANITY.restPerHour * dtMin) / 60, 0, sanityMax(h));
 
   if (h.task) {
     const task = h.task;
     const start = Math.max(t0, task.processedUntil);
     const end = Math.min(t1, task.endsAt);
-    const avail = Math.max(0, (end - start) / 60_000);
+    const avail = Math.max(0, (end - start) / 60_000) * ctx.scale;
     const cost = BUILDING_INFO[task.building].energy * traitMult(h, 'energyCost');
-    workMin = Math.min(avail, h.energy / cost);
+    workMin = lodge ? 0 : Math.min(avail, h.energy / cost);
     const lvl = buildingPower(ctx.state, task.building);
     const f = workMin * lvl * hungry;
 
     ctx.work.set(h.id, { building: task.building, min: workMin });
-    if (task.building === 'training') {
+    if (lodge) {
+      cozy = avail * lvl;
+      h.sanity = clamp(h.sanity + (SANITY.restPerHour * cozy) / 60, 0, sanityMax(h));
+    } else if (task.building === 'maze') {
+      const m = f * (ctx.state.maze && t0 < ctx.state.maze.until ? 1 + ctx.state.maze.bonus : 1);
+      h.stats = { ...h.stats, agi: h.stats.agi + 0.02 * m * traitMult(h, 'train') };
+      h.perception = clamp(basePerception(h) + MAZE_PERCEPTION * m, 0, MAX_PERCEPTION);
+    } else if (task.building === 'carpentry') {
+      ctx.carpentry += f * traitMult(h, 'train');
+    } else if (task.building === 'training') {
       const m = traitMult(h, 'train') * (inMourning(h, t0) ? LUTO_TRAIN_MULT : 1) * (1 + masteryBonus(ctx.state, 'treino'));
       h.stats = { ...h.stats, atk: h.stats.atk + 0.05 * f * m, agi: h.stats.agi + 0.04 * f * m };
       h = applyXp(h, 1.5 * f * m, ctx);
     } else if (task.building === 'library') {
-      const m = traitMult(h, 'study') * (h.heroClass === 'mago' ? 1.5 : 1) * (1 + masteryBonus(ctx.state, 'estudo'));
+      const full = traitMult(h, 'study') * (h.heroClass === 'mago' ? 1.5 : 1) * (1 + masteryBonus(ctx.state, 'estudo'));
+      // escrevendo um Manual Tático, metade do estudo fica para o livro
+      const m = ctx.state.library.project ? full / 2 : full;
+      if (ctx.state.library.project) ctx.manual += f * full;
       h.stats = { ...h.stats, int: h.stats.int + 0.06 * f * m };
       h.studyPoints += f * m;
       h = applyXp(h, 1 * f * m, ctx);
@@ -106,18 +146,19 @@ function stepHero(hero: Hero, t0: number, t1: number, ctx: StepCtx): Hero {
     }
 
     h.energy = clamp(h.energy - cost * workMin, 0, 100);
-    const done = end >= task.endsAt || h.energy <= 0.01;
+    const tired = !lodge && h.energy <= 0.01;
+    const done = end >= task.endsAt || tired;
     h.task = { ...task, processedUntil: end };
     if (done) {
       ctx.summary.finished++;
-      const why = h.energy <= 0.01 ? 'sem energia' : 'tempo concluído';
+      const why = tired ? 'sem energia' : 'tempo concluído';
       ctx.state = addLog(ctx.state, `${h.name} saiu de ${BUILDING_INFO[task.building].name} (${why}).`, 'info', ctx.at);
       h.task = null;
     }
   }
 
   const idle = dtMin - workMin;
-  h.energy = clamp(h.energy + 0.8 * idle * (1 + masteryBonus(ctx.state, 'vigor')), 0, 100);
+  h.energy = clamp(h.energy + 0.8 * (idle + cozy * MANSION_ENERGY) * (1 + masteryBonus(ctx.state, 'vigor')), 0, 100);
   h.satiety = clamp(h.satiety - 0.1 * dtMin * traitMult(h, 'hunger'), 0, 100);
   return h;
 }
@@ -150,36 +191,46 @@ function serveMeals(ctx: StepCtx): void {
   ctx.state = { ...s, island: { ...s.island, mealProgress: progress } };
 }
 
-/** Avança o mundo de `state.lastTick` até `now` em passos de até 5 min. Usado online (tick) e offline (ao abrir). */
-export function advanceTime(state: GameState, now = Date.now()): { state: GameState; summary: TickSummary } {
+/** Avança o mundo de `state.lastTick` até `now` em passos de até 5 min de Lobby (`scale` = minutos de Lobby por minuto real). Usado online (tick) e offline (ao abrir). */
+export function advanceTime(state: GameState, now = Date.now(), scale = 1): { state: GameState; summary: TickSummary } {
   const summary: TickSummary = { minutes: 0, meals: 0, levelUps: 0, spells: 0, finished: 0 };
   let t = Math.max(state.lastTick, now - MAX_OFFLINE_MS);
   if (now <= t) return { state, summary };
   const home = new Set(onIsland(state).map((h) => h.id));
-  const ctx: StepCtx = { state, summary, cook: 0, forge: 0, alchemy: 0, work: new Map(), at: now };
+  const ctx: StepCtx = { state, scale, summary, cook: 0, forge: 0, alchemy: 0, carpentry: 0, manual: 0, work: new Map(), at: now };
   summary.minutes = (now - t) / 60_000;
 
   while (t < now) {
-    const t1 = Math.min(now, t + STEP_MS);
+    const t1 = Math.min(now, t + STEP_MS / scale);
     ctx.cook = 0;
     ctx.forge = 0;
     ctx.alchemy = 0;
+    ctx.carpentry = 0;
+    ctx.manual = 0;
     ctx.work = new Map();
     // Calcula antes do spread: stepHero pode adicionar entradas de log em ctx.state.
     const heroes = ctx.state.heroes.map((h) => (home.has(h.id) ? stepHero(h, t, t1, ctx) : h));
     ctx.state = { ...ctx.state, heroes };
     serveMeals(ctx);
     ctx.state = advanceAlchemy(advanceForge(accrueBonds(ctx.state, ctx.work, t1), ctx.forge, now), ctx.alchemy, now);
+    ctx.state = advanceManual(advanceCarpentry(ctx.state, ctx.carpentry, now), ctx.manual, now);
     t = t1;
   }
   return { state: { ...ctx.state, lastTick: now }, summary };
 }
 
+/** Por que este prédio não recebe este herói (texto curto, para o balão da ilha), ou null. */
+export function taskError(state: GameState, hero: Hero, building: BuildingId): string | null {
+  if (building === 'forge' && !forgeUnlocked(state)) return 'Forja em ruínas';
+  if (buildingLevel(state, building) < 1) return 'Ainda não construído';
+  return building === 'mansion' && !state.lobby.squad.includes(hero.id) ? 'Só titulares entram' : null;
+}
+
 export function assignTask(state: GameState, heroId: string, building: BuildingId, durationMs: number, now = Date.now()): GameState {
   const hero = state.heroes.find((h) => h.id === heroId);
   if (!hero || !hero.alive || isAway(state, heroId)) return state;
-  if (hero.energy < 5) return addLog(state, `${hero.name} está exausto demais para trabalhar.`, 'warn', now);
-  if (building === 'forge' && !forgeUnlocked(state)) return state;
+  if (taskError(state, hero, building)) return state;
+  if (hero.energy < 5 && building !== 'mansion') return addLog(state, `${hero.name} está exausto demais para trabalhar.`, 'warn', now);
   const task = { building, startedAt: now, endsAt: now + durationMs, processedUntil: now };
   const s = { ...state, heroes: state.heroes.map((h) => (h.id === heroId ? { ...h, task } : h)) };
   return addLog(s, `${hero.name} foi designado para ${BUILDING_INFO[building].name}.`, 'info', now);

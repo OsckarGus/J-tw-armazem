@@ -25,6 +25,7 @@ export const HERO_LETTERS = 'SsHhCcDdALBEeWVGKwvgkPOrqQzijmlauXxy.';
 /** Classes que usam o formato forjado de cada estilo de arma. */
 const FORGED_FOR: Partial<Record<WeaponStyle, HeroClass[]>> = {
   aco: ['guerreiro', 'assassino'], runico: ['mago'], pesado: ['escudeiro'], longo: ['arqueiro'],
+  composto: ['arqueiro'], freixo: ['guerreiro'], carvalho: ['escudeiro'],
 };
 export const isForgedLook = (cls: HeroClass, style?: WeaponStyle) => !!style && !!FORGED_FOR[style]?.includes(cls);
 
@@ -309,6 +310,17 @@ function drawBlade(g: Grid, hx: number, hy: number, deg: number, len: number, u:
   stroke(g, bx - cy * gw, by + cx * gw, bx + cy * gw + (thick === 2 ? Math.abs(cy) : 0), by - cx * gw + (thick === 2 ? Math.abs(cx) : 0), 1, l.g);
 }
 
+/** Lança: haste longa que passa da mão para os dois lados, com ponta de ferro e borla. */
+function drawSpear(g: Grid, hx: number, hy: number, deg: number, u: number, l: ReturnType<typeof letters>) {
+  const a = (deg * Math.PI) / 180;
+  const at = (d: number) => [hx + Math.cos(a) * d, hy + Math.sin(a) * d] as const;
+  const up = deg === -90 ? Math.min(14 * u, hy - 2) : 12 * u;
+  stroke(g, ...at(-6 * u), ...at(up - 3 * u), u > 1 ? 2 : 1, l.k);
+  stroke(g, ...at(up - 4 * u), ...at(up - 3 * u), u > 1 ? 3 : 1, l.g);
+  stroke(g, ...at(up - 3 * u), ...at(up - u), u > 1 ? 2 : 1, l.w);
+  stroke(g, ...at(up - u), ...at(up), 1, l.w);
+}
+
 function drawDagger(g: Grid, hx: number, hy: number, deg: number, len: number, u: number, l: ReturnType<typeof letters>) {
   const a = (deg * Math.PI) / 180;
   const at = (d: number) => [hx + Math.cos(a) * d, hy + Math.sin(a) * d] as const;
@@ -517,7 +529,8 @@ export function buildHeroGrid(a: Appearance, cls: HeroClass, spec: FrameSpec): s
     return g;
   }
   arm(nearS, nearH, sleeve, 'S');
-  if (cls === 'guerreiro') drawBlade(g, mid + (p.angle === -90 ? u : 0), hy, p.angle, forged ? 12 : 9, u, l);
+  if (cls === 'guerreiro' && forged && f.gear?.weapon === 'freixo') drawSpear(g, mid + (p.angle === -90 ? u : 0), hy, p.angle, u, l);
+  else if (cls === 'guerreiro') drawBlade(g, mid + (p.angle === -90 ? u : 0), hy, p.angle, forged ? 12 : 9, u, l);
   else if (cls === 'mago') drawStaff(g, Math.round(mid + (p.angle === -90 ? u : 0)), hy, p.angle, u, forged, l);
   else drawDagger(g, mid, hy, p.angle === -90 ? -70 : p.angle, forged ? 6 : 4, u, l);
   // a mão fecha sobre o cabo

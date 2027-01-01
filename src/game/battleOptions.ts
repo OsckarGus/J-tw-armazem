@@ -35,6 +35,7 @@ export function battleOptionsFor(state: GameState, heroIds: string[], tactic: Ta
     ...(contender ? { config: trialConfig(contender) } : {}),
     ...(ambush ? { ambush: true } : {}),
     ...(bet ? { bet } : {}),
+    ...(Object.keys(state.bestiary.manuals).length ? { bestiary: state.bestiary.manuals } : {}),
     ...(intel ? { intel: INTEL[intel] } : {}),
     ...(redPortal ? { sealed: true } : {}),
     ...(dungeon ? { config: dungeonConfig(dungeon.id, dungeon.tier, redPortal) } : {}),

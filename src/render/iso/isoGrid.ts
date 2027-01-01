@@ -141,6 +141,6 @@ export function wallHop(x: number, y: number): number {
 }
 
 /** Bases com volume, para a ordem de desenho e os toques. */
-export const VOLUMES = { library: BUILDINGS.library.rect, kitchen: BUILDINGS.kitchen.rect, forge: BUILDINGS.forge.rect, alchemy: BUILDINGS.alchemy.rect };
+export const VOLUMES = { library: BUILDINGS.library.rect, kitchen: BUILDINGS.kitchen.rect, forge: BUILDINGS.forge.rect, alchemy: BUILDINGS.alchemy.rect, carpentry: BUILDINGS.carpentry.rect, mansion: BUILDINGS.mansion.rect, maze: BUILDINGS.maze.rect };
 
 export const inPlaza = (x: number, y: number) => Math.hypot(x - BONFIRE.x, y - BONFIRE.y) < 18;

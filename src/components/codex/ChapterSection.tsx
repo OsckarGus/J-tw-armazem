@@ -5,6 +5,8 @@ import { BIOMES } from '../../render/biomes';
 import { useGame } from '../../store/GameProvider';
 import { BossPortrait } from '../lore/BossPortrait';
 import { StoryPanel } from '../lore/StoryPanel';
+import { Icon } from '../ui/Icon';
+import { manualLevel } from '../../game/bestiary';
 import { Modal } from '../ui/Modal';
 
 export function ChapterSection({ ch }: { ch: Chapter }) {
@@ -13,6 +15,7 @@ export function ChapterSection({ ch }: { ch: Chapter }) {
   const accent = BIOMES[ch.biome].accent;
   const floors = ALL_LORE.filter((l) => l.chapter === ch.index);
   const found = floors.filter((l) => state.codex.entries[l.floor]);
+  const manual = manualLevel(state, ch.boss);
   const reached = state.tower.unlocked >= ch.floors[0];
   const bossDown = !!state.codex.entries[ch.floors[1]];
 
@@ -31,7 +34,10 @@ export function ChapterSection({ ch }: { ch: Chapter }) {
           <h2 className="truncate font-bold">{reached ? ch.title : '???'}</h2>
           <p className="text-xs text-slate-400">{reached ? ch.intro : 'Avance na Torre para descobrir este capítulo.'}</p>
         </div>
-        <div className="shrink-0 font-mono text-xs text-slate-400">{found.length}/5</div>
+        <div className="shrink-0 text-right font-mono text-xs text-slate-400">
+          {found.length}/5
+          {manual > 0 && <div className="mt-1 text-violet-300" title={`Manual Tático nível ${manual}`}><Icon name="book" /> Manual {manual}</div>}
+        </div>
       </header>
 
       {reached && (

@@ -8,6 +8,7 @@ import { SKILLS, type SkillDef } from '../../data/skills';
 import { critBonus, effectiveStats, hasTrait } from '../heroes';
 import { bossTitle, floorConfig, type FloorConfig } from '../tower';
 import { mulberry32, randRange, type Rng } from '../rng';
+import { MANUAL_DAMAGE, fearLeft } from '../bestiary';
 import { HESITATE_CHANCE, PANIC_FLEE_HP } from '../sanity';
 import { CAPTAIN_BONUS } from '../lobby';
 import type { FloorMode } from '../../data/floorModes';
@@ -143,6 +144,8 @@ export interface BattleOptions {
   /** O grupo foi descoberto: os inimigos agem primeiro, batem mais forte e não deixam recuar no começo. */
   ambush?: boolean;
   /** Dossiê do chefe. */
+  /** Manuais Táticos: nível por chefe. Mais dano contra ele e menos medo diante dele. */
+  bestiary?: Partial<Record<BossKind, 1 | 2 | 3>>;
   intel?: { bossHpMult: number; dmgVsBoss: number; firstStrike: boolean };
   /** Aposta dos Administradores que vale nesta luta. */
   bet?: BetId;
@@ -718,7 +721,7 @@ export class BattleEngine {
 
     if (u.cd > 0) return;
     u.cd = 1.4 * (12 / (12 + u.agi)) * (this.heavy ? BET_RULES.attack : 1);
-    if (u.hero && (this.opts.sanity?.[u.hero.id] ?? 100) < 25 && this.rng() < HESITATE_CHANCE) {
+    if (u.hero && (this.opts.sanity?.[u.hero.id] ?? 100) < 25 && this.rng() < HESITATE_CHANCE * this.fear) {
       this.events.push({ type: 'hesitate', unit: u });
       return;
     }
@@ -824,6 +827,12 @@ export class BattleEngine {
     return target.timers.flank0 > this.fightT && target.timers.flank2 > this.fightT;
   }
 
+  /** Medo que sobra diante do chefe em campo, com o manual dele. */
+  private get fear() {
+    const b = this.opts.bestiary && this.boss;
+    return b && !b.dead ? fearLeft(this.opts.bestiary![b.monster as BossKind]) : 1;
+  }
+
   private roll(u: Unit, base: number, power: number, target: Unit, forceCrit: boolean) {
     const b = base === u.atk ? this.atkValue(u) : base;
     let dmg = b * power * (50 / (50 + this.defenseOf(target))) * randRange(this.rng, 0.9, 1.1);
@@ -833,6 +842,7 @@ export class BattleEngine {
     if (this.ambushed && this.follows(u, 'emboscada')) dmg *= AMBUSH.dmg;
     if (u.range > 30 && u.cell?.row === 2 && this.follows(u, 'conjuradores')) dmg *= CASTER_GUARD.atk;
     if (this.opts.intel && target.boss && u.side === 'hero') dmg *= this.opts.intel.dmgVsBoss;
+    if (target.boss && u.side === 'hero' && this.opts.bestiary) dmg *= 1 + MANUAL_DAMAGE * (this.opts.bestiary[target.monster as BossKind] ?? 0);
     if (this.surrounded(u, target)) dmg *= PINCER.surround;
     return { dmg: Math.max(1, dmg), crit };
   }

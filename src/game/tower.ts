@@ -1,6 +1,6 @@
 import { recordInfinite } from './infinite';
 import { betRewards, expeditionBet } from './bets';
-import { BETS } from '../data/bets';
+import { BETS, BET_FLOOR } from '../data/bets';
 import { INVESTIGATION, intelOf, intelText, investigate, startInvestigation } from './tactics/investigation';
 import { creditVictory } from './mythic';
 import { withTitleGold } from './titles';
@@ -19,7 +19,8 @@ import { floorMode } from '../data/floorModes';
 import { validPlan } from './formation';
 import { applyLimitBreaks } from './limitBreak';
 import { celebrateLobby } from './lobby';
-import { calmDown, wounded } from './sanity';
+import { SANITY, affectSanity, calmDown, wounded } from './sanity';
+import { bossOf, fearLeft, manualLevel, markBossSeen } from './bestiary';
 import { awayReason } from './availability';
 
 export const MAX_PARTY = 5;
@@ -134,6 +135,7 @@ export function startExpedition(state: GameState, floor: number, heroIds: string
 export function enterFloor(state: GameState): GameState {
   const e = state.expedition;
   if (e?.phase !== 'marching') return state;
+  if (!e.dungeon && !e.trial) state = markBossSeen(state, e.floor);
   if (e.dungeon || e.trial || floorMode(e.floor) !== 'investigacao') return setExpeditionPhase(state, 'battle');
   const party = state.heroes.filter((h) => e.heroIds.includes(h.id));
   return { ...state, expedition: { ...e, phase: 'investigacao', investigation: startInvestigation(party, e.floor, e.seed, e.plan?.doctrine) } };
@@ -156,6 +158,17 @@ export function endInvestigation(state: GameState, auto = false, now = Date.now(
 
 export function setExpeditionPhase(state: GameState, phase: 'marching' | 'battle'): GameState {
   return state.expedition ? { ...state, expedition: { ...state.expedition, phase } } : state;
+}
+
+/** Encarar um Administrador assusta. O Dossiê completo evita; o Manual Tático tira 1/3 por nível. */
+export const dreadOf = (state: GameState, floor: number, intel?: IntelKind) =>
+  isBossFloor(floor) && floor >= BET_FLOOR && intel !== 'completo' ? Math.round(SANITY.bossDread * fearLeft(manualLevel(state, bossOf(floor)))) || 0 : 0;
+
+function dreadBoss(state: GameState, floor: number, ids: string[], intel: IntelKind | undefined, now: number): GameState {
+  const loss = dreadOf(state, floor, intel);
+  if (!loss) return state;
+  const s = ids.reduce((acc, id) => affectSanity(acc, id, loss, now), state);
+  return addLog(s, `Ver um Administrador de perto custou ${-loss} de Sanidade a quem voltou.`, 'warn', now);
 }
 
 export function resolveExpedition(
@@ -233,6 +246,7 @@ export function resolveExpedition(
   };
 
   if (victory) s = recordInfinite(s, floor, exp.heroIds.map((id) => state.heroes.find((h) => h.id === id)?.name ?? '?'), now);
+  s = dreadBoss(s, floor, survivorIds, exp.intel, now);
   s = killHeroes(s, [...dead], { floor, witnessIds: survivorIds }, now);
   if (victory) s = celebrateLobby(s, exp.heroIds, dead.size, first, now);
   s = { ...s, lastResult: { ...result, relicIds: s.relics.slice(state.relics.length).filter((r) => dead.has(r.heroId)).map((r) => r.id) } };

@@ -63,6 +63,30 @@ export const BUILDINGS: Record<BuildingId, { rect: Rect; door: Point; slots: Poi
       { x: 384, y: 112 }, { x: 370, y: 128 }, { x: 347, y: 116 },
     ],
   },
+  carpentry: {
+    rect: { x: 87, y: 118, w: 34, h: 24 },
+    door: { x: 104, y: 146 },
+    slots: [
+      { x: 92, y: 149 }, { x: 105, y: 151 }, { x: 118, y: 149 },
+      { x: 127, y: 125 }, { x: 127, y: 138 }, { x: 129, y: 150 },
+    ],
+  },
+  mansion: {
+    rect: { x: 272, y: 82, w: 46, h: 30 },
+    door: { x: 294, y: 116 },
+    slots: [
+      { x: 278, y: 119 }, { x: 289, y: 122 }, { x: 301, y: 122 },
+      { x: 312, y: 119 }, { x: 284, y: 127 }, { x: 306, y: 127 },
+    ],
+  },
+  maze: {
+    rect: { x: 104, y: 255, w: 42, h: 28 },
+    door: { x: 150, y: 268 },
+    slots: [
+      { x: 152, y: 261 }, { x: 155, y: 272 }, { x: 151, y: 282 },
+      { x: 140, y: 288 }, { x: 126, y: 288 }, { x: 112, y: 288 },
+    ],
+  },
 };
 
 /** Praça dos duelos, entre a fogueira e a mureta da vila. */
@@ -99,7 +123,7 @@ export const BRIDGES: Rect[] = [
   { x: 152, y: 244, w: 28, h: 12 },
 ];
 
-export type WallKind = 'cerca' | 'cerquinha' | 'mureta' | 'muro' | 'vila' | 'roxa';
+export type WallKind = 'cerca' | 'cerquinha' | 'mureta' | 'muro' | 'vila' | 'roxa' | 'toras' | 'nobre' | 'escura';
 
 export interface Sector {
   kind: WallKind;
@@ -118,6 +142,9 @@ export const SECTORS: Record<BuildingId | 'vila', Sector> = {
   forge: { kind: 'muro', x0: 306, y0: 236, x1: 378, y1: 290, gates: [['o', 244, 274], ['n', 306, 320]] },
   kitchen: { kind: 'cerquinha', x0: 200, y0: 266, x1: 294, y1: 314, gates: [['n', 234, 294]] },
   alchemy: { kind: 'roxa', x0: 334, y0: 74, x1: 396, y1: 134, gates: [['o', 112, 134], ['s', 334, 352]] },
+  carpentry: { kind: 'toras', x0: 79, y0: 110, x1: 135, y1: 158, gates: [['l', 142, 158], ['s', 119, 135]] },
+  mansion: { kind: 'nobre', x0: 262, y0: 74, x1: 326, y1: 133, gates: [['o', 110, 133], ['s', 262, 276]] },
+  maze: { kind: 'escura', x0: 97, y0: 251, x1: 162, y1: 294, gates: [['n', 138, 162], ['l', 251, 272]] },
   vila: { kind: 'vila', x0: 194, y0: 146, x1: 290, y1: 242, gates: [['n', 226, 250], ['s', 228, 254], ['l', 190, 242], ['o', 182, 202]] },
 };
 
@@ -140,6 +167,9 @@ export const PATHS: [number, number][][] = [
   [[BONFIRE.x, BONFIRE.y], [241, 234], [246, 260], [268, 270], [268, 280]],
   [[BONFIRE.x, BONFIRE.y], [276, 225], [323, 262]],
   [[234, 262], [204, 254], [166, 250], [128, 244], [106, 212]],
+  [[139, 189], [147, 176], [144, 163], [129, 149]],
+  [[242, 112], [256, 124], [276, 127], [294, 118]],
+  [[148, 247], [152, 257], [150, 266]],
 ];
 
 /** Centro do rio na altura `y` (preso às pontas do leito). */

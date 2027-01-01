@@ -1,3 +1,4 @@
+import { perceptionOf } from '../../game/perception';
 import { IconText, StarCount } from '../ui/IconText';
 import { useState } from 'react';
 import { PromotionChamber } from '../chambers/PromotionChamber';
@@ -97,6 +98,8 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
                 </div>
               ))}
             </div>
+
+            <p className="flex items-center gap-1.5 text-xs text-slate-300" title="Acha pistas e desarma armadilhas nas Investigações. Sobe com o nível e no Labirinto."><Icon name="eye" className="text-teal-300" /> Percepção <span className="font-mono text-slate-100">{Math.floor(perceptionOf(hero))}</span></p>
 
             <section>
               <div className="label mb-1">Traços</div>

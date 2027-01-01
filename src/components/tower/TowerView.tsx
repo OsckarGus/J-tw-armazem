@@ -10,7 +10,7 @@ import { PartyPicker } from './PartyPicker';
 import { heroPower as power } from '../../game/heroes';
 import { forecastColor, useForecast } from './useForecast';
 import { withTitleGold } from '../../game/titles';
-import { MAX_PARTY, MIN_ENERGY, canJoin, floorRewards, floorScale, floorThreat, upgradeTarget } from '../../game/tower';
+import { dreadOf, MAX_PARTY, MIN_ENERGY, canJoin, floorRewards, floorScale, floorThreat, upgradeTarget } from '../../game/tower';
 import { BUILDING_INFO } from '../../game/simulation';
 import { battleOptionsFor } from '../../game/battleOptions';
 import { LORE_MAX_FLOOR, chapterOf, isBossFloor, loreFor } from '../../game/towerLore';
@@ -49,6 +49,7 @@ export function TowerView() {
   // a grade guarda a casa de quem já passou por ela; para a batalha vai só o grupo atual
   const plan: BattlePlan = { ...draft, formation: draft.formation && arrange(partyHeroes, draft.formation) };
   const mode = floorMode(floor);
+  const dread = dreadOf(state, floor, state.intel?.floor === floor ? state.intel.kind : undefined);
   const kind = floorKind(floor);
   const intel = state.intel?.floor === floor ? state.intel.kind : undefined;
   const forecast = useForecast(partyHeroes, floor, { ...battleOptionsFor(state, party, tacticFor(state, floor, party), plan), ...(mode ? { mode } : {}), ...(mode === 'investigacao' ? { ambush: true } : {}), ...(intel ? { intel: INTEL[intel] } : {}) });
@@ -124,7 +125,7 @@ export function TowerView() {
               <p className="text-sm text-slate-400">{floorThreat(floor)}</p>
               <p className={`mt-1 max-w-xl text-xs ${KIND_LOOK[kind].color}`}><Icon name={KIND_LOOK[kind].icon} size={11} /> <b>{KIND_INFO[kind].name}.</b> {KIND_INFO[kind].desc}</p>
               {intel && <p className="mt-1 text-xs text-emerald-300"><Icon name="scroll" size={11} /> Dossiê {intel} pronto: {intelText(intel)}. Vale para a próxima tentativa.</p>}
-              {floor >= BET_FLOOR && <p className="mt-1 max-w-xl text-xs text-emerald-300"><Icon name="crown" size={11} /> <b>Aposta dos Administradores</b> {isBossFloor(floor) ? 'certa' : mode === 'investigacao' ? 'possível, só se houver emboscada' : 'possível (40%)'}: uma regra revelada no início da luta. Vencer paga Ouro ×1,5, Gemas e Pedras de Alma.</p>}
+              {floor >= BET_FLOOR && <p className="mt-1 max-w-xl text-xs text-emerald-300"><Icon name="crown" size={11} /> <b>Aposta dos Administradores</b> {isBossFloor(floor) ? 'certa' : mode === 'investigacao' ? 'possível, só se houver emboscada' : 'possível (40%)'}: uma regra revelada no início da luta. Vencer paga Ouro ×1,5, Gemas e Pedras de Alma.{dread < 0 && ` Encarar o chefe custa ${-dread} de Sanidade a cada herói.`}</p>}
               {isBossFloor(floor) && <p className="mt-1 text-xs text-red-300"><Icon name="skull" size={11} /> {chapterOf(floor).bossDesc}</p>}
             </div>
             <div className="text-right font-mono text-xs">
