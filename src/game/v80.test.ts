@@ -90,6 +90,29 @@ describe('B: tutorial da Isel', () => {
     expect(act(s, { type: 'TUTORIAL', step: 'next' }).currency.gems).toBe(gems + 10);
   });
 
+  it('a primeira subida do tutorial não mata: quem cai volta exausto e fora do Memorial', () => {
+    const [h] = party(1, 1, 1);
+    let s = act(createInitialState(NOW), { type: 'DIAGNOSE', answers });
+    s = { ...s, heroes: [h], tutorial: { ...s.tutorial, step: 'andar1' } };
+    s = act(s, { type: 'START_EXPEDITION', floor: 1, heroIds: [h.id] });
+    expect(s.expedition!.guided).toBe(true);
+    expect(step(s)).toBe('fim');
+    const r = resolveExpedition(s, 'defeat', [h.id], false, NOW);
+    expect(r.heroes[0]).toMatchObject({ alive: true, energy: 0 });
+    expect([r.memorial.length, r.relics.length, r.lastResult!.deadIds, r.lastResult!.exhaustedIds, r.lastResult!.guided]).toEqual([0, 0, [], [h.id], true]);
+    expect(r.log.some((l) => l.text.includes('A Isel puxou'))).toBe(true);
+    // a segunda subida já é de verdade
+    const again = startExpedition({ ...r, heroes: r.heroes.map((x) => ({ ...x, energy: 100 })) }, 1, [h.id], undefined, NOW);
+    expect(again.expedition!.guided).toBeUndefined();
+    expect(resolveExpedition(again, 'defeat', [h.id], false, NOW).heroes[0].alive).toBe(false);
+  });
+
+  it('sem tutorial ativo, no replay ou em outro andar, a subida não é protegida', () => {
+    const [h] = party(1, 10, 2);
+    const on = (t: Partial<GameState['tutorial']>, floor = 1) => startExpedition(withHeroes([h], { tutorial: { ...createInitialState(NOW).tutorial, active: true, step: 'andar1', ...t }, tower: { unlocked: 5, bestCleared: 4, clears: 4 } }), floor, [h.id], undefined, NOW).expedition!.guided;
+    expect([on({}), on({ replay: true }), on({ active: false }), on({ step: 'grade' }), on({}, 2)]).toEqual([true, undefined, undefined, undefined, undefined]);
+  });
+
   it('rever: sem condição e sem Gemas; pular encerra', () => {
     let s = act({ ...createInitialState(NOW), tutorial: veteranTutorial() }, { type: 'TUTORIAL', step: 'replay' });
     for (const t of TUTORIAL_STEPS) {

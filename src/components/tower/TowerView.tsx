@@ -3,6 +3,7 @@ import { infiniteOpen } from '../../game/infinite';
 import { BET_FLOOR } from '../../data/bets';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
+import { guidedClimb } from '../../game/tutorial';
 import { KIND_INFO, floorKind, floorMode, type FloorKind } from '../../data/floorModes';
 import { INTEL, intelText } from '../../game/tactics/investigation';
 import { DungeonsPanel } from '../dungeons/DungeonsPanel';
@@ -147,9 +148,15 @@ export function TowerView() {
             <span className="chip py-1 text-cyan-300">XP {rewards.xp}</span>
             {first && <span className="chip py-1 text-emerald-300">1ª vitória: {BUILDING_INFO[upgradeTarget(floor)].name} +1 nível</span>}
           </div>
-          <p className="mt-3 rounded-md border border-red-900/60 bg-red-950/30 px-3 py-2 text-xs text-red-300">
-            <Icon name="cross" size={10} /> Morte permanente: quem chega a 0 de HP não volta. Pouca energia, menos HP na entrada.
-          </p>
+          {guidedClimb(state, floor) ? (
+            <p className="mt-3 rounded-md border border-emerald-800/60 bg-emerald-950/30 px-3 py-2 text-xs text-emerald-200">
+              Primeira subida com a Isel: quem cair volta exausto, sem morrer. Só desta vez; depois, a morte é permanente.
+            </p>
+          ) : (
+            <p className="mt-3 rounded-md border border-red-900/60 bg-red-950/30 px-3 py-2 text-xs text-red-300">
+              <Icon name="cross" size={10} /> Morte permanente: quem chega a 0 de HP não volta. Pouca energia, menos HP na entrada.
+            </p>
+          )}
         </div>
 
         <div className="panel p-3">

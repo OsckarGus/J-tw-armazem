@@ -328,6 +328,8 @@ export interface Expedition {
   redPortal?: boolean;
   /** Prova de Promoção (V7.0): o herói luta sozinho, com o custo já pago. */
   trial?: { heroId: string; toRarity: Rarity };
+  /** Primeira subida do tutorial (V8.0): a Isel puxa quem cair, ninguém morre. */
+  guided?: boolean;
 }
 
 /** Recompensa de batalhas e operações. O XP é por herói. */
@@ -359,6 +361,8 @@ export interface ExpeditionResult {
   exhaustedIds?: string[];
   /** A Masmorra virou Portal Vermelho: quem caiu voltou com Ferida Grave. */
   redPortal?: boolean;
+  /** Primeira subida do tutorial: quem caiu foi salvo pela Isel. */
+  guided?: boolean;
 }
 
 export interface PersonalMission {

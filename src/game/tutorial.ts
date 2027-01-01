@@ -48,5 +48,8 @@ export function advanceTutorial(s: GameState, now = Date.now()): GameState {
   return addLog({ ...end, currency: { ...end.currency, gems: end.currency.gems + TUTORIAL_GEMS } }, `Isel deixou ${TUTORIAL_GEMS} Gemas na sua mão. "Não acostume."`, 'success', now);
 }
 
+/** A primeira subida do tutorial (passo `andar1`, Andar 1) é protegida: quem cair volta exausto, sem morrer. */
+export const guidedClimb = (s: GameState, floor: number) => floor === 1 && !!s.tutorial?.active && !s.tutorial.replay && s.tutorial.step === 'andar1';
+
 /** A grade 3×3 apareceu na tela da Torre com alguém nela. */
 export const gridSeen = (s: GameState): GameState => (s.tutorial.active && !s.tutorial.replay && s.tutorial.step === 'grade' ? nextStep(s) : s);
