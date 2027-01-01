@@ -19,13 +19,32 @@ npm run build      # tsc -b (inclui os testes) + vite build: deve terminar sem e
 ## Regras de trabalho (obrigatórias)
 1. **Nunca faça commit nem push na `main`.** Todo push na `main` publica o jogo no ar automaticamente
    (`.github/workflows/deploy.yml`). Trabalhe num branch novo e abra um Pull Request para a `main`.
-2. **Não toque** nos branches `backup-v3` … `backup-v7` nem nas tags `v3.0.0` … `v7.0.0` (backups congelados).
+2. **Não toque** nos branches `backup-v3` … `backup-v8` nem nas tags `v3.0.0` … `v8.0.0` (backups congelados).
 3. **Não edite** `.github/workflows/` sem pedido explícito do dono do repositório.
 4. Antes de abrir o PR: `npm test` e `npm run build` limpos. Não desative nem apague testes para passar.
    Se uma mudança intencional alterar um resultado esperado, atualize o teste e explique no PR.
 5. Mudanças pequenas e modulares. Não reescreva arquivos inteiros se puder alterar um trecho.
 6. Textos de interface e comentários em **português do Brasil**.
 7. Suba `version` no `package.json` a cada versão (aparece no terminal do Jarvis via `src/version.ts`).
+
+## Regras da V9.0 (obrigatórias a partir desta versão)
+1. **Versão e save:** `package.json` 9.0.0 e `SAVE_VERSION = 10`. Migração em `normalizeState` 100% determinística; nenhum
+   save antigo (v1–v9) pode deixar de abrir nem perder herói, nível, item ou memória.
+2. **Migração não mexe dentro dos objetos antigos.** Os testes da V6–V8 comparam com `toEqual`: `currency`, `inventory`,
+   `tower`, `memorial`, `bonds`, `missions`, `gacha`, `powers`, `settings`, `relics`, `items`, `forge`, `personalMissions`,
+   `dungeons`, `operations`, `island`, `codex`, `discipline`, `master`. Campo novo vai numa chave nova no topo, nos heróis
+   ou no `lobby`.
+3. **Testes:** `v60.regression.test.ts` é intocável. Testes antigos (`core`, `v21` … `v80`, `doctrineBench`, visuais) não
+   podem ser apagados nem afrouxados; a única exceção é a lista fechada da seção 0 de `docs/spec/v9.0-prompt-claude-code.md`
+   (testes que gravaram necromancia ou a subida protegida). Comparação com o número da versão usa `SAVE_VERSION`.
+   `npm test` e `npm run build` verdes antes de qualquer PR.
+4. **Tolerância zero com invenções fora de *Pick Me Up, Infinite Gacha*:**
+   - sem necromancia: ninguém volta dos mortos (herói ou monstro); morto não vira eco, espírito que luta ou cópia;
+   - sem "negociar", loja ou mercador dentro dos andares da Torre;
+   - **na Torre, quem cai morre para sempre, sem exceção** (nem no tutorial). Masmorras Diárias (sem morte), Portal
+     Vermelho (Ferida Grave) e Operações (morte permanente) seguem suas regras porque não são a Torre.
+5. **7★ não Desperto trava no Nv.80.** Só a História Pessoal (Despertar) leva o teto a 100.
+6. Aparência nova sai de `hashString(hero.id)`. Nunca mude `generateHero` nem acrescente `TraitId`.
 
 ## Mapa do código
 ```
@@ -126,6 +145,7 @@ src/
 - Sem `tactic`, a Torre deve dar o mesmo resultado da V4.0 (impressões digitais em `v50.test.ts`).
 
 ## Documentação
-Especificações de cada versão em `docs/spec/`. A versão atual é a V8.0, em `docs/spec/v8.0.md`.
+Especificações de cada versão em `docs/spec/`. **Tarefa atual: V9.0, em `docs/spec/v9.0-prompt-claude-code.md`** (branch
+`v9.0-edicao-suprema`). A V8.0 está em `docs/spec/v8.0.md`.
 A V7 está em `docs/spec/v7.0.md`, a V6 em `docs/spec/v6.0.md`, a V5 em `docs/spec/v5.0.md` e a V4 em
 `docs/spec/v4.0.md` (os pedidos originais são os `*-prompt-claude-code.md`, na mesma pasta).
