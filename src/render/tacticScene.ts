@@ -1,7 +1,8 @@
+import { drawIcon, type IconName } from './icons';
 import type { Hero } from '../types';
 import { CHAPTER_MONSTERS } from '../data/monsters';
 import type { SiegeRole, SiegeWave } from '../game/tactics/siege';
-import { MAX_ALERT, STEALTH_ZONES, type StealthRun } from '../game/tactics/stealth';
+import { MAX_ALERT, STEALTH_ZONES } from '../game/tactics/stealth';
 import { chapterIndexOf } from '../game/towerLore';
 import { FOOT, HEROIC_SCALE, attackFrame, castFrame, gearOf, heroSprite, silhouette, type Anim } from './heroSprite';
 import { monsterSprite } from './monsterSprite';
@@ -46,20 +47,32 @@ function sprite(ctx: Ctx, h: Hero, x: number, y: number, anim: Anim, t: number, 
   ctx.restore();
 }
 
-const ZONE = TACTIC_W / (STEALTH_ZONES + 0.6);
+/** O que a cena precisa saber do percurso (Reconhecimento ou Investigação). */
+type StealthView = { steps: { success: boolean }[]; alert: number; detected: boolean };
 
 export class StealthScene {
   private t = 0;
   private x = 14;
   private flash = 0;
   private seen = 0;
-  private bg = bake((c) => {
+  private zones: number;
+  private gap: number;
+  private bg: HTMLCanvasElement;
+
+  /** `marks`: ícone de cada setor; sem eles, são as 5 zonas do Reconhecimento. */
+  constructor(private heroes: Hero[], private marks: IconName[] = []) {
+    this.zones = marks.length || STEALTH_ZONES;
+    this.gap = TACTIC_W / (this.zones + 0.6);
+    this.bg = this.corridor();
+  }
+
+  private corridor = () => bake((c) => {
     px(c, 0, 0, TACTIC_W, TACTIC_H, '#10142a');
     for (let y = 4; y < FLOOR - 8; y += 9) for (let x = (y % 2) * 9; x < TACTIC_W; x += 18) px(c, x, y, 17, 8, (x * 7 + y * 3) % 5 ? '#1a2040' : '#1f274c');
     px(c, 0, FLOOR - 8, TACTIC_W, TACTIC_H, '#0c1022');
     for (let x = 0; x < TACTIC_W; x += 16) px(c, x, FLOOR - 8, 15, 5, '#262e57');
-    for (let i = 0; i < STEALTH_ZONES; i++) {
-      const x = 30 + i * ZONE;
+    for (let i = 0; i < this.zones; i++) {
+      const x = 30 + i * this.gap;
       // janela gradeada com luar, coluna e caixotes que servem de esconderijo
       px(c, x + 16, 14, 14, 18, '#38508f');
       px(c, x + 17, 15, 12, 16, '#6f8fd6');
@@ -74,9 +87,7 @@ export class StealthScene {
     }
   });
 
-  constructor(private heroes: Hero[]) {}
-
-  draw(ctx: Ctx, dt: number, run: StealthRun) {
+  draw(ctx: Ctx, dt: number, run: StealthView) {
     this.t += dt;
     if (run.steps.length !== this.seen) {
       const last = run.steps[run.steps.length - 1];
@@ -84,12 +95,16 @@ export class StealthScene {
       if (last && !last.success) this.flash = 1.2;
     }
     this.flash = Math.max(0, this.flash - dt);
-    const target = 14 + run.steps.length * ZONE - (run.detected ? ZONE * 0.5 : 0);
+    const target = 14 + run.steps.length * this.gap - (run.detected ? this.gap * 0.5 : 0);
     const moving = target - this.x > 1;
     if (moving) this.x = Math.min(target, this.x + dt * 38);
     begin(ctx, this.bg);
     const suspicion = run.alert / MAX_ALERT;
-    for (let i = 0; i < STEALTH_ZONES; i++) this.guard(ctx, 62 + i * ZONE, i, suspicion, run);
+    this.marks.forEach((m, i) => {
+      const step = run.steps[i];
+      drawIcon(ctx, m, Math.round(36 + i * this.gap), 40, !step ? '#64748b' : step.success ? '#34d399' : '#f87171');
+    });
+    for (let i = 0; i < this.zones; i++) this.guard(ctx, 62 + i * this.gap, i, suspicion, run);
     this.heroes.slice(0, 5).forEach((h, i) => sprite(ctx, h, this.x - i * 9 + (this.heroes.length - 1) * 4, FLOOR + 3 + (i % 2) * 5, moving ? 'walk' : 'idle', this.t + i * 0.1, undefined, !run.detected));
     if (this.flash > 0) {
       ctx.fillStyle = `rgba(239,68,68,${0.22 * Math.min(1, this.flash)})`;
@@ -98,7 +113,7 @@ export class StealthScene {
     ctx.restore();
   }
 
-  private guard(ctx: Ctx, x: number, i: number, suspicion: number, run: StealthRun) {
+  private guard(ctx: Ctx, x: number, i: number, suspicion: number, run: StealthView) {
     const alarmed = run.detected || (this.flash > 0 && i === run.steps.length - 1);
     const dir = Math.sin(this.t * 0.7 + i * 1.9);
     const y = FLOOR - 26;

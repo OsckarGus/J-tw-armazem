@@ -32,6 +32,7 @@ export function BattleView() {
   const [hud, setHud] = useState<HudUnit[]>([]);
   const [phase, setPhase] = useState('advance');
   const [confirmFlee, setConfirmFlee] = useState(false);
+  const [trapped, setTrapped] = useState(!!exp.ambush);
   const [orderCd, setOrderCd] = useState(0);
   /** Escolhendo quem a ordem Proteger vai cobrir. */
   const [choosing, setChoosing] = useState(false);
@@ -48,7 +49,7 @@ export function BattleView() {
   useEffect(() => {
     const eng = engineRef.current!;
     const ctx = canvasRef.current!.getContext('2d')!;
-    const renderer = new DungeonRenderer(eng, stateRef.current.settings.graphics, exp.redPortal ? 'PORTAL VERMELHO: NÃO HÁ SAÍDA' : battleTitle(exp), !!exp.trial, !!exp.redPortal);
+    const renderer = new DungeonRenderer(eng, stateRef.current.settings.graphics, exp.redPortal ? 'PORTAL VERMELHO: NÃO HÁ SAÍDA' : exp.ambush ? `ANDAR ${exp.floor}: EMBOSCADA` : battleTitle(exp), !!exp.trial, !!exp.redPortal);
     let raf = 0;
     let last = performance.now();
     let endT = 0;
@@ -71,6 +72,7 @@ export function BattleView() {
         setHud(eng.heroes.map((u) => ({ id: u.hero!.id, name: u.name, hp: u.hp, max: u.maxHp, dead: u.dead })));
         setPhase(eng.phase);
         setOrderCd(eng.orderCd);
+        setTrapped(eng.trapped);
       }
       if (eng.done) {
         endT += real;
@@ -122,7 +124,7 @@ export function BattleView() {
               <button className="btn px-2 py-1 text-xs" onClick={() => setConfirmFlee(false)}>Continuar</button>
             </>
           ) : (
-            <button className="btn btn-danger px-2 py-1 text-xs" disabled={done} onClick={() => setConfirmFlee(true)}><Icon name="back" size={11} /> Recuar</button>
+            <button className="btn btn-danger px-2 py-1 text-xs" disabled={done || trapped} title={trapped ? 'Emboscada: nos primeiros 10 s não há para onde recuar' : undefined} onClick={() => setConfirmFlee(true)}><Icon name="back" size={11} /> Recuar</button>
           )}
         </div>
       </div>

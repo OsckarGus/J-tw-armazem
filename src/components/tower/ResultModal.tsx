@@ -1,3 +1,4 @@
+import { intelText } from '../../game/tactics/investigation';
 import { StarCount } from '../ui/IconText';
 import { useState } from 'react';
 import { useGame } from '../../store/GameProvider';
@@ -75,6 +76,7 @@ export function ResultModal() {
             <ItemChips bag={r.rewards.items} prefix="+" names />
           </div>
         )}
+        {r.intel && <p className="mt-1 text-sm text-indigo-200">Ninguém viu o grupo. Dossiê {r.intel}: {intelText(r.intel)}.</p>}
         {r.firstClear && <p className="mt-2 text-sm text-emerald-300">Primeira conquista! Andar {r.floor + 1} desbloqueado.</p>}
         {r.upgraded && <p className="text-sm text-amber-200">{BUILDING_INFO[r.upgraded].name} subiu para o nível {state.island.buildings[r.upgraded]}.</p>}
 

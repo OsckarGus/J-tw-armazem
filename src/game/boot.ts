@@ -1,3 +1,4 @@
+import { endInvestigation } from './tower';
 import type { GameState } from '../types';
 import { advanceTime } from './simulation';
 import { resolveOperations } from './operations/operations';
@@ -71,6 +72,8 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
     s = addLog(s, `Bem-vindo de volta. Você ficou fora por ${formatAway(summary.minutes)}.${parts.length ? ` Na ilha: ${parts.join(', ')}.` : ' A ilha esteve tranquila.'}`, 'system', now);
   }
 
+  // Investigação interrompida: se não tinha acabado limpa, conta como descoberta.
+  s = endInvestigation(s, true, now);
   if (s.expedition?.phase === 'battle') {
     const party = s.heroes.filter((h) => awayReason(s, h.id) === 'torre');
     const r = simulateBattle(party, s.expedition.floor, s.expedition.seed, battleOptionsFor(s, s.expedition.heroIds));

@@ -22,6 +22,7 @@ const SCENARIOS: Scenario[] = [
   { name: 'Chefe', floor: 20, rarity: 4, level: 30, difficulty: 'normal' },
   { name: 'Extração', floor: 13, rarity: 4, level: 22, difficulty: 'pesadelo', mode: 'extracao' },
   { name: 'Escolta', floor: 17, rarity: 4, level: 28, difficulty: 'pesadelo', mode: 'escolta' },
+  { name: 'Cerco', floor: 18, rarity: 4, level: 28, difficulty: 'pesadelo', mode: 'cerco' },
 ];
 
 const rate = (s: Scenario, doctrine?: DoctrineId) => {
@@ -50,6 +51,4 @@ describe('doutrinas em equilíbrio', () => {
       expect(table.some((row) => row[k] > row[0] && Math.max(...row) - row[k] <= 5), `${d}\n${shown}`).toBe(true);
     }
   });
-
-  it.todo('Cerco, Andar 18 (Etapa C)');
 });

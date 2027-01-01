@@ -8,7 +8,7 @@ import { Particles } from './particles';
 import { ARENA_H, ARENA_W, BiomeScenery } from './biomes';
 import { CHAPTERS } from '../game/towerLore';
 import { shade } from './palette';
-import { artifactSprite, exitSprite, survivorSprite } from './floorModeProps';
+import { artifactSprite, exitSprite, barricadeSprite, survivorSprite } from './floorModeProps';
 import { depthScale, snapScale } from './projection';
 import { ELEMENT_FX, elementOf, type Element } from './elements';
 import { LightLayer, prefersReducedMotion, type GraphicsQuality } from './lighting';
@@ -436,7 +436,8 @@ export class DungeonRenderer {
       const blink = !u.dead && (this.t + u.formX) % 3.7 < 0.12;
       spr = heroSprite(u.hero.appearance, u.hero.heroClass, { size: 'heroic', anim, frame, blink, gray: u.dead && u.deathT > 0.15, gear: gearOf(u.hero) });
     } else if (u.ally) {
-      spr = survivorSprite(walking ? Math.floor(u.walkT / 0.16) : 0);
+      const left = u.hp / u.maxHp;
+      spr = this.eng.siege ? barricadeSprite(left > 0.66 ? 0 : left > 0.33 ? 1 : 2) : survivorSprite(walking ? Math.floor(u.walkT / 0.16) : 0);
     } else if (u.echo) {
       spr = heroSprite(u.echo.appearance, u.echo.heroClass, { size: 'heroic', anim, frame, gray: true });
     } else {
@@ -639,7 +640,7 @@ export class DungeonRenderer {
   }
 
   private lossText() {
-    if (this.eng.ally?.dead) return 'O Sobrevivente Ferido não resistiu';
+    if (this.eng.ally?.dead) return this.eng.siege ? 'A Barricada caiu' : 'O Sobrevivente Ferido não resistiu';
     if (this.eng.collapseT === 0) return 'A saída desabou';
     return this.trial ? 'A Torre cobrou o preço' : this.red ? 'O grupo volta gravemente ferido' : this.title ? 'O grupo volta exausto' : 'O grupo foi aniquilado';
   }

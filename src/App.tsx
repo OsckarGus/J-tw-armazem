@@ -1,3 +1,4 @@
+import { InvestigationView } from './components/tower/InvestigationView';
 import { FairyGuide } from './components/tutorial/FairyGuide';
 import { useEffect, useLayoutEffect } from 'react';
 import { useGame } from './store/GameProvider';
@@ -60,9 +61,10 @@ export default function App() {
       </main>
       {guide && <FairyGuide />}
       {heroId && <HeroCard heroId={heroId} onClose={() => openHero(null)} />}
+      {state.expedition?.phase === 'investigacao' && <InvestigationView />}
       {state.expedition?.phase === 'battle' && <BattleView />}
       {state.lastResult && !state.expedition && <ResultModal />}
-      {report && !state.lastResult && state.expedition?.phase !== 'battle' && !heroId && <OperationReportModal key={report.id} report={report} />}
+      {report && !state.lastResult && !state.expedition && !heroId && <OperationReportModal key={report.id} report={report} />}
     </div>
   );
 }

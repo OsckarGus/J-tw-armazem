@@ -74,3 +74,28 @@ export const exitSprite = () => keep('saida', () => {
   p.rect(18, 19, 16, 65, '#e0f2fe');
   return p.outline('#111827');
 });
+
+/** Barricada do Cerco: caixotes, tábuas e estacas. Racha conforme perde vida (0 inteira, 2 quase no chão). */
+export const barricadeSprite = (damage: 0 | 1 | 2) => keep(`barricada${damage}`, () => {
+  const p = new Pix(38, 48);
+  const WOOD = ['#5b3a1e', '#7a5230', '#96683f'];
+  for (const [x, y, w, h] of [[3, 28, 16, 17], [18, 30, 17, 15], [9, 13, 18, 16]]) {
+    if (damage === 2 && y === 13) continue;
+    p.rect(x, y, w, h, WOOD[1]);
+    p.rect(x, y, w, 2, WOOD[2]);
+    p.rect(x, y + h - 2, w, 2, WOOD[0]);
+    p.rect(x, y, 2, h, WOOD[0]);
+    p.rect(x + w - 2, y, 2, h, WOOD[0]);
+    for (let i = 3; i < Math.min(w, h) - 3; i++) p.rect(x + i, y + i, 2, 1, WOOD[0]);
+  }
+  for (const [x, top] of [[1, 18], [30, 14], [34, 24]]) {
+    const cut = damage * 5;
+    p.rect(x, top + cut, 3, 46 - top - cut, '#8a6a45');
+    p.rect(x + 1, top - 3 + cut, 1, 3, '#d6c19c');
+  }
+  p.rect(0, 33, 38, 3, '#a97a45');
+  p.rect(0, 36, 38, 1, '#5b3a1e');
+  for (const x of [5, 19, 32]) p.rect(x, 34, 1, 1, '#e5e7eb');
+  if (damage) for (let i = 0; i < 7; i++) p.rect(21 - (i % 3) * 2, 15 + i * 4, 2, 4, '#2b1a0d');
+  return p.outline('#17110b');
+});

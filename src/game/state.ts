@@ -60,6 +60,7 @@ export function createInitialState(now = Date.now()): GameState {
     powers: { lastUsed: {} },
     lobby: initialLobby(),
     tutorial: freshTutorial(),
+    intel: null,
     dungeons: { day: '', runs: {}, best: {} },
     penalty: null,
     discipline: { log: {}, names: {}, lastClosedDay: null, monthsClosed: [] },
@@ -167,6 +168,7 @@ export function normalizeState(raw: Partial<GameState>, now = Date.now()): GameS
     // Quem já jogava começa a contar os dias sem penalidade a partir de agora
     discipline: { ...base.discipline, ...raw.discipline, ...(raw.discipline?.lastClosedDay ? { penaltySince: raw.discipline.penaltySince ?? dayKey(now) } : {}) },
     tutorial: raw.tutorial ?? (raw.master?.diagnosedAt ? veteranTutorial() : freshTutorial()),
+    intel: raw.intel ?? null,
     penalty: raw.penalty ?? null,
     tactic: raw.tactic ?? null,
     operations: { active: (raw.operations?.active ?? []).map(withGifts), reports: (raw.operations?.reports ?? []).map(withItems) },

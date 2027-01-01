@@ -1,8 +1,8 @@
 import { advanceTutorial, gridSeen, replayTutorial, skipTutorial, tutorialTick } from '../game/tutorial';
 import type { HeroTitleId, MasterTitleId } from '../data/titles';
-import { equipHeroTitle, equipMasterTitle } from '../game/titles';
+import { checkTitles, equipHeroTitle, equipMasterTitle } from '../game/titles';
 import { stepPenalty, type PenaltyStep } from '../game/penalty';
-import type { BuildingId, ExpeditionResult, GameState, GiftItem, Hero, BattlePlan, ItemQuality, LimitBreak, MonumentId, Pillar, PowerId, SummonSource, TacticResult } from '../types';
+import type { BuildingId, ExpeditionResult, GameState, GiftItem, Hero, BattlePlan, ItemQuality, LimitBreak, MonumentId, Pillar, PowerId, SectorChoice, SummonSource, TacticResult } from '../types';
 import { cancelBrew, startBrew } from '../game/alchemy';
 import { evolveBuilding, prepareBanquet, serveBanquet } from '../game/buildings';
 import type { ItemId } from '../data/items';
@@ -19,7 +19,7 @@ import { applyDiagnosis, type Answers } from '../game/master';
 import { completeMission, ensureDailyMissions, pauseTimer, resetTimer, startTimer } from '../game/missions';
 import { applySummon } from '../game/gacha';
 import { advanceTime, assignTask, cancelTask, feedHero, readTome } from '../game/simulation';
-import { setExpeditionPhase, startExpedition } from '../game/tower';
+import { endInvestigation, enterFloor, investigateSector, startExpedition } from '../game/tower';
 import { addLog } from '../game/jarvis';
 import { markReportSeen, sendGift, startOperation } from '../game/operations/operations';
 import { beginTactic, finishTactic, tacticFor } from '../game/tactics/tactics';
@@ -53,6 +53,8 @@ export type Action =
   | { type: 'OPERATION_GIFT'; id: string; item: GiftItem; targetId: string | null }
   | { type: 'OPERATION_SEEN'; id: string }
   | { type: 'EXPEDITION_BATTLE' }
+  /** Sem `choice`: encerra o mapa (ou abandona, o que conta como descoberto). */
+  | { type: 'INVESTIGATE'; choice: SectorChoice | null }
   | { type: 'RESOLVE_EXPEDITION'; outcome: ExpeditionResult['outcome']; deadIds: string[]; lowHpIds: string[]; limitBreaks?: LimitBreak[]; clutchIds?: string[] }
   | { type: 'CLEAR_RESULT' }
   | { type: 'START_TRIAL'; heroId: string }
@@ -138,7 +140,9 @@ function apply(state: GameState, action: Exclude<Action, { type: 'LOAD' }>): Gam
     case 'OPERATION_SEEN':
       return markReportSeen(state, action.id);
     case 'EXPEDITION_BATTLE':
-      return setExpeditionPhase(state, 'battle');
+      return enterFloor(state);
+    case 'INVESTIGATE':
+      return action.choice ? investigateSector(state, action.choice) : checkTitles(endInvestigation(state, false, now), now);
     case 'RESOLVE_EXPEDITION':
       return resolveBattle(state, action.outcome, action.deadIds, false, now, action.lowHpIds, action.limitBreaks, action.clutchIds);
     case 'CLEAR_RESULT':

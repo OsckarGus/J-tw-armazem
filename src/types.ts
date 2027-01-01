@@ -161,6 +161,8 @@ export interface Hero {
   /** Fragmentos do mundo natal já recuperados (um por promoção). */
   memories: number;
   hiddenPassives: string[];
+  /** Percepção, de 0 a 100 (V8.0). */
+  perception?: number;
   createdAt: number;
   diedAt?: number;
 }
@@ -263,12 +265,48 @@ export interface LimitBreak {
   skillId: string | null;
 }
 
+// ---------------------------------------------------------------- Investigação (V8.0)
+
+export type Sector = 'patrulha' | 'armadilha' | 'arquivo' | 'sentinela';
+export type SectorChoice = 'esgueirar' | 'desarmar' | 'investigar' | 'avancar';
+export interface InvestigationStep {
+  choice: SectorChoice;
+  success: boolean;
+  /** Alerta somado neste setor. */
+  alert: number;
+}
+export interface InvestigationRun {
+  floor: number;
+  seed: number;
+  sectors: Sector[];
+  stealth: number;
+  perception: number;
+  int: number;
+  /** Alerta extra por setor (berserkers e grupo grande). */
+  noise: number;
+  /** Doutrina: Emboscada abafa, Falange faz barulho. */
+  alertMult: number;
+  alert: number;
+  steps: InvestigationStep[];
+  clues: number;
+  traps: number;
+  detected: boolean;
+  done: boolean;
+}
+export type IntelKind = 'parcial' | 'completo';
+
 export interface Expedition {
   floor: number;
   heroIds: string[];
   seed: number;
   startedAt: number;
-  phase: 'marching' | 'battle';
+  phase: 'marching' | 'investigacao' | 'battle';
+  /** Andar de Investigação em curso (V8.0). */
+  investigation?: InvestigationRun;
+  /** O grupo foi descoberto: a batalha começa em emboscada. */
+  ambush?: boolean;
+  /** Dossiê gasto nesta tentativa contra o chefe. */
+  intel?: IntelKind;
   tactic?: TacticResult;
   plan?: BattlePlan;
   /** Masmorra Diária: `floor` é o andar equivalente. */
@@ -295,6 +333,8 @@ export interface ExpeditionResult {
   rewards: Rewards;
   relicIds: string[];
   firstClear: boolean;
+  /** Andar de Investigação vencido sem luta: o Dossiê conquistado. */
+  intel?: IntelKind;
   upgraded: BuildingId | null;
   auto: boolean;
   at: number;
@@ -463,6 +503,8 @@ export interface TutorialState {
 }
 
 export interface GameState {
+  /** Dossiê guardado para o próximo chefe (V8.0). */
+  intel: { floor: number; kind: IntelKind } | null;
   /** Tutorial da Isel (V8.0). */
   tutorial: TutorialState;
   version: number;

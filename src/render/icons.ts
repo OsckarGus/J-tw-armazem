@@ -64,6 +64,7 @@ export const ICONS = {
   swords: ['X......X', 'XX....XX', '.XX..XX.', '..XXXX..', '...XX...', '.XXXXXX.', '.XX..XX.', 'X......X'],
   flag: ['XXXXXX..', 'XXXXXXX.', 'XXXXXX..', 'X.......', 'X.......', 'X.......', 'X.......', 'XX......'],
   eye: ['........', '..XXXX..', '.X....X.', 'X..YY..X', 'X..YY..X', '.X....X.', '..XXXX..', '........'],
+  trap: ['X......X', 'XX....XX', 'X.X..X.X', 'XX.XX.XX', '.XX..XX.', '..XXXX..', 'XXXXXXXX', '........'],
   door: ['.XXXXXX.', '.X....X.', '.X....X.', '.X....X.', '.X..Y.X.', '.X....X.', '.X....X.', 'XXXXXXXX'],
 } as const;
 

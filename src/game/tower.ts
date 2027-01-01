@@ -1,6 +1,7 @@
+import { INVESTIGATION, intelOf, intelText, investigate, startInvestigation } from './tactics/investigation';
 import { creditVictory } from './mythic';
 import { withTitleGold } from './titles';
-import type { BattlePlan, BuildingId, ExpeditionResult, GameState, Hero, LimitBreak, TacticResult, Rewards } from '../types';
+import type { BattlePlan, BuildingId, ExpeditionResult, GameState, Hero, LimitBreak, TacticResult, Rewards, IntelKind, SectorChoice } from '../types';
 import { killHeroes } from './death';
 import { DIFFICULTIES, type Difficulty } from '../data/difficulty';
 import { BOSSES, CHAPTER_ELITE, CHAPTER_MONSTERS, MONSTERS, type BossKind, type MonsterKind } from '../data/monsters';
@@ -11,7 +12,7 @@ import { addLog } from './jarvis';
 import { gainHeroXp } from './heroes';
 import { recordFloor } from './codex';
 import { addFeat, addScar, floorFeat, floorPlace } from './feats';
-import { FLOOR_MODES } from '../data/floorModes';
+import { floorMode } from '../data/floorModes';
 import { validPlan } from './formation';
 import { applyLimitBreaks } from './limitBreak';
 import { celebrateLobby } from './lobby';
@@ -104,11 +105,36 @@ export function startExpedition(state: GameState, floor: number, heroIds: string
   if (!ids.length) return state;
   const s: GameState = {
     ...rememberPlan(state, plan),
-    expedition: { floor, heroIds: ids, ...withPlan(state, plan, ids), seed: (now ^ (floor * 2654435761)) >>> 0, startedAt: now, phase: 'marching', ...(tactic ? { tactic } : {}) },
+    expedition: { floor, heroIds: ids, ...withPlan(state, plan, ids), seed: (now ^ (floor * 2654435761)) >>> 0, startedAt: now, phase: 'marching', ...(tactic ? { tactic } : {}), ...(state.intel?.floor === floor ? { intel: state.intel.kind } : {}) },
+    intel: state.intel?.floor === floor ? null : state.intel,
     tactic: null, // a próxima expedição pode preparar de novo
     lastResult: null,
   };
   return addLog(s, `Expedição ao Andar ${floor} iniciada com ${ids.length} herói(s). Sigam até o Portal.`, 'warn', now);
+}
+
+/** Fim da marcha: o andar de Investigação começa pelo mapa; os outros, pela batalha. */
+export function enterFloor(state: GameState): GameState {
+  const e = state.expedition;
+  if (e?.phase !== 'marching') return state;
+  if (e.dungeon || e.trial || floorMode(e.floor) !== 'investigacao') return setExpeditionPhase(state, 'battle');
+  const party = state.heroes.filter((h) => e.heroIds.includes(h.id));
+  return { ...state, expedition: { ...e, phase: 'investigacao', investigation: startInvestigation(party, e.floor, e.seed, e.plan?.doctrine) } };
+}
+
+/** Escolha do Mestre no setor atual. */
+export function investigateSector(state: GameState, choice: SectorChoice): GameState {
+  const e = state.expedition;
+  return e?.phase === 'investigacao' && e.investigation ? { ...state, expedition: { ...e, investigation: investigate(e.investigation, choice) } } : state;
+}
+
+/** Sai do mapa: passou limpo, o andar está vencido; descoberto ou no meio do caminho, vira emboscada. */
+export function endInvestigation(state: GameState, auto = false, now = Date.now()): GameState {
+  const e = state.expedition;
+  if (e?.phase !== 'investigacao' || !e.investigation) return state;
+  const intel = intelOf(e.investigation);
+  if (intel) return resolveExpedition(state, 'victory', [], auto, now, [], [], intel);
+  return addLog({ ...state, expedition: { ...e, phase: 'battle', ambush: true } }, `O grupo foi descoberto no Andar ${e.floor}. Emboscada!`, 'danger', now);
 }
 
 export function setExpeditionPhase(state: GameState, phase: 'marching' | 'battle'): GameState {
@@ -124,6 +150,8 @@ export function resolveExpedition(
   /** Sobreviventes que passaram por um triz (menos de 20% da vida). */
   lowHpIds: string[] = [],
   limitBreaks: LimitBreak[] = [],
+  /** Dossiê do andar de Investigação vencido sem luta. */
+  intel?: IntelKind,
 ): GameState {
   const exp = state.expedition;
   if (!exp) return state;
@@ -132,7 +160,8 @@ export function resolveExpedition(
   const victory = outcome === 'victory';
   const first = victory && floor > state.tower.bestCleared;
   const rewards: Rewards = victory ? withTitleGold(state, floorRewards(floor, first, state.settings.difficulty)) : { gold: 0, gems: 0, items: {}, xp: outcome === 'defeat' ? 0 : 5 * floor };
-  if (victory && FLOOR_MODES[floor] === 'extracao') rewards.items = { ...rewards.items, pedra_promocao: (rewards.items.pedra_promocao ?? 0) + 1 };
+  if (intel) rewards.gold = Math.round(rewards.gold * INVESTIGATION.gold);
+  if (victory && floorMode(floor) === 'extracao') rewards.items = { ...rewards.items, pedra_promocao: (rewards.items.pedra_promocao ?? 0) + 1 };
   const survivorIds: string[] = [];
 
   let s = applyLimitBreaks(state, limitBreaks, floorPlace(floor), now);
@@ -169,7 +198,7 @@ export function resolveExpedition(
     }
   }
 
-  const result: ExpeditionResult = { floor, outcome, deadIds: [...dead], survivorIds, rewards, firstClear: first, upgraded, auto, at: now, relicIds: [] };
+  const result: ExpeditionResult = { floor, outcome, deadIds: [...dead], survivorIds, rewards, firstClear: first, upgraded, auto, at: now, relicIds: [], ...(intel ? { intel } : {}) };
   s = {
     ...addRewards(s, rewards),
     heroes,
@@ -179,6 +208,7 @@ export function resolveExpedition(
       bestCleared: victory ? Math.max(s.tower.bestCleared, floor) : s.tower.bestCleared,
       clears: s.tower.clears + (victory ? 1 : 0),
     },
+    ...(intel && isBossFloor(floor + 1) ? { intel: { floor: floor + 1, kind: intel } } : {}),
     expedition: null,
     lastResult: result,
   };
@@ -186,6 +216,7 @@ export function resolveExpedition(
   s = killHeroes(s, [...dead], { floor, witnessIds: survivorIds }, now);
   if (victory) s = celebrateLobby(s, exp.heroIds, dead.size, first, now);
   s = { ...s, lastResult: { ...result, relicIds: s.relics.slice(state.relics.length).filter((r) => dead.has(r.heroId)).map((r) => r.id) } };
+  if (intel) s = addLog(s, `Dossiê ${intel} do próximo chefe: ${intelText(intel)}.`, 'success', now);
   if (auto) s = addLog(s, 'Conexão com a Torre perdida durante a batalha. O combate foi decidido sem você.', 'warn', now);
   if (victory) {
     s = addLog(s, `Andar ${floor} conquistado! +${rewards.gold} Ouro${rewards.gems ? `, +${rewards.gems} Gemas` : ''}, ${bagText(rewards.items)}.`, 'success', now);

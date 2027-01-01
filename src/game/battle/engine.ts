@@ -1,3 +1,4 @@
+import { AMBUSHED } from '../tactics/investigation';
 import { CLUTCH_HP } from '../titles';
 import type { BattleRules, DoctrineId, Formation, Hero, LimitBreak, TacticResult } from '../../types';
 import { CLASS_INFO } from '../../data/heroData';
@@ -135,8 +136,12 @@ export interface BattleOptions {
   limitBreak?: { faith: number };
   /** Portal Vermelho: sem Recuar, sem Ordens do Mestre e sem fuga. */
   sealed?: boolean;
-  /** Objetivo próprio do andar (Escolta ou Extração). */
+  /** Objetivo próprio do andar. */
   mode?: FloorMode;
+  /** O grupo foi descoberto: os inimigos agem primeiro, batem mais forte e não deixam recuar no começo. */
+  ambush?: boolean;
+  /** Dossiê do chefe. */
+  intel?: { bossHpMult: number; dmgVsBoss: number; firstStrike: boolean };
   /** Vieram de uma crise de pânico: recuam já na metade da vida. */
   panicked?: string[];
 }
@@ -164,6 +169,8 @@ const LIMIT = { hp: 0.15, heal: 0.4, atk: 1.3, time: 8 };
 export const ESCORT = { chance: 0.25, x: 108, y: 134 };
 /** Extração: segundos até o teto ceder, pancada do teto e peso do Artefato. */
 export const EXTRACTION = { time: 30, afterWave: 1, every: 3, dmg: 0.04, exitX: 40, load: 0.55 };
+/** Cerco: intervalo entre as ondas, vida da Barricada (em vidas médias do grupo) e até onde um herói segura um inimigo. */
+export const SIEGE = { every: 12, hp: 1.5, x: 22, y: 134, hold: 30 };
 const ORDER_TIME = { advance: 6, protect: 6 };
 const ADVANCE_DIST = 150;
 const MAX_TIME = 600;
@@ -212,15 +219,22 @@ export class BattleEngine {
     const back = heroes.filter((h) => !CLASS_INFO[h.heroClass].front);
     front.forEach((h, i) => this.units.push(this.makeHero(h, i, 128 - i * 15)));
     back.forEach((h, i) => this.units.push(this.makeHero(h, front.length + i, 68 - i * 15)));
-    if (opts.mode === 'escolta' && heroes.length) this.units.push(this.makeAlly());
+    if (heroes.length && (opts.mode === 'escolta' || opts.mode === 'cerco')) this.units.push(this.makeAlly(opts.mode === 'cerco'));
+    // no Cerco ninguém marcha: a primeira onda vem até o grupo
+    if (opts.mode === 'cerco') this.advanced = ADVANCE_DIST;
+    if (opts.ambush) for (const h of this.heroes) h.cd += AMBUSHED.heroDelay;
   }
 
   get heroes() {
     return this.units.filter((u) => u.side === 'hero' && !u.ally);
   }
-  /** Protegido da Escolta. */
+  /** Protegido da Escolta ou Barricada do Cerco. */
   get ally() {
     return this.units.find((u) => u.ally);
+  }
+  /** Cerco: o aliado é a Barricada. */
+  get siege() {
+    return this.opts.mode === 'cerco';
   }
   get enemies() {
     return this.units.filter((u) => u.side === 'enemy');
@@ -274,11 +288,13 @@ export class BattleEngine {
     };
   }
 
-  /** Sobrevivente Ferido: tem 60% da vida média do grupo e não ataca. */
-  private makeAlly(): Unit {
+  /** Sobrevivente Ferido (60% da vida média do grupo) ou Barricada (150%). Nenhum dos dois ataca. */
+  private makeAlly(wall: boolean): Unit {
     const mean = (k: 'maxHp' | 'def') => this.heroes.reduce((n, h) => n + h[k], 0) / this.heroes.length;
-    const u = this.makeMonster('slime', false, ESCORT.x, ESCORT.y);
-    return { ...u, side: 'hero', ally: true, name: 'Sobrevivente Ferido', monster: undefined, formX: ESCORT.x, laneOff: 0, hp: mean('maxHp') * 0.6, maxHp: mean('maxHp') * 0.6, def: mean('def'), baseDef: mean('def'), atk: 0, speed: 42, size: 12 };
+    const at = wall ? SIEGE : ESCORT;
+    const hp = mean('maxHp') * (wall ? SIEGE.hp : 0.6);
+    const u = this.makeMonster('slime', false, at.x, at.y);
+    return { ...u, side: 'hero', ally: true, name: wall ? 'Barricada' : 'Sobrevivente Ferido', monster: undefined, formX: at.x, laneOff: 0, hp, maxHp: hp, def: mean('def'), baseDef: mean('def'), atk: 0, speed: 42, size: 12 };
   }
 
   makeMonster(kind: MonsterKind | BossKind, boss: boolean, x: number, y: number): Unit {
@@ -289,7 +305,7 @@ export class BattleEngine {
     return {
       id: `u${this.nextId++}`, side: 'enemy', name: d.name, monster: kind, boss,
       x, y, formX: 0, laneOff: boss ? 0 : randRange(this.rng, -8, 8),
-      hp, maxHp: hp, atk: d.atk * sc * diff.atk * ENEMY_BASE.atk, def: d.def * Math.sqrt(sc), agi: d.agi + diff.agi, int: 0,
+      hp, maxHp: hp, atk: d.atk * sc * diff.atk * ENEMY_BASE.atk * (this.opts.ambush ? AMBUSHED.atk : 1), def: d.def * Math.sqrt(sc), agi: d.agi + diff.agi, int: 0,
       range: d.range, speed: d.speed, size: d.size, cd: randRange(this.rng, 0.5, 1.5), skills: [],
       crit: 0.05, shield: 0, taunt: 0, poison: null, dead: false, deathT: 0, attackT: 0, hurtT: 0, castT: 0, walkT: 0,
       fleeing: false, coward: false, berserk: false, slamCd: 6,
@@ -314,7 +330,7 @@ export class BattleEngine {
     else if (kind === 'advance') this.advanceT = ORDER_TIME.advance;
     else if (guard) guard.taunt = ORDER_TIME.protect;
     else
-      for (const h of [...this.heroes, ...(this.ally ? [this.ally] : [])]) {
+      for (const h of [...this.heroes, ...(this.ally && this.opts.mode !== 'cerco' ? [this.ally] : [])]) {
         if (h.dead || !this.obeys(h)) continue;
         const amount = h.maxHp * 0.3 * (this.rulesRewritten ? 0.5 : 1);
         h.hp = Math.min(h.maxHp, h.hp + amount);
@@ -335,7 +351,12 @@ export class BattleEngine {
   }
 
   flee() {
-    if (!this.done && !this.opts.sealed) this.end('fled');
+    if (!this.done && !this.opts.sealed && !this.trapped) this.end('fled');
+  }
+
+  /** Emboscada: nos primeiros segundos não há para onde recuar. */
+  get trapped() {
+    return !!this.opts.ambush && this.time < AMBUSHED.lock;
   }
 
   private end(phase: Phase) {
@@ -360,6 +381,7 @@ export class BattleEngine {
         if (i < 2 && echoes.length) this.spawnEcho(echoes[Math.floor(this.rng() * echoes.length)], x, y, false);
         else this.units.push(this.makeMonster(k, false, x, y));
       });
+      if (this.opts.ambush && this.waveIndex === 0) for (const e of this.enemies) e.cd = 0;
       if (this.opts.doctrine === 'emboscada' && this.fightT === 0) for (const e of this.enemies) e.cd += AMBUSH.delay;
       this.events.push({ type: 'wave', index: this.waveIndex, total, boss: false });
     } else {
@@ -381,6 +403,11 @@ export class BattleEngine {
         u.hp = u.maxHp = u.maxHp * (tactic.bossHpMult ?? 1);
         u.atk *= tactic.bossAtkMult ?? 1;
         if (tactic.firstStrike) for (const h of this.heroes) h.cd = 0;
+      }
+      const intel = boss ? this.opts.intel : undefined;
+      if (intel) {
+        u.hp = u.maxHp = u.maxHp * intel.bossHpMult;
+        if (intel.firstStrike) for (const h of this.heroes) h.cd = 0;
       }
       this.units.push(u);
       // Prova de Promoção: o elite vem em dupla
@@ -410,7 +437,7 @@ export class BattleEngine {
     if (!aliveHeroes.length || this.ally?.dead) return this.end('defeat');
 
     if (this.phase === 'advance') {
-      const step = 40 * (this.opts.doctrine === 'falange' ? PHALANX.speed : 1) * dt;
+      const step = this.siege ? 0 : 40 * (this.opts.doctrine === 'falange' ? PHALANX.speed : 1) * dt;
       this.camX += step;
       this.advanced += step;
       for (const u of this.ally ? [...aliveHeroes, this.ally] : aliveHeroes) {
@@ -427,6 +454,10 @@ export class BattleEngine {
       if (this.artifact) return this.updateExtraction(dt);
       for (const u of this.units) if (!u.dead) this.updateUnit(u, dt);
       this.updateProjectiles(dt);
+      if (this.opts.mode === 'cerco' && !this.finalSpawned) {
+        if (this.fightT >= (this.waveIndex + 1) * SIEGE.every) this.spawnNextWave();
+        return;
+      }
       if (!this.enemies.some((e) => !e.dead)) {
         if (this.finalSpawned) this.end('victory');
         else if (this.opts.mode === 'extracao' && this.waveIndex === EXTRACTION.afterWave) {
@@ -517,7 +548,10 @@ export class BattleEngine {
     const taunting = alive.find((h) => h.taunt > 0);
     if (taunting) return taunting;
     const ally = this.ally;
-    if (ally && !ally.dead) {
+    if (ally && !ally.dead && this.opts.mode === 'cerco') {
+      // corpo a corpo que ninguém segura passa direto para a Barricada
+      if (u.range <= 30 && !alive.some((h) => Math.abs(h.x - u.x) + Math.abs(h.y - u.y) * 0.5 <= SIEGE.hold)) return ally;
+    } else if (ally && !ally.dead) {
       // cada inimigo decide uma vez se vai atrás do protegido
       u.timers.hunt ??= this.rng() < ESCORT.chance ? 1 : 0;
       if (u.timers.hunt) return ally;
@@ -604,7 +638,11 @@ export class BattleEngine {
 
     const foeSide: Side = u.side === 'hero' ? 'enemy' : 'hero';
     const target = u.side === 'enemy' ? this.enemyTarget(u) : this.nearest(u, foeSide);
-    if (!target) return;
+    if (!target) {
+      // entre as ondas do Cerco, cada um volta ao seu posto
+      if (u.hero && Math.abs(this.camX + u.formX - u.x) > 2) this.walk(u, this.camX + u.formX, u.y, this.speedOf(u), dt);
+      return;
+    }
 
     // Medroso: recua com pouca vida.
     u.fleeing = !this.opts.sealed && ((u.coward && u.hp < u.maxHp * 0.3) || (u.hp < u.maxHp * PANIC_FLEE_HP && this.panicked(u)));
@@ -757,6 +795,7 @@ export class BattleEngine {
     if (this.focusT > 0 && u.side === 'hero' && this.obeys(u) && target === this.focusTarget()) dmg *= 1.2;
     if (this.ambushed && this.follows(u, 'emboscada')) dmg *= AMBUSH.dmg;
     if (u.range > 30 && u.cell?.row === 2 && this.follows(u, 'conjuradores')) dmg *= CASTER_GUARD.atk;
+    if (this.opts.intel && target.boss && u.side === 'hero') dmg *= this.opts.intel.dmgVsBoss;
     if (this.surrounded(u, target)) dmg *= PINCER.surround;
     return { dmg: Math.max(1, dmg), crit };
   }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
-import { FLOOR_MODES, MODE_INFO } from '../../data/floorModes';
+import { KIND_INFO, floorKind, floorMode, type FloorKind } from '../../data/floorModes';
+import { INTEL, intelText } from '../../game/tactics/investigation';
 import { DungeonsPanel } from '../dungeons/DungeonsPanel';
 import { PartyPicker } from './PartyPicker';
 import { heroPower as power } from '../../game/heroes';
@@ -18,8 +19,18 @@ import { OperationsPanel } from '../operations/OperationsPanel';
 import { tacticFor } from '../../game/tactics/tactics';
 import { TacticPanel } from '../tactics/TacticPanel';
 import { DifficultyPicker } from './DifficultyPicker';
-import { Icon } from '../ui/Icon';
+import { Icon, type IconName } from '../ui/Icon';
 import { ItemChips } from '../inventory/ItemChips';
+
+/** Ícone e cor de cada tipo de andar. */
+const KIND_LOOK: Record<FloorKind, { icon: IconName; color: string }> = {
+  aniquilacao: { icon: 'swords', color: 'text-slate-400' },
+  cerco: { icon: 'shield', color: 'text-sky-300' },
+  escolta: { icon: 'person', color: 'text-lime-300' },
+  extracao: { icon: 'door', color: 'text-amber-300' },
+  investigacao: { icon: 'eye', color: 'text-indigo-300' },
+  chefe: { icon: 'skull', color: 'text-red-300' },
+};
 
 export function TowerView() {
   const { state, dispatch } = useGame();
@@ -34,8 +45,10 @@ export function TowerView() {
   const partyHeroes = party.map((id) => state.heroes.find((h) => h.id === id)).filter((h): h is Hero => !!h);
   // a grade guarda a casa de quem já passou por ela; para a batalha vai só o grupo atual
   const plan: BattlePlan = { ...draft, formation: draft.formation && arrange(partyHeroes, draft.formation) };
-  const mode = FLOOR_MODES[floor];
-  const forecast = useForecast(partyHeroes, floor, { ...battleOptionsFor(state, party, tacticFor(state, floor, party), plan), ...(mode ? { mode } : {}) });
+  const mode = floorMode(floor);
+  const kind = floorKind(floor);
+  const intel = state.intel?.floor === floor ? state.intel.kind : undefined;
+  const forecast = useForecast(partyHeroes, floor, { ...battleOptionsFor(state, party, tacticFor(state, floor, party), plan), ...(mode ? { mode } : {}), ...(mode === 'investigacao' ? { ambush: true } : {}), ...(intel ? { intel: INTEL[intel] } : {}) });
 
   const toggle = (id: string) =>
     setParty((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < MAX_PARTY ? [...p, id] : p));
@@ -68,8 +81,8 @@ export function TowerView() {
                 } disabled:opacity-40`}
               >
                 <span className="min-w-0">
-                  <span className="font-mono"><Icon name={isBossFloor(f) ? 'skull' : 'rook'} size={12} /> Andar {f}</span>
-                  {FLOOR_MODES[f] && <span className="ml-1.5 text-[11px] text-cyan-300">{MODE_INFO[FLOOR_MODES[f]].name}</span>}
+                  <span className="font-mono">Andar {f}</span>
+                  <span className={`block text-[11px] ${KIND_LOOK[floorKind(f)].color}`}><Icon name={KIND_LOOK[floorKind(f)].icon} size={10} /> {KIND_INFO[floorKind(f)].name}</span>
                   {f % 5 === 1 && f <= LORE_MAX_FLOOR && <span className="block truncate text-[10px] text-slate-500">{chapterOf(f).title}</span>}
                 </span>
                 <span className="text-xs">{locked ? <Icon name="lock" size={11} /> : cleared ? <Icon name="check" size={12} color="#34d399" /> : <span className="text-amber-300">novo</span>}</span>
@@ -94,14 +107,15 @@ export function TowerView() {
                 {state.codex.entries[floor] && loreFor(floor) && <span className="text-slate-400">: {loreFor(floor)!.title}</span>}
               </h1>
               <p className="text-sm text-slate-400">{floorThreat(floor)}</p>
-              {mode && <p className="mt-1 max-w-xl text-xs text-cyan-200"><b>{MODE_INFO[mode].name}.</b> {MODE_INFO[mode].desc}</p>}
+              <p className={`mt-1 max-w-xl text-xs ${KIND_LOOK[kind].color}`}><Icon name={KIND_LOOK[kind].icon} size={11} /> <b>{KIND_INFO[kind].name}.</b> {KIND_INFO[kind].desc}</p>
+              {intel && <p className="mt-1 text-xs text-emerald-300"><Icon name="scroll" size={11} /> Dossiê {intel} pronto: {intelText(intel)}. Vale para a próxima tentativa.</p>}
               {isBossFloor(floor) && floor <= LORE_MAX_FLOOR && <p className="mt-1 text-xs text-red-300"><Icon name="skull" size={11} /> {chapterOf(floor).bossDesc}</p>}
             </div>
             <div className="text-right font-mono text-xs">
               <div className="text-slate-400">Força do andar <span className="text-red-300">×{floorScale(floor).toFixed(2)}</span></div>
               {forecast ? (
                 <div className="text-slate-400" title="O Jarvis simula 10 batalhas com o grupo atual">
-                  Simulação: <span className={forecastColor(forecast.wins)}>{forecast.wins}/10 vitórias</span>
+                  {mode === 'investigacao' ? 'Se houver emboscada' : 'Simulação'}: <span className={forecastColor(forecast.wins)}>{forecast.wins}/10 vitórias</span>
                   {' '}· {forecast.deaths.toFixed(1)} mortes/batalha
                 </div>
               ) : (
