@@ -112,7 +112,7 @@ export function BattleView() {
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-black">
       <div className="flex items-center gap-2 border-b border-ink-700 bg-ink-950 px-3 py-2">
-        <span className={`font-mono text-sm ${exp.redPortal ? 'text-red-400' : 'text-fuchsia-300'}`}>♜ {exp.redPortal ? 'Portal Vermelho · ' : ''}{battleTitle(exp) ?? `Torre · Andar ${exp.floor}`}</span>
+        <span className={`font-mono text-sm ${exp.redPortal ? 'text-red-400' : 'text-fuchsia-300'}`}><Icon name="rook" /> {exp.redPortal ? 'Portal Vermelho · ' : ''}{battleTitle(exp) ?? `Torre · Andar ${exp.floor}`}</span>
         <span className="hidden text-xs text-slate-500 sm:inline">{exp.redPortal ? 'Sem volta, mas sem morte permanente' : exp.dungeon ? 'Sem morte permanente' : 'Morte permanente ativa'}</span>
         <div className="ml-auto flex gap-2">
           <button className="btn px-2 py-1 font-mono text-xs" onClick={toggleSpeed} disabled={done}>{speed}x</button>
@@ -122,7 +122,7 @@ export function BattleView() {
               <button className="btn px-2 py-1 text-xs" onClick={() => setConfirmFlee(false)}>Continuar</button>
             </>
           ) : (
-            <button className="btn btn-danger px-2 py-1 text-xs" disabled={done} onClick={() => setConfirmFlee(true)}>↩ Recuar</button>
+            <button className="btn btn-danger px-2 py-1 text-xs" disabled={done} onClick={() => setConfirmFlee(true)}><Icon name="back" size={11} /> Recuar</button>
           )}
         </div>
       </div>
@@ -161,7 +161,7 @@ export function BattleView() {
               <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} scale={1} gray={u.dead} />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-xs" style={{ color: u.dead ? '#f87171' : RARITY_INFO[h.rarity].color }}>
-                  {u.dead && !exp.dungeon ? '✝ ' : ''}{u.name}
+                  {u.dead && !exp.dungeon && <><Icon name="cross" size={10} /> </>}{u.name}
                 </div>
                 <div className="h-1.5 overflow-hidden rounded bg-ink-950">
                   <div className="h-full transition-[width]" style={{ width: `${pct}%`, background: pct > 50 ? '#22c55e' : pct > 25 ? '#facc15' : '#ef4444' }} />

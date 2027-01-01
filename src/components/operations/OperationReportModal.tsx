@@ -22,7 +22,7 @@ export function OperationReportModal({ report: r }: { report: OperationReport })
         return h ? (
           <button key={id} onClick={() => openHero(id)} className="flex flex-col items-center">
             <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} scale={2} gray={dead} />
-            <span className={`text-xs ${dead ? 'text-red-300' : ''}`}>{dead && '✝ '}{h.name}</span>
+            <span className={`text-xs ${dead ? 'text-red-300' : ''}`}>{dead && <><Icon name="cross" size={10} /> </>}{h.name}</span>
             {r.woundedIds.includes(id) && <span className="text-[11px] text-amber-300">Ferido</span>}
           </button>
         ) : null;

@@ -1,3 +1,4 @@
+import { StarCount } from '../ui/IconText';
 import { useState } from 'react';
 import type { Hero, SummonSource } from '../../types';
 import { useGame } from '../../store/GameProvider';
@@ -27,7 +28,7 @@ export function SummonAltar() {
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(168,85,247,0.18),transparent_60%)]" />
         <h1 className="relative text-2xl font-bold tracking-wide">Altar de Invocação</h1>
         <p className="relative mx-auto mt-1 max-w-md text-sm text-slate-400">
-          Converta a evolução da sua vida real em heróis. Cada invocação gera um herói único, com aparência, traços e destino próprios.
+          Cada invocação gera um herói único. O que você paga aqui, ganhou lá fora.
         </p>
 
         <div className="relative mt-5 grid gap-3 sm:grid-cols-2">
@@ -50,7 +51,7 @@ export function SummonAltar() {
                 </button>
                 {!gold && (
                   <div className="mt-2 font-mono text-[11px] text-slate-400">
-                    4★+ garantido em {PITY_LIMIT - state.gacha.pityGem} invocação(ões)
+                    <StarCount n={4} /> ou mais garantido em {PITY_LIMIT - state.gacha.pityGem} invocação(ões)
                   </div>
                 )}
               </div>
@@ -58,9 +59,9 @@ export function SummonAltar() {
           })}
         </div>
         <p className="relative mt-4 text-xs text-slate-500">
-          {alive} herói(s) vivo(s) · {state.gacha.pulls} invocações no total · Sem recursos?{' '}
-          <button className="text-cyan-400 underline" onClick={() => setTab('jarvis')}>Cumpra missões reais</button>.
+          {alive} herói(s) vivo(s) · {state.gacha.pulls} invocações no total
         </p>
+        {!canSummon(state, 'gold') && !canSummon(state, 'gems') && <button className="btn relative mt-2 text-xs" onClick={() => setTab('jarvis')}>Sem recursos: ver missões reais</button>}
       </div>
 
       {active && (

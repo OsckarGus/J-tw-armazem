@@ -41,7 +41,7 @@ export function FairyDialog({ onClose }: { onClose: () => void }) {
             <label className="block text-xs text-slate-300">
               Ela também lê o Potencial de um herói:
               <select className="mt-1 min-h-10 w-full rounded-lg border border-ink-600 bg-ink-900 px-2 text-sm" value={reveal ?? ''} onChange={(e) => setPick(e.target.value)}>
-                {hidden.map((h) => <option key={h.id} value={h.id}>{h.name} ({h.rarity}★ Nv.{h.level})</option>)}
+                {hidden.map((h) => <option key={h.id} value={h.id}>{h.name} ({h.rarity} {h.rarity > 1 ? 'estrelas' : 'estrela'}, Nv.{h.level})</option>)}
               </select>
             </label>
           )}

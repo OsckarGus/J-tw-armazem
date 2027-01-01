@@ -1,3 +1,4 @@
+import { Icon } from '../ui/Icon';
 import type { CodexEntry } from '../../types';
 import type { BossKind } from '../../data/monsters';
 import { CHAPTERS, CONNECTIONS, chapterIndexOf, loreFor } from '../../game/towerLore';
@@ -69,7 +70,7 @@ export function StoryPanel({ entry, onContinue }: { entry: CodexEntry; onContinu
         <div className="pop-in mt-3 rounded-lg border border-amber-500/50 bg-amber-950/30 p-3 text-sm">
           {unlocked.map((c) => (
             <div key={c.id}>
-              <div className="font-semibold text-amber-300">◆ Conexão desvendada: {c.title}</div>
+              <div className="font-semibold text-amber-300"><Icon name="diamond" /> Conexão desvendada: {c.title}</div>
               <p className="text-amber-100/80">{c.text}</p>
             </div>
           ))}
@@ -88,7 +89,7 @@ export function StoryPanel({ entry, onContinue }: { entry: CodexEntry; onContinu
             }
           }}
         >
-          {finished ? 'Continuar ▸' : 'Pular texto ▸▸'}
+          {finished ? 'Continuar' : 'Pular texto'} <Icon name={finished ? 'play' : 'next'} size={10} />
         </button>
       </div>
     </div>

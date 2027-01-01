@@ -18,7 +18,6 @@ export const PRISM = ['#f87171', '#fb923c', '#fde047', '#4ade80', '#38bdf8', '#a
 
 export interface ClassInfo {
   name: string;
-  icon: string;
   base: Stats;
   growth: Stats;
   /** Alcance de ataque em px na arena. */
@@ -30,31 +29,31 @@ export interface ClassInfo {
 
 export const CLASS_INFO: Record<HeroClass, ClassInfo> = {
   guerreiro: {
-    name: 'Guerreiro', icon: '⚔',
+    name: 'Guerreiro',
     base: { hp: 120, atk: 14, def: 8, agi: 6, int: 3 },
     growth: { hp: 12, atk: 1.6, def: 0.9, agi: 0.5, int: 0.2 },
     range: 16, front: true, startSkill: 'golpe_pesado', lv5Skill: 'giro_lamina',
   },
   arqueiro: {
-    name: 'Arqueiro', icon: '➶',
+    name: 'Arqueiro',
     base: { hp: 85, atk: 13, def: 4, agi: 11, int: 5 },
     growth: { hp: 8, atk: 1.5, def: 0.4, agi: 1, int: 0.4 },
     range: 110, front: false, startSkill: 'tiro_perfurante', lv5Skill: 'chuva_flechas',
   },
   mago: {
-    name: 'Mago', icon: '✦',
+    name: 'Mago',
     base: { hp: 70, atk: 6, def: 3, agi: 6, int: 15 },
     growth: { hp: 6, atk: 0.4, def: 0.3, agi: 0.5, int: 1.8 },
     range: 100, front: false, startSkill: 'missil_arcano', lv5Skill: 'nova_gelo',
   },
   escudeiro: {
-    name: 'Escudeiro', icon: '⛨',
+    name: 'Escudeiro',
     base: { hp: 150, atk: 8, def: 14, agi: 4, int: 4 },
     growth: { hp: 16, atk: 0.8, def: 1.5, agi: 0.3, int: 0.3 },
     range: 16, front: true, startSkill: 'provocar', lv5Skill: 'muralha',
   },
   assassino: {
-    name: 'Assassino', icon: '🗡',
+    name: 'Assassino',
     base: { hp: 80, atk: 16, def: 4, agi: 14, int: 4 },
     growth: { hp: 7, atk: 1.8, def: 0.4, agi: 1.2, int: 0.3 },
     range: 16, front: true, startSkill: 'golpe_sombrio', lv5Skill: 'veneno',

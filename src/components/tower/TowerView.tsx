@@ -63,11 +63,11 @@ export function TowerView() {
                 } disabled:opacity-40`}
               >
                 <span className="min-w-0">
-                  <span className="font-mono">{isBossFloor(f) ? '☠' : '♜'} Andar {f}</span>
+                  <span className="font-mono"><Icon name={isBossFloor(f) ? 'skull' : 'rook'} size={12} /> Andar {f}</span>
                   {FLOOR_MODES[f] && <span className="ml-1.5 text-[11px] text-cyan-300">{MODE_INFO[FLOOR_MODES[f]].name}</span>}
                   {f % 5 === 1 && f <= LORE_MAX_FLOOR && <span className="block truncate text-[10px] text-slate-500">{chapterOf(f).title}</span>}
                 </span>
-                <span className="text-xs">{locked ? '🔒' : cleared ? <span className="text-emerald-400">✓</span> : <span className="text-amber-300">novo</span>}</span>
+                <span className="text-xs">{locked ? <Icon name="lock" size={11} /> : cleared ? <Icon name="check" size={12} color="#34d399" /> : <span className="text-amber-300">novo</span>}</span>
               </button>
             );
           })}
@@ -90,7 +90,7 @@ export function TowerView() {
               </h1>
               <p className="text-sm text-slate-400">{floorThreat(floor)}</p>
               {mode && <p className="mt-1 max-w-xl text-xs text-cyan-200"><b>{MODE_INFO[mode].name}.</b> {MODE_INFO[mode].desc}</p>}
-              {isBossFloor(floor) && floor <= LORE_MAX_FLOOR && <p className="mt-1 text-xs text-red-300">☠ {chapterOf(floor).bossDesc}</p>}
+              {isBossFloor(floor) && floor <= LORE_MAX_FLOOR && <p className="mt-1 text-xs text-red-300"><Icon name="skull" size={11} /> {chapterOf(floor).bossDesc}</p>}
             </div>
             <div className="text-right font-mono text-xs">
               <div className="text-slate-400">Força do andar <span className="text-red-300">×{floorScale(floor).toFixed(2)}</span></div>
@@ -112,7 +112,7 @@ export function TowerView() {
             {first && <span className="chip py-1 text-emerald-300">1ª vitória: {BUILDING_INFO[upgradeTarget(floor)].name} +1 nível</span>}
           </div>
           <p className="mt-3 rounded-md border border-red-900/60 bg-red-950/30 px-3 py-2 text-xs text-red-300">
-            ✝ Morte permanente: herói com HP 0 morre para sempre e vai para o Memorial. Heróis com pouca energia entram com menos HP.
+            <Icon name="cross" size={10} /> Morte permanente: quem chega a 0 de HP não volta. Pouca energia, menos HP na entrada.
           </p>
         </div>
 
@@ -120,7 +120,7 @@ export function TowerView() {
           <div className="mb-2 flex items-center justify-between">
             <div className="label">Grupo ({party.length}/{MAX_PARTY})</div>
             <button className="btn btn-primary" disabled={!party.length || !!state.expedition} onClick={start}>
-              ♜ Iniciar expedição
+              <Icon name="rook" size={12} /> Iniciar expedição
             </button>
           </div>
           {alive.length === 0 && <p className="text-sm text-slate-500">Nenhum herói vivo. Invoque heróis no Altar.</p>}

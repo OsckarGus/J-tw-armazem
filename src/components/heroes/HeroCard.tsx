@@ -1,10 +1,11 @@
+import { IconText, StarCount } from '../ui/IconText';
 import { useState } from 'react';
 import { PromotionChamber } from '../chambers/PromotionChamber';
-import { readyToPromote } from '../../game/promotion';
+import { promoteLabel, readyToPromote } from '../../game/promotion';
 import { useGame } from '../../store/GameProvider';
 import { CLASS_INFO, RARITY_INFO, TRAITS } from '../../data/heroData';
 import { SKILLS } from '../../data/skills';
-import { effectiveStats, heroStatus, heroXpToNext, nextSpell } from '../../game/heroes';
+import { effectiveStats, heroLevelCap, heroStatus, heroXpToNext, nextSpell } from '../../game/heroes';
 import { awayReason } from '../../game/availability';
 import { Modal } from '../ui/Modal';
 import { Bar } from '../ui/Bar';
@@ -48,7 +49,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
     <Modal onClose={onClose} className="max-w-3xl">
       <div className="relative" style={{ ['--glow' as string]: r.color }}>
         <div className="flex items-center justify-between border-b border-ink-700 bg-gradient-to-r from-ink-800 to-transparent px-4 py-2 font-mono text-[11px] tracking-widest" style={{ color: r.color }}>
-          <span>◈ STATUS DO PERSONAGEM</span>
+          <span><Icon name="diamond" /> STATUS DO PERSONAGEM</span>
           <button onClick={onClose} className="text-lg leading-none text-slate-400 hover:text-white" aria-label="Fechar">×</button>
         </div>
 
@@ -64,7 +65,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
                 <HeroPortrait hero={hero} />
               </div>
               <div className="absolute top-3 left-3 chip bg-ink-950/80" style={{ color: r.color }}>{r.label}</div>
-              {!hero.alive && <div className="absolute inset-x-0 bottom-3 text-center font-mono text-sm font-bold tracking-[0.3em] text-red-400">✝ MORTO</div>}
+              {!hero.alive && <div className="absolute inset-x-0 bottom-3 text-center font-mono text-sm font-bold tracking-[0.3em] text-red-400"><Icon name="cross" /> MORTO</div>}
             </div>
             <h2 className="mt-2 text-center text-xl font-bold">{hero.name}</h2>
             {heroTitle(hero) && <div className="text-xs font-semibold text-amber-300">{heroTitle(hero)!.name}</div>}
@@ -79,7 +80,10 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
           {/* Coluna de dados */}
           <div className="space-y-3 md:col-start-2 md:row-span-2 md:row-start-1">
             <div className="grid gap-2 sm:grid-cols-2">
-              <Bar label={`Nível ${hero.level}/${hero.levelCap}`} value={hero.level >= hero.levelCap ? heroXpToNext(hero.level) : hero.xp} max={heroXpToNext(hero.level)} color={hero.level >= hero.levelCap ? '#f59e0b' : '#22d3ee'} />
+              <div>
+                <Bar label={`Nível ${hero.level}/${hero.levelCap}`} value={hero.level >= hero.levelCap ? heroXpToNext(hero.level) : hero.xp} max={heroXpToNext(hero.level)} color={hero.level >= hero.levelCap ? '#f59e0b' : '#22d3ee'} />
+                {hero.alive && hero.levelCap !== heroLevelCap(hero) && <p className="mt-0.5 text-[11px] text-amber-200">{promoteLabel(hero)}</p>}
+              </div>
               <Bar label="Energia" value={hero.energy} max={100} color="#facc15" />
               <Bar label="Saciedade" value={hero.satiety} max={100} color="#fb923c" />
               <SanityBar hero={hero} />
@@ -111,7 +115,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
               <div className="flex flex-wrap gap-1.5">
                 {hero.skills.map((s) => (
                   <span key={s} className="chip py-1" style={{ color: SKILLS[s]?.color }} title={SKILLS[s]?.desc}>
-                    {SKILLS[s]?.study !== undefined ? '✦' : '◆'} {SKILLS[s]?.name ?? s}
+                    <Icon name={SKILLS[s]?.study !== undefined ? 'spark' : 'diamond'} size={9} /> {SKILLS[s]?.name ?? s}
                   </span>
                 ))}
               </div>
@@ -133,12 +137,12 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
                   <div className="flex max-h-20 flex-wrap gap-1 overflow-y-auto">
                     {hero.floorsSurvived.map((f, i) => (
                       <span key={i} className={`chip ${f.victory ? 'text-emerald-300' : 'text-amber-300'}`} title={new Date(f.at).toLocaleString('pt-BR')}>
-                        {f.victory ? '♜' : '↩'} {f.floor}
+                        <Icon name={f.victory ? 'rook' : 'back'} size={10} /> {f.floor}
                       </span>
                     ))}
                   </div>
                 )}
-                {memorial && <p className="mt-1 text-xs text-red-300">Caiu {memorial.place ? `em ${memorial.place}` : `no Andar ${memorial.floor}`} em {new Date(memorial.diedAt).toLocaleDateString('pt-BR')}.</p>}
+                {memorial && <p className="mt-1 text-xs text-red-300">Caiu <IconText>{memorial.place ? `em ${memorial.place}` : `no Andar ${memorial.floor}`}</IconText> em {new Date(memorial.diedAt).toLocaleDateString('pt-BR')}.</p>}
               </div>
             </section>
 
@@ -154,12 +158,12 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
             {hero.alive && !away && (
               <section className="space-y-2 border-t border-ink-700 pt-3">
                 {readyToPromote(hero) && (
-                  <button className="btn btn-gold min-h-10 w-full text-sm" onClick={() => setPromoting(true)}><Icon name="star" /> Promover para {hero.rarity + 1}★</button>
+                  <button className="btn btn-gold min-h-10 w-full text-sm" onClick={() => setPromoting(true)}><Icon name="star" /> Promover para <StarCount n={hero.rarity + 1} /></button>
                 )}
                 <button
                   className="btn min-h-10 w-full text-xs"
                   disabled={!!state.expedition}
-                  title={`No grupo da Torre, o Capitão dá +5% de ATQ e DEF a todos. Heróis 4★ ou mais podem desobedecer a um Capitão 1★ ou 2★ até ele vencer ${CAPTAIN_WINS} vezes.`}
+                  title={`No grupo da Torre, o Capitão dá +5% de ATQ e DEF a todos. Heróis de 4 estrelas ou mais podem desobedecer a um Capitão de 1 ou 2 estrelas até ele vencer ${CAPTAIN_WINS} vezes.`}
                   onClick={() => dispatch({ type: 'SET_CAPTAIN', heroId: captain ? null : hero.id })}
                 >
                   <Icon name="shield" /> {captain ? 'Dispensar do posto de Capitão' : 'Nomear Capitão de Campo'}

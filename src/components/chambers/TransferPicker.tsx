@@ -1,3 +1,4 @@
+import { Icon } from '../ui/Icon';
 import type { Hero, TraitId } from '../../types';
 import { TRAITS } from '../../data/heroData';
 import { SKILLS } from '../../data/skills';
@@ -18,12 +19,12 @@ export function TransferPicker({ main, fodder, value, onChange }: { main: Hero; 
       <div className="flex flex-wrap gap-1">
         {skills.map((s) => (
           <button key={s} onClick={() => onChange({ skill: s })} className={`chip py-1 ${value.skill === s ? 'border-cyan-400 text-cyan-200' : ''}`} style={{ color: value.skill === s ? undefined : SKILLS[s].color }}>
-            ◆ {SKILLS[s].name}
+            <Icon name="diamond" size={9} /> {SKILLS[s].name}
           </button>
         ))}
         {traits.map((t) => (
           <button key={t} onClick={() => onChange({ trait: t, replace: value.replace })} className={`chip py-1 ${value.trait === t ? 'border-cyan-400 text-cyan-200' : TRAITS[t].good ? 'text-emerald-300' : 'text-rose-300'}`}>
-            ✦ {TRAITS[t].name}
+            <Icon name="spark" size={9} /> {TRAITS[t].name}
           </button>
         ))}
         {!skills.length && !traits.length && <span className="text-slate-500">Nada novo para herdar deste herói.</span>}

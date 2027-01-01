@@ -188,6 +188,8 @@ export class BattleEngine {
   advanceT = 0;
   /** Segundos de combate, sem contar a caminhada. */
   fightT = 0;
+  /** `fightT` quando a onda atual entrou. */
+  private waveT = 0;
   limitBreaks: LimitBreak[] = [];
   /** Extração: o Artefato no chão ou nas mãos de alguém, e o tempo até o desabamento. */
   artifact: { x: number; y: number; carrier: string | null } | null = null;
@@ -272,11 +274,11 @@ export class BattleEngine {
     };
   }
 
-  /** Mercador Ferido: tem 60% da vida média do grupo e não ataca. */
+  /** Sobrevivente Ferido: tem 60% da vida média do grupo e não ataca. */
   private makeAlly(): Unit {
     const mean = (k: 'maxHp' | 'def') => this.heroes.reduce((n, h) => n + h[k], 0) / this.heroes.length;
     const u = this.makeMonster('slime', false, ESCORT.x, ESCORT.y);
-    return { ...u, side: 'hero', ally: true, name: 'Mercador Ferido', monster: undefined, formX: ESCORT.x, laneOff: 0, hp: mean('maxHp') * 0.6, maxHp: mean('maxHp') * 0.6, def: mean('def'), baseDef: mean('def'), atk: 0, speed: 42, size: 12 };
+    return { ...u, side: 'hero', ally: true, name: 'Sobrevivente Ferido', monster: undefined, formX: ESCORT.x, laneOff: 0, hp: mean('maxHp') * 0.6, maxHp: mean('maxHp') * 0.6, def: mean('def'), baseDef: mean('def'), atk: 0, speed: 42, size: 12 };
   }
 
   makeMonster(kind: MonsterKind | BossKind, boss: boolean, x: number, y: number): Unit {
@@ -343,6 +345,7 @@ export class BattleEngine {
 
   private spawnNextWave() {
     this.waveIndex++;
+    this.waveT = this.fightT;
     const total = this.cfg.waves.length;
     const tactic = this.opts.tactic;
     // ondas já repelidas no Cerco
@@ -544,11 +547,11 @@ export class BattleEngine {
   /** Doutrina em vigor para este herói (desobedientes ficam de fora). */
   private follows = (u: Unit, d: DoctrineId) => this.opts.doctrine === d && u.side === 'hero' && !!u.hero && this.obeys(u);
 
-  /** Proteger Conjuradores: a Vanguarda provoca de tempos em tempos. */
+  /** Proteger Conjuradores: o Escudeiro provoca de tempos em tempos. */
   private guardCasters(dt: number) {
     if (this.opts.doctrine !== 'conjuradores') return;
     if (Math.floor(this.fightT / CASTER_GUARD.every) === Math.floor((this.fightT - dt) / CASTER_GUARD.every)) return;
-    for (const h of this.heroes) if (!h.dead && h.cell?.row === 0 && this.obeys(h)) h.taunt = CASTER_GUARD.taunt;
+    for (const h of this.heroes) if (!h.dead && h.hero!.heroClass === 'escudeiro' && h.cell?.row === 0 && this.obeys(h)) h.taunt = CASTER_GUARD.taunt;
   }
 
   /** DEF que vale agora: doutrina e o escudo de quem está na frente. */
@@ -726,13 +729,35 @@ export class BattleEngine {
     return atk;
   }
 
+  /** Janela da Emboscada: o grupo volta às sombras a cada onda. */
+  private get ambushed() {
+    const long = this.waveT === 0 && (this.opts.mode === 'extracao' || this.opts.mode === 'investigacao');
+    return this.fightT - this.waveT < (long ? AMBUSH.long : AMBUSH.time);
+  }
+
+  /** Emboscada: o primeiro golpe de cada herói em cada onda é crítico garantido. */
+  private openingBlow(u: Unit): boolean {
+    if (u.timers.opened === this.waveIndex || !this.follows(u, 'emboscada')) return false;
+    u.timers.opened = this.waveIndex;
+    return true;
+  }
+
+  /** Pinça: anota de que ponta veio o golpe e diz se o alvo está entre as duas. */
+  private surrounded(u: Unit, target: Unit): boolean {
+    if (!this.follows(u, 'pinca')) return false;
+    if (u.cell && u.cell.lane !== 1) target.timers[`flank${u.cell.lane}`] = this.fightT + PINCER.window;
+    return target.timers.flank0 > this.fightT && target.timers.flank2 > this.fightT;
+  }
+
   private roll(u: Unit, base: number, power: number, target: Unit, forceCrit: boolean) {
     const b = base === u.atk ? this.atkValue(u) : base;
     let dmg = b * power * (50 / (50 + this.defenseOf(target))) * randRange(this.rng, 0.9, 1.1);
-    const crit = forceCrit || this.rng() < u.crit;
+    const crit = forceCrit || this.openingBlow(u) || this.rng() < u.crit;
     if (crit) dmg *= 1.8;
     if (this.focusT > 0 && u.side === 'hero' && this.obeys(u) && target === this.focusTarget()) dmg *= 1.2;
-    if (this.fightT < AMBUSH.time && this.follows(u, 'emboscada')) dmg *= AMBUSH.dmg;
+    if (this.ambushed && this.follows(u, 'emboscada')) dmg *= AMBUSH.dmg;
+    if (u.range > 30 && u.cell?.row === 2 && this.follows(u, 'conjuradores')) dmg *= CASTER_GUARD.atk;
+    if (this.surrounded(u, target)) dmg *= PINCER.surround;
     return { dmg: Math.max(1, dmg), crit };
   }
 

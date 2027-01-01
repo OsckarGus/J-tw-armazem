@@ -20,6 +20,13 @@ export const promoteCost = (rarity: number, state?: GameState): Cost => {
 /** Chegou ao nível máximo da estrela atual e ainda pode subir. */
 export const readyToPromote = (h: Hero) => h.alive && h.rarity < MAX_RARITY && h.level >= heroLevelCap(h);
 
+/** Situação do herói diante da promoção. Saves antigos podem ter um teto maior que o nível de promoção. */
+export function promoteLabel(h: Hero): string {
+  if (h.rarity >= MAX_RARITY) return 'No topo';
+  const at = heroLevelCap(h);
+  return h.level >= at ? `Pronto para promover (Nv.${h.level}/${Math.max(h.levelCap, at)})` : `Promove a partir do Nv.${at}`;
+}
+
 /** O herói uma estrela acima: atributos × razão da raridade e teto novo. */
 export function promoted(h: Hero): Hero {
   const to = (h.rarity + 1) as Rarity;

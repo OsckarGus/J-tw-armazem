@@ -1,3 +1,4 @@
+import { Icon } from '../ui/Icon';
 import { DIFFICULTIES, type Difficulty } from '../../data/difficulty';
 import { useGame } from '../../store/GameProvider';
 
@@ -20,7 +21,7 @@ export function DifficultyPicker() {
               className={`rounded-md border px-2 py-1.5 text-left text-xs transition ${on ? 'bg-ink-800' : 'border-ink-700 bg-ink-900 hover:border-ink-600'}`}
               style={on ? { borderColor: def.color } : undefined}
             >
-              <div className="font-semibold" style={{ color: def.color }}>{def.label}{d === 'inferno' && ' ★'}</div>
+              <div className="font-semibold" style={{ color: def.color }}>{def.label}{d === 'inferno' && <> <Icon name="star" size={10} /></>}</div>
               <div className="font-mono text-[10px] text-slate-400">HP ×{def.hp} · ATQ ×{def.atk} · Prêmios ×{def.reward}</div>
             </button>
           );

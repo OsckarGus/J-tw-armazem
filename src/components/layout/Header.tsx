@@ -53,9 +53,10 @@ export function Header() {
           <button
             className="chip text-slate-200 hover:text-white disabled:opacity-60"
             disabled={!!state.expedition}
+            aria-label="Abrir o Inventário"
             onClick={() => setTab('inventario')}
           >
-            <Icon name="bag" /> Inventário ({items} {items === 1 ? 'item' : 'itens'})
+            <Icon name="bag" /> <span className="sm:hidden">{items}</span><span className="hidden sm:inline">Inventário ({items} {items === 1 ? 'item' : 'itens'})</span>
           </button>
         </div>
       </div>

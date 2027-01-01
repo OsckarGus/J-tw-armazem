@@ -1,3 +1,4 @@
+import { IconText, StarCount } from '../ui/IconText';
 import { useMemo, useState } from 'react';
 import type { Hero } from '../../types';
 import { CLASS_INFO, RARITY_INFO } from '../../data/heroData';
@@ -75,7 +76,7 @@ export function SynthesisChamber({ onClose }: { onClose: () => void }) {
         <div className="mb-3 flex items-start justify-between">
           <div>
             <h2 className="text-lg font-bold text-fuchsia-200"><Icon name="flask" size={16} /> Câmara de Síntese</h2>
-            <p className="text-xs text-slate-400">Sacrifique heróis para fortalecer um herói principal. Sacrifícios somem para sempre (não vão ao Memorial).</p>
+            <p className="text-xs text-slate-400">Quem é sacrificado some para sempre e não vai ao Memorial.</p>
           </div>
           <button onClick={onClose} className="text-xl leading-none text-slate-400 hover:text-white" aria-label="Fechar">×</button>
         </div>
@@ -94,7 +95,7 @@ export function SynthesisChamber({ onClose }: { onClose: () => void }) {
             <div>
               <div className="label mb-1">Herói principal</div>
               <select value={mainId} onChange={(e) => { setMainId(e.target.value); setFodderIds((f) => f.filter((x) => x !== e.target.value)); setResult(null); }} className="w-full rounded-md border border-ink-600 bg-ink-950 px-2 py-1.5 text-sm">
-                {alive.map((h) => <option key={h.id} value={h.id}>{h.name} · {h.rarity}★ {CLASS_INFO[h.heroClass].name} Nv.{h.level}/{h.levelCap}</option>)}
+                {alive.map((h) => <option key={h.id} value={h.id}>{h.name} · {h.rarity} {h.rarity > 1 ? 'estrelas' : 'estrela'} · {CLASS_INFO[h.heroClass].name} Nv.{h.level}/{h.levelCap}</option>)}
               </select>
             </div>
             {main && (
@@ -121,7 +122,7 @@ export function SynthesisChamber({ onClose }: { onClose: () => void }) {
                     <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} rarity={h.rarity} scale={1} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{h.name}</span>
-                      <span className="text-slate-500">{h.rarity}★ Nv.{h.level}{kind === 'infuse' && ` · ${Math.round(INFUSE_SHARE * h.rarity * 100)}%`}</span>
+                      <span className="text-slate-400"><StarCount n={h.rarity} /> Nv.{h.level}{kind === 'infuse' && ` · ${Math.round(INFUSE_SHARE * h.rarity * 100)}%`}</span>
                     </span>
                   </button>
                 );
@@ -146,8 +147,8 @@ export function SynthesisChamber({ onClose }: { onClose: () => void }) {
                 <button className="btn btn-primary" disabled={!!error} onClick={() => setRitual({ main, fodder })}>Iniciar ritual</button>
               </div>
             )}
-            {error && fodderIds.length > 0 && <p className="text-xs text-amber-300">{error}</p>}
-            {result && <p className="text-sm text-emerald-300">✓ {result}</p>}
+            {error && fodderIds.length > 0 && <p className="text-xs text-amber-300"><IconText>{error}</IconText></p>}
+            {result && <p className="text-sm text-emerald-300"><Icon name="check" /> {result}</p>}
           </div>
         </div>
       </div>

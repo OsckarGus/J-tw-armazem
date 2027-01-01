@@ -14,7 +14,7 @@ export function MasteryTree() {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="label">Árvore de Maestria</div>
-          <p className="text-xs text-slate-400">Cada nível do Mestre vale 1 ponto. Os bônus valem para a ilha inteira.</p>
+          <p className="text-xs text-slate-400">{points ? 'Os bônus valem para a ilha inteira.' : 'Sem pontos. Cada nível do Mestre vale 1: suba cumprindo missões.'}</p>
         </div>
         <div className="flex items-center gap-2">
           <span className={`chip py-1 font-mono ${points ? 'border-cyan-500 text-cyan-300' : 'text-slate-400'}`}>{points} ponto(s)</span>
@@ -43,7 +43,7 @@ export function MasteryTree() {
                     </div>
                     <div className="text-slate-400">{rank ? n.desc(rank) : n.desc(1)}{!rank && ' (por nível)'}</div>
                     <div className="mt-1 flex items-center justify-between gap-2">
-                      <span className="text-[10px] text-slate-500">{err && rank < n.maxRank ? err : rank >= n.maxRank ? 'Completo' : ''}</span>
+                      <span className="text-[10px] text-slate-500">{err && points > 0 && rank < n.maxRank ? err : rank >= n.maxRank ? 'Completo' : ''}</span>
                       <button className="btn px-2 py-0.5 text-[11px]" disabled={!!err} onClick={() => dispatch({ type: 'MASTERY_INVEST', id: n.id })}>+1</button>
                     </div>
                   </div>

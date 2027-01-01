@@ -46,7 +46,6 @@ export function MissionCard({ mission: m }: { mission: Mission }) {
         <span className="text-amber-300"><Icon name="gold" /> {m.reward.gold}</span>
         <span className="text-fuchsia-300"><Icon name="gem" /> {m.reward.gems}</span>
         <span className="text-cyan-300">XP {m.reward.xp}</span>
-        {!done && <span className="text-slate-500">cronômetro completo: +20%</span>}
       </div>
 
       {!done && (
@@ -70,7 +69,7 @@ export function MissionCard({ mission: m }: { mission: Mission }) {
                 <button className="btn" onClick={() => dispatch({ type: 'TIMER_START', id: m.id })}><Icon name="play" size={10} /> {elapsed > 0 ? 'Retomar' : 'Cronômetro'}</button>
               ))}
             {elapsed > 0 && !full && (
-              <button className="btn" onClick={() => dispatch({ type: 'TIMER_RESET', id: m.id })} title="Zerar">↺</button>
+              <button className="btn" onClick={() => dispatch({ type: 'TIMER_RESET', id: m.id })} title="Zerar" aria-label="Zerar o cronômetro"><Icon name="reset" size={12} /></button>
             )}
             <button className="btn btn-primary ml-auto" onClick={() => dispatch({ type: 'MISSION_COMPLETE', id: m.id })}>
               <Icon name="check" size={12} /> Concluir

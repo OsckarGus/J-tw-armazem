@@ -1,3 +1,4 @@
+import { Icon } from '../ui/Icon';
 import { useRef, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
 import { downloadJson } from '../../store/db';
@@ -40,8 +41,8 @@ export function SaveControls() {
           <div className="rounded-md bg-ink-900 p-2"><dt className="text-slate-500">Tamanho</dt><dd>{(size / 1024).toFixed(1)} KB</dd></div>
         </dl>
         <div className="flex flex-wrap gap-2">
-          <button className="btn btn-primary" onClick={() => downloadJson(state)}>⤓ Exportar Save (JSON)</button>
-          <button className="btn" onClick={() => file.current?.click()}>⤒ Importar Save</button>
+          <button className="btn btn-primary" onClick={() => downloadJson(state)}><Icon name="down" /> Exportar Save (JSON)</button>
+          <button className="btn" onClick={() => file.current?.click()}><Icon name="up" /> Importar Save</button>
           <input ref={file} type="file" accept="application/json,.json" className="hidden" onChange={onFile} />
         </div>
 

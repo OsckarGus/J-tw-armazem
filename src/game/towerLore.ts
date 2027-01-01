@@ -358,7 +358,7 @@ export const FLOOR_LORE: FloorLore[] = [
   // ---------------------------------------------------------- Capítulo 9
   {
     floor: 41, chapter: 8, title: 'Estrelas forjadas',
-    record: 'O Altar registra a origem dos heróis 5★ ou mais: não foram criados, foram resgatados.',
+    record: 'O Altar registra a origem dos heróis de 5 estrelas ou mais: não foram criados, foram resgatados.',
     line: 'Resgatados... de onde?',
     veteran: 'Os heróis de alta estrela não nasceram na nossa ilha.',
   },
@@ -378,7 +378,7 @@ export const FLOOR_LORE: FloorLore[] = [
     floor: 44, chapter: 8, title: 'Asas quebradas',
     record: 'A Valquíria guardava o Altar e escolhia quem ascendia. Ela própria veio de uma torre esquecida.',
     line: 'Ela decidia o destino dos outros sem lembrar o próprio.',
-    veteran: 'Os heróis 7★ são os mais antigos de todos, então.',
+    veteran: 'Os heróis de 7 estrelas são os mais antigos de todos, então.',
   },
   {
     floor: 45, chapter: 8, title: 'A Valquíria Esquecida',

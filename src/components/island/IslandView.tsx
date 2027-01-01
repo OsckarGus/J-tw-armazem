@@ -1,3 +1,4 @@
+import { Icon } from '../ui/Icon';
 import { useCallback, useState } from 'react';
 import type { BuildingId } from '../../types';
 import { useGame } from '../../store/GameProvider';
@@ -40,15 +41,14 @@ export function IslandView() {
       <section>
         {exp?.phase === 'marching' && (
           <div className={`mb-2 rounded-lg border px-3 py-2 text-center font-mono text-sm motion-safe:animate-pulse ${exp.redPortal ? 'border-red-500/60 bg-red-950/50 text-red-200' : 'border-fuchsia-500/50 bg-fuchsia-950/40 text-fuchsia-200'}`}>
-            ♜ {exp.redPortal ? 'PORTAL VERMELHO: não há saída' : 'O grupo marcha até o Portal da Torre'} · {battleTitle(exp) ?? `Andar ${exp.floor}`}
+            <Icon name="rook" /> {exp.redPortal ? 'PORTAL VERMELHO: não há saída' : 'O grupo marcha até o Portal da Torre'} · {battleTitle(exp) ?? `Andar ${exp.floor}`}
           </div>
         )}
         <WeatherChip />
         <MasterToolbar tool={tool} onChange={setTool} />
         <IslandCanvas tool={tool} onToolDone={() => setTool('mao')} onHeroClick={openHero} onAssign={onAssign} onBuildingClick={(b) => (b === 'forge' ? setForgeOpen(true) : setSelected(b))} onSpot={setSpot} onMarchDone={onMarchDone} />
         <p className="mt-2 text-xs text-slate-500">
-          Clique num boneco para abrir a ficha. Arraste-o até um prédio para designar uma tarefa de{' '}
-          <span className="text-slate-300">{TASK_DURATIONS[dur].label}</span>. O progresso continua com o app fechado.
+          Toque num boneco para abrir a ficha. O progresso continua com o app fechado.
         </p>
       </section>
 
