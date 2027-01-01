@@ -1,7 +1,8 @@
 import type { GameState, Hero, StatMods } from '../types';
+import { HOME_WORLDS } from './memories';
 
 export type MasterTitleId = 'inabalavel' | 'senhor_torre' | 'arquiteto' | 'pai_caidos' | 'sem_penalidade';
-export type HeroTitleId = 'desafiante' | 'cacador' | 'inquebravel' | 'veterano' | 'batizado' | 'marcado_portal';
+export type HeroTitleId = 'desafiante' | 'cacador' | 'inquebravel' | 'veterano' | 'batizado' | 'marcado_portal' | 'salvador';
 
 /** Bônus do título do Mestre, somado onde cada regra acontece. */
 export interface MasterTitleMods {
@@ -36,7 +37,11 @@ export const HERO_TITLES: Record<HeroTitleId, TitleInfo<HeroTitleId, StatMods>> 
   veterano: { id: 'veterano', name: 'Veterano', how: 'Sobreviver a 50 andares', bonus: '+5% em todos os atributos', mods: { hp: 0.05, atk: 0.05, def: 0.05, agi: 0.05, int: 0.05 } },
   batizado: { id: 'batizado', name: 'Batizado em Sangue', how: 'Primeira vitória na Torre com uma arma Mítica', bonus: '+3% ATQ e INT', mods: { atk: 0.03, int: 0.03 } },
   marcado_portal: { id: 'marcado_portal', name: 'Marcado pelo Portal', how: 'Ficar de pé até o fim num Portal Vermelho (25% de chance)', bonus: '+5% HP e DEF', mods: { hp: 0.05, def: 0.05 } },
+  salvador: { id: 'salvador', name: 'Salvador do Mundo Natal', how: 'Completar a Missão de Resgate do Mundo Natal', bonus: '+5% HP e +5% ATQ', mods: { hp: 0.05, atk: 0.05 } },
 };
+
+/** O Salvador leva o nome do próprio mundo. */
+export const heroTitles = (h: Pick<Hero, 'homeWorld'>) => Object.values(HERO_TITLES).map((t) => (t.id === 'salvador' ? { ...t, name: `Salvador ${HOME_WORLDS[h.homeWorld].of}` } : t));
 
 /** Valor do título equipado pelo Mestre para uma regra (0 sem título). */
 export const masterTitleMod = (state: Pick<GameState, 'master'>, key: keyof MasterTitleMods): number => {
@@ -44,4 +49,4 @@ export const masterTitleMod = (state: Pick<GameState, 'master'>, key: keyof Mast
   return (id && MASTER_TITLES[id]?.mods[key]) || 0;
 };
 
-export const heroTitle = (h: Pick<Hero, 'titles'>) => (h.titles?.equipped ? HERO_TITLES[h.titles.equipped] : undefined);
+export const heroTitle = (h: Pick<Hero, 'titles' | 'homeWorld'>) => heroTitles(h).find((t) => t.id === h.titles?.equipped);

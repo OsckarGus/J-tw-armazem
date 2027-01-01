@@ -1,7 +1,16 @@
+import type { Verdict } from '../types';
+import { judge } from '../game/judgment';
+import { craftPromotionStone, decompose, recall } from '../game/soulStones';
+import { advanceTutorial, gridSeen, replayTutorial, skipTutorial, tutorialTick } from '../game/tutorial';
 import type { HeroTitleId, MasterTitleId } from '../data/titles';
-import { equipHeroTitle, equipMasterTitle } from '../game/titles';
+import { checkTitles, equipHeroTitle, equipMasterTitle } from '../game/titles';
 import { stepPenalty, type PenaltyStep } from '../game/penalty';
-import type { BuildingId, ExpeditionResult, GameState, GiftItem, Hero, BattlePlan, ItemQuality, LimitBreak, MonumentId, Pillar, PowerId, SummonSource, TacticResult } from '../types';
+import type { BuildingId, ExpeditionResult, GameState, GiftItem, Hero, BattlePlan, ItemQuality, LimitBreak, MonumentId, Pillar, PowerId, SectorChoice, SummonSource, TacticResult } from '../types';
+import { cancelCarpentry, startCarpentry } from '../game/carpentry';
+import { cancelManual, startManual } from '../game/bestiary';
+import { startSession } from '../game/maze';
+import { toggleSquad } from '../game/squad';
+import type { ChapterBossKind } from '../game/towerLore';
 import { cancelBrew, startBrew } from '../game/alchemy';
 import { evolveBuilding, prepareBanquet, serveBanquet } from '../game/buildings';
 import type { ItemId } from '../data/items';
@@ -17,8 +26,8 @@ import { addPersonalMission, completePersonalMission, removePersonalMission, spe
 import { applyDiagnosis, type Answers } from '../game/master';
 import { completeMission, ensureDailyMissions, pauseTimer, resetTimer, startTimer } from '../game/missions';
 import { applySummon } from '../game/gacha';
-import { advanceTime, assignTask, cancelTask, feedHero, readTome } from '../game/simulation';
-import { setExpeditionPhase, startExpedition } from '../game/tower';
+import { LOBBY_TIME_SCALE, advanceTime, assignTask, cancelTask, feedHero, readTome } from '../game/simulation';
+import { endInvestigation, enterFloor, investigateSector, startExpedition } from '../game/tower';
 import { addLog } from '../game/jarvis';
 import { markReportSeen, sendGift, startOperation } from '../game/operations/operations';
 import { beginTactic, finishTactic, tacticFor } from '../game/tactics/tactics';
@@ -42,6 +51,7 @@ export type Action =
   | { type: 'HERO_TITLE'; heroId: string; id: HeroTitleId | null }
   | { type: 'PENALTY'; step: PenaltyStep }
   | { type: 'SUMMON'; source: SummonSource; hero: Hero }
+  /** `ms` em tempo de Lobby. */
   | { type: 'ASSIGN'; heroId: string; building: BuildingId; ms: number }
   | { type: 'CANCEL_TASK' | 'USE_TOME' | 'FEED' | 'USE_ELIXIR'; heroId: string }
   | { type: 'START_EXPEDITION'; floor: number; heroIds: string[]; plan?: BattlePlan }
@@ -52,6 +62,8 @@ export type Action =
   | { type: 'OPERATION_GIFT'; id: string; item: GiftItem; targetId: string | null }
   | { type: 'OPERATION_SEEN'; id: string }
   | { type: 'EXPEDITION_BATTLE' }
+  /** Sem `choice`: encerra o mapa (ou abandona, o que conta como descoberto). */
+  | { type: 'INVESTIGATE'; choice: SectorChoice | null }
   | { type: 'RESOLVE_EXPEDITION'; outcome: ExpeditionResult['outcome']; deadIds: string[]; lowHpIds: string[]; limitBreaks?: LimitBreak[]; clutchIds?: string[] }
   | { type: 'CLEAR_RESULT' }
   | { type: 'START_TRIAL'; heroId: string }
@@ -76,18 +88,31 @@ export type Action =
   | { type: 'BREW'; id: ItemId; strikes: StrikeResult[] }
   | { type: 'CANCEL_BREW' | 'SERVE_BANQUET' }
   | { type: 'PREPARE_BANQUET'; strikes: StrikeResult[] }
+  | { type: 'CARPENTRY_START'; recipeId: string; forHeroId: string | null; strikes: StrikeResult[] }
+  | { type: 'CARPENTRY_CANCEL' | 'MANUAL_CANCEL' }
+  | { type: 'MANUAL_START'; boss: ChapterBossKind }
+  | { type: 'MAZE_SESSION'; strikes: StrikeResult[] }
+  | { type: 'DECOMPOSE'; heroId: string }
+  | { type: 'CRAFT_PROMOTION_STONE' }
+  | { type: 'RECALL'; heroId: string }
+  | { type: 'JUDGE'; verdict: Verdict }
+  | { type: 'TOGGLE_SQUAD'; heroId: string }
   | { type: 'DUEL'; a: string; b: string }
   | { type: 'DELIVER_REQUEST' | 'BUY_OFFER'; id: string }
   | { type: 'BRIBE_FAIRY'; revealId: string | null }
+  | { type: 'TUTORIAL'; step: 'next' | 'skip' | 'replay' | 'grid' }
   | { type: 'RESET' };
 
 export function reducer(state: GameState | null, action: Action): GameState | null {
   if (action.type === 'LOAD') return action.state;
-  if (!state) return state;
+  return state && tutorialTick(apply(state, action));
+}
+
+function apply(state: GameState, action: Exclude<Action, { type: 'LOAD' }>): GameState {
   const now = Date.now();
   switch (action.type) {
     case 'TICK':
-      return worldTick(advanceTime(state, action.now).state, action.now);
+      return worldTick(advanceTime(state, action.now, LOBBY_TIME_SCALE).state, action.now);
     case 'DIAGNOSE':
       return ensureDailyMissions(applyDiagnosis(state, action.answers, now), now);
     case 'RENAME':
@@ -109,7 +134,7 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
     case 'SUMMON':
       return applySummon(state, action.source, action.hero, now);
     case 'ASSIGN':
-      return assignTask(state, action.heroId, action.building, action.ms, now);
+      return assignTask(state, action.heroId, action.building, action.ms / LOBBY_TIME_SCALE, now);
     case 'CANCEL_TASK':
       return cancelTask(state, action.heroId);
     case 'USE_TOME':
@@ -133,7 +158,9 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
     case 'OPERATION_SEEN':
       return markReportSeen(state, action.id);
     case 'EXPEDITION_BATTLE':
-      return setExpeditionPhase(state, 'battle');
+      return enterFloor(state);
+    case 'INVESTIGATE':
+      return action.choice ? investigateSector(state, action.choice) : checkTitles(endInvestigation(state, false, now), now);
     case 'RESOLVE_EXPEDITION':
       return resolveBattle(state, action.outcome, action.deadIds, false, now, action.lowHpIds, action.limitBreaks, action.clutchIds);
     case 'CLEAR_RESULT':
@@ -186,6 +213,26 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
       return prepareBanquet(state, action.strikes, now);
     case 'SERVE_BANQUET':
       return serveBanquet(state, now);
+    case 'CARPENTRY_START':
+      return startCarpentry(state, action.recipeId, action.forHeroId, action.strikes, now);
+    case 'CARPENTRY_CANCEL':
+      return cancelCarpentry(state);
+    case 'MANUAL_START':
+      return startManual(state, action.boss, now);
+    case 'MANUAL_CANCEL':
+      return cancelManual(state);
+    case 'DECOMPOSE':
+      return decompose(state, action.heroId, now);
+    case 'CRAFT_PROMOTION_STONE':
+      return craftPromotionStone(state, now);
+    case 'RECALL':
+      return recall(state, action.heroId, now);
+    case 'JUDGE':
+      return judge(state, action.verdict, now);
+    case 'MAZE_SESSION':
+      return startSession(state, action.strikes, now);
+    case 'TOGGLE_SQUAD':
+      return toggleSquad(state, action.heroId, now);
     case 'DUEL':
       return duel(state, action.a, action.b, now);
     case 'DELIVER_REQUEST':
@@ -194,6 +241,8 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
       return buyOffer(state, action.id, now);
     case 'BRIBE_FAIRY':
       return bribeFairy(state, action.revealId, now);
+    case 'TUTORIAL':
+      return { next: advanceTutorial, skip: skipTutorial, replay: replayTutorial, grid: gridSeen }[action.step](state, now);
     case 'RESET':
       return addLog(createInitialState(now), 'Save apagado. Sistema reiniciado do zero.', 'system', now);
     default:

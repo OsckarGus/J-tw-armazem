@@ -1,6 +1,7 @@
+import { Icon } from '../ui/Icon';
 import type { CodexEntry } from '../../types';
 import type { BossKind } from '../../data/monsters';
-import { CHAPTERS, CONNECTIONS, chapterIndexOf, loreFor } from '../../game/towerLore';
+import { ALL_CHAPTERS, ALL_CONNECTIONS, chapterIndexOf, loreFor } from '../../game/towerLore';
 import { BIOMES } from '../../render/biomes';
 import { useGame } from '../../store/GameProvider';
 import { HeroAvatar } from '../heroes/HeroAvatar';
@@ -11,12 +12,12 @@ import { useTyped } from './useTyped';
 export function StoryPanel({ entry, onContinue }: { entry: CodexEntry; onContinue: () => void }) {
   const { state } = useGame();
   const lore = loreFor(entry.floor)!;
-  const ch = CHAPTERS[chapterIndexOf(entry.floor)];
+  const ch = ALL_CHAPTERS[chapterIndexOf(entry.floor)];
   const accent = BIOMES[ch.biome].accent;
   const hero = state.heroes.find((h) => h.id === entry.heroId) ?? state.memorial.find((m) => m.heroId === entry.heroId);
   const record = useTyped(lore.record);
   const reveal = useTyped(lore.reveal ?? '', 2, !!lore.reveal && record.done);
-  const unlocked = CONNECTIONS.filter((c) => c.unlockAt === entry.floor);
+  const unlocked = ALL_CONNECTIONS.filter((c) => c.unlockAt === entry.floor);
   const finished = record.done && (!lore.reveal || reveal.done);
 
   return (
@@ -69,7 +70,7 @@ export function StoryPanel({ entry, onContinue }: { entry: CodexEntry; onContinu
         <div className="pop-in mt-3 rounded-lg border border-amber-500/50 bg-amber-950/30 p-3 text-sm">
           {unlocked.map((c) => (
             <div key={c.id}>
-              <div className="font-semibold text-amber-300">◆ Conexão desvendada: {c.title}</div>
+              <div className="font-semibold text-amber-300"><Icon name="diamond" /> Conexão desvendada: {c.title}</div>
               <p className="text-amber-100/80">{c.text}</p>
             </div>
           ))}
@@ -88,7 +89,7 @@ export function StoryPanel({ entry, onContinue }: { entry: CodexEntry; onContinu
             }
           }}
         >
-          {finished ? 'Continuar ▸' : 'Pular texto ▸▸'}
+          {finished ? 'Continuar' : 'Pular texto'} <Icon name={finished ? 'play' : 'next'} size={10} />
         </button>
       </div>
     </div>

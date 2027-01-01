@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { QUALITY_COLOR, QUALITY_NAME, STRIKES, qualityFromStrikes, type StrikeResult } from '../../game/forgeQuality';
 import { AlignRun } from '../../game/minigames/align';
 import { NOTES, RhythmRun, type Track } from '../../game/minigames/rhythm';
+import { ReflexRun, TRAPS } from '../../game/minigames/reflex';
+import { ReflexScene } from '../../render/reflexScene';
 import { AlignScene, CRAFT_H, CRAFT_W, RhythmScene, type CraftMood } from '../../render/craftMinigames';
 import { prefersReducedMotion } from '../../render/lighting';
 import { Modal } from '../ui/Modal';
@@ -9,7 +11,7 @@ import { Modal } from '../ui/Modal';
 interface Props {
   title: string;
   /** Construção (viga) ou preparo no ritmo. */
-  game: 'obra' | CraftMood;
+  game: 'obra' | 'labirinto' | CraftMood;
   onDone: (strikes: StrikeResult[]) => void;
   onCancel: () => void;
 }
@@ -18,20 +20,25 @@ const HINT = {
   obra: 'Trave a viga quando ela cruzar o prumo. O centro dourado é o encaixe perfeito.',
   alquimia: 'Toque no caldeirão certo quando o ingrediente chegar à borda.',
   cozinha: 'Toque na panela certa quando o ingrediente chegar à borda.',
+  labirinto: 'Lâmina no chão: pule. Dardo no alto: abaixe. Reaja antes que acerte.',
 };
-const TRACK_LABEL = { alquimia: ['Verde', 'Roxo'], cozinha: ['Amarela', 'Vermelha'] } as const;
+const TRACK_LABEL = { alquimia: ['Verde', 'Roxo'], cozinha: ['Amarela', 'Vermelha'], labirinto: ['Pular', 'Abaixar'] } as const;
 
 const seed = () => Math.floor(Math.random() * 1e9);
 
 /** Alinhamento de Estrutura ou Ritmo, com a opção de fazer sem minigame (Comum). */
 export function CraftMinigame({ title, game, onDone, onCancel }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const total = game === 'obra' ? STRIKES : NOTES;
+  const total = game === 'obra' ? STRIKES : game === 'labirinto' ? TRAPS : NOTES;
   const [play] = useState(() => {
     const calm = prefersReducedMotion();
     if (game === 'obra') {
       const run = new AlignRun(seed());
       return { kind: 'obra' as const, run, scene: new AlignScene(run, calm) };
+    }
+    if (game === 'labirinto') {
+      const run = new ReflexRun(seed());
+      return { kind: 'ritmo' as const, run, scene: new ReflexScene(run, calm) };
     }
     const run = new RhythmRun(seed());
     return { kind: 'ritmo' as const, run, scene: new RhythmScene(run, game, calm) };
@@ -41,6 +48,7 @@ export function CraftMinigame({ title, game, onDone, onCancel }: Props) {
   const startedRef = useRef(started);
   startedRef.current = started;
   const finished = strikes.length >= total;
+  const maze = game === 'labirinto';
   const quality = qualityFromStrikes(strikes, total);
 
   const tap = useCallback((track: Track) => {
@@ -109,8 +117,8 @@ export function CraftMinigame({ title, game, onDone, onCancel }: Props) {
         />
         {finished ? (
           <div className="mt-3" role="status">
-            <div className="label">Qualidade</div>
-            <div className="font-mono text-2xl font-bold" style={{ color: QUALITY_COLOR[quality] }}>{QUALITY_NAME[quality]}</div>
+            <div className="label">{maze ? 'Resultado' : 'Qualidade'}</div>
+            <div className="font-mono text-2xl font-bold" style={{ color: QUALITY_COLOR[quality] }}>{maze ? `${strikes.filter((s) => s.hit).length} de ${total} desvios` : QUALITY_NAME[quality]}</div>
             <button className="btn btn-gold mt-2 min-h-12 w-full" autoFocus onClick={() => onDone(strikes)}>Concluir</button>
           </div>
         ) : (
@@ -120,12 +128,12 @@ export function CraftMinigame({ title, game, onDone, onCancel }: Props) {
                 <button className="btn btn-gold min-h-12 flex-1" onPointerDown={() => tap(0)}>Travar ({strikes.length + 1}/{total})</button>
               ) : !started ? (
                 <button className="btn btn-gold min-h-12 flex-1" autoFocus onClick={() => setStarted(true)}>Começar</button>
-              ) : TRACK_LABEL[game as CraftMood].map((label, i) => (
+              ) : TRACK_LABEL[game as keyof typeof TRACK_LABEL].map((label, i) => (
                 <button key={label} className="btn btn-gold min-h-12 flex-1" onPointerDown={() => tap(i as Track)}>{label}</button>
               ))}
               <button className="btn min-h-12" onClick={leave}>{begun ? 'Encerrar' : 'Cancelar'}</button>
             </div>
-            {!begun && <button className="btn mt-2 min-h-11 w-full text-xs" onClick={() => onDone([])}>Fazer sem minigame (qualidade Comum)</button>}
+            {!begun && <button className="btn mt-2 min-h-11 w-full text-xs" onClick={() => onDone([])}>Fazer sem minigame ({maze ? 'bônus menor' : 'qualidade Comum'})</button>}
             <p className="mt-2 text-[11px] text-slate-500">{play.kind === 'obra' ? 'Toque, clique, Espaço ou Enter.' : 'Toque em cada lado, ou use as setas, A e D, ou só Espaço.'} Depois de começar, o que faltar conta como erro.</p>
           </>
         )}

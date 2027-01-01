@@ -27,7 +27,7 @@ export const TRIAL_FLEE_SANITY = -10;
 export const trialPlace = (toRarity: number) => `Prova de Promoção ★${toRarity}`;
 
 /** Nome da batalha fora da Torre: Masmorra ou Prova. */
-export const battleTitle = (e: Pick<Expedition, 'dungeon' | 'trial'>) => (e.dungeon ? dungeonName(e.dungeon) : e.trial ? trialPlace(e.trial.toRarity) : undefined);
+export const battleTitle = (e: Pick<Expedition, 'dungeon' | 'trial'>) => (e.dungeon ? dungeonName(e.dungeon) : e.trial ? `Prova de Promoção: ${e.trial.toRarity} estrelas` : undefined);
 
 /** Duas ondas pequenas e uma dupla de elite do capítulo correspondente. */
 export function trialConfig(hero: Pick<Hero, 'rarity' | 'heroClass'>): FloorConfig {

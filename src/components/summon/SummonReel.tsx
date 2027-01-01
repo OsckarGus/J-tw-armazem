@@ -48,7 +48,7 @@ export function SummonReel({ hero, onClose, onOpenCard, onAgain }: Props) {
         <canvas ref={canvas} width={SUMMON_W} height={SUMMON_H} className="pixel block aspect-[320/200] w-full" />
         {!revealed && (
           <button className="btn absolute right-2 bottom-2 px-2 py-1 text-xs opacity-70" onClick={() => scene.current?.skip()}>
-            Pular ▸▸
+            Pular <Icon name="next" size={10} />
           </button>
         )}
       </div>

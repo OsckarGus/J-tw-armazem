@@ -38,9 +38,11 @@ export function drawFairy(ctx: Ctx, t: number, rich: boolean) {
   g.addColorStop(1, 'rgba(167,243,208,0)');
   ctx.fillStyle = g;
   ctx.fillRect(x - 15, y - 15, 30, 30);
-  const flap = Math.sin(t * 26) > 0 ? 1 : 0;
-  const ox = Math.round(x * 2) / 2;
-  const oy = Math.round(y * 2) / 2;
+  drawFairyBody(ctx, Math.round(x * 2) / 2, Math.round(y * 2) / 2, Math.sin(t * 26) > 0);
+}
+
+/** Isel de perto: corpo e asas, sem o brilho e o rastro. Usada na ilha e no retrato do tutorial. */
+export function drawFairyBody(ctx: Ctx, ox: number, oy: number, flap: boolean) {
   for (const d of [-1, 1]) {
     ctx.fillStyle = 'rgba(224,242,254,0.85)';
     for (let i = 0; i < 5; i++) ctx.fillRect(ox + d * (1.5 + i) - 0.5, oy - 4 + (flap ? -i * 0.6 : i * 0.3), 1, 3.5 - i * 0.4);

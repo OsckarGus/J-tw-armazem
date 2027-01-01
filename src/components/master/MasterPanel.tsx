@@ -1,3 +1,4 @@
+import { Icon } from '../ui/Icon';
 import { useState } from 'react';
 import { useGame } from '../../store/GameProvider';
 import { PILLARS, PILLAR_INFO } from '../../data/pillars';
@@ -58,7 +59,7 @@ export function MasterPanel() {
           {master.diagnosedAt ? new Date(master.diagnosedAt).toLocaleDateString('pt-BR') : '—'}.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button className="btn btn-primary" disabled={daysLeft > 0} onClick={() => setRetake(true)}>↻ Reavaliação Mensal</button>
+          <button className="btn btn-primary" disabled={daysLeft > 0} onClick={() => setRetake(true)}><Icon name="reset" /> Reavaliação Mensal</button>
           <span className="text-xs text-slate-500">
             {daysLeft > 0 ? `Disponível em ${daysLeft} dia(s).` : 'Disponível agora: responda de novo e compare com a anterior.'}
           </span>

@@ -1,3 +1,4 @@
+import { BETS, type BetId } from '../../data/bets';
 import { useEffect, useRef, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
 import { BattleEngine, ORDERS, type OrderKind } from '../../game/battle/engine';
@@ -32,6 +33,8 @@ export function BattleView() {
   const [hud, setHud] = useState<HudUnit[]>([]);
   const [phase, setPhase] = useState('advance');
   const [confirmFlee, setConfirmFlee] = useState(false);
+  const [trapped, setTrapped] = useState(!!exp.ambush);
+  const [bets, setBets] = useState<BetId[]>([]);
   const [orderCd, setOrderCd] = useState(0);
   /** Escolhendo quem a ordem Proteger vai cobrir. */
   const [choosing, setChoosing] = useState(false);
@@ -48,7 +51,7 @@ export function BattleView() {
   useEffect(() => {
     const eng = engineRef.current!;
     const ctx = canvasRef.current!.getContext('2d')!;
-    const renderer = new DungeonRenderer(eng, stateRef.current.settings.graphics, exp.redPortal ? 'PORTAL VERMELHO: NÃO HÁ SAÍDA' : battleTitle(exp), !!exp.trial, !!exp.redPortal);
+    const renderer = new DungeonRenderer(eng, stateRef.current.settings.graphics, exp.redPortal ? 'PORTAL VERMELHO: NÃO HÁ SAÍDA' : exp.ambush ? `ANDAR ${exp.floor}: EMBOSCADA` : battleTitle(exp), !!exp.trial, !!exp.redPortal);
     let raf = 0;
     let last = performance.now();
     let endT = 0;
@@ -71,6 +74,8 @@ export function BattleView() {
         setHud(eng.heroes.map((u) => ({ id: u.hero!.id, name: u.name, hp: u.hp, max: u.maxHp, dead: u.dead })));
         setPhase(eng.phase);
         setOrderCd(eng.orderCd);
+        setTrapped(eng.trapped);
+        setBets(eng.bets);
       }
       if (eng.done) {
         endT += real;
@@ -107,13 +112,14 @@ export function BattleView() {
   };
 
   const heroes = new Map(state.heroes.map((h) => [h.id, h]));
+  const silenced = bets.includes('silencio');
   const done = phase === 'victory' || phase === 'defeat' || phase === 'fled';
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-black">
       <div className="flex items-center gap-2 border-b border-ink-700 bg-ink-950 px-3 py-2">
-        <span className={`font-mono text-sm ${exp.redPortal ? 'text-red-400' : 'text-fuchsia-300'}`}>♜ {exp.redPortal ? 'Portal Vermelho · ' : ''}{battleTitle(exp) ?? `Torre · Andar ${exp.floor}`}</span>
-        <span className="hidden text-xs text-slate-500 sm:inline">{exp.redPortal ? 'Sem volta, mas sem morte permanente' : exp.dungeon ? 'Sem morte permanente' : 'Morte permanente ativa'}</span>
+        <span className={`font-mono text-sm ${exp.redPortal ? 'text-red-400' : 'text-fuchsia-300'}`}><Icon name="rook" /> {exp.redPortal ? 'Portal Vermelho · ' : ''}{battleTitle(exp) ?? `Torre · Andar ${exp.floor}`}</span>
+        <span className="hidden text-xs text-slate-500 sm:inline">{exp.redPortal ? 'Sem volta, mas sem morte permanente' : exp.dungeon ? 'Sem morte permanente' : exp.guided ? 'Primeira subida: a Isel protege' : 'Morte permanente ativa'}</span>
         <div className="ml-auto flex gap-2">
           <button className="btn px-2 py-1 font-mono text-xs" onClick={toggleSpeed} disabled={done}>{speed}x</button>
           {exp.redPortal ? <span className="chip border-red-500/50 text-red-300">Saída selada</span> : confirmFlee ? (
@@ -122,7 +128,7 @@ export function BattleView() {
               <button className="btn px-2 py-1 text-xs" onClick={() => setConfirmFlee(false)}>Continuar</button>
             </>
           ) : (
-            <button className="btn btn-danger px-2 py-1 text-xs" disabled={done} onClick={() => setConfirmFlee(true)}>↩ Recuar</button>
+            <button className="btn btn-danger px-2 py-1 text-xs" disabled={done || trapped} title={trapped ? 'Emboscada: nos primeiros 10 s não há para onde recuar' : undefined} onClick={() => setConfirmFlee(true)}><Icon name="back" size={11} /> Recuar</button>
           )}
         </div>
       </div>
@@ -131,6 +137,12 @@ export function BattleView() {
         <canvas ref={canvasRef} width={ARENA_W * ARENA_SCALE} height={ARENA_H * ARENA_SCALE} className="pixel max-h-full w-full max-w-[1100px] rounded-lg border border-ink-700 object-contain" style={{ aspectRatio: `${ARENA_W}/${ARENA_H}` }} />
       </div>
 
+      {bets.length > 0 && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-emerald-900 bg-emerald-950/40 px-3 py-1.5 text-xs text-emerald-200">
+          <b>Aposta dos Administradores</b>
+          {bets.map((b) => <span key={b}><Icon name={BETS[b].icon} size={11} /> <b>{BETS[b].name}:</b> {BETS[b].desc}</span>)}
+        </p>
+      )}
       {exp.redPortal ? <p className="border-t border-red-900 bg-red-950/40 px-3 py-2 text-xs text-red-200">A voz do Mestre não atravessa o Portal Vermelho. O grupo luta sozinho.</p> : <div className="flex flex-wrap items-center gap-2 border-t border-ink-700 bg-ink-900 px-3 py-2">
         <span className="font-mono text-xs text-yellow-300" title="Ganhe Energia do Mestre cumprindo missões pessoais e o quadro do Jarvis"><Icon name="bolt" /> {state.master.energy} · Ordem do Mestre</span>
         {(Object.keys(ORDERS) as OrderKind[]).filter((k) => k !== 'protect' || exp.heroIds.length > 1).map((k) => (
@@ -138,7 +150,7 @@ export function BattleView() {
             key={k}
             className="btn min-h-10 px-2 py-1 text-xs"
             style={{ borderColor: ORDERS[k].color + '99', color: ORDERS[k].color }}
-            disabled={done || state.master.energy < 1 || orderCd > 0}
+            disabled={done || state.master.energy < 1 || orderCd > 0 || silenced}
             title={ORDERS[k].desc}
             aria-pressed={k === 'protect' ? choosing : undefined}
             onClick={() => giveOrder(k)}
@@ -161,7 +173,7 @@ export function BattleView() {
               <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} scale={1} gray={u.dead} />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-xs" style={{ color: u.dead ? '#f87171' : RARITY_INFO[h.rarity].color }}>
-                  {u.dead && !exp.dungeon ? '✝ ' : ''}{u.name}
+                  {u.dead && !exp.dungeon && <><Icon name="cross" size={10} /> </>}{u.name}
                 </div>
                 <div className="h-1.5 overflow-hidden rounded bg-ink-950">
                   <div className="h-full transition-[width]" style={{ width: `${pct}%`, background: pct > 50 ? '#22c55e' : pct > 25 ? '#facc15' : '#ef4444' }} />

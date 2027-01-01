@@ -21,14 +21,17 @@ export interface DoctrineDef {
 }
 export const DOCTRINES: Record<DoctrineId, DoctrineDef> = {
   falange: { name: 'Falange Defensiva', rank: 'F', desc: 'Vanguarda com +25% de DEF. Todo o grupo anda 10% mais devagar.' },
-  conjuradores: { name: 'Proteger Conjuradores', rank: 'E', desc: 'Magos e Arqueiros recebem 25% menos dano. A Vanguarda provoca a cada 8 s.' },
-  pinca: { name: 'Pinça', rank: 'D', desc: 'Corpo a corpo no topo e na base com +15% de ATQ. Quem está no centro perde 10% de DEF.' },
-  emboscada: { name: 'Emboscada', rank: 'C', desc: 'Nos primeiros 5 s de luta, heróis causam +40% de dano e a primeira onda demora 1,5 s a mais para atacar.' },
+  conjuradores: { name: 'Proteger Conjuradores', rank: 'E', desc: 'Magos e Arqueiros recebem 25% menos dano e, na Retaguarda, causam +15%. Só o Escudeiro provoca, a cada 8 s.' },
+  pinca: { name: 'Pinça', rank: 'D', desc: 'Corpo a corpo no topo e na base com +15% de ATQ. Inimigo atingido pelas duas pontas em 2 s fica cercado: +20% de dano. O centro perde 10% de DEF.' },
+  emboscada: { name: 'Emboscada', rank: 'C', desc: 'Nos primeiros 5 s de cada onda, +40% de dano e o primeiro golpe de cada herói é crítico. A primeira onda ataca 1,5 s depois e, em Extração e Investigação, a surpresa nela dura 8 s.' },
 };
 export const PHALANX = { def: 1.25, speed: 0.9 };
-export const CASTER_GUARD = { taken: 0.75, every: 8, taunt: 3 };
-export const PINCER = { atk: 1.15, def: 0.9 };
-export const AMBUSH = { dmg: 1.4, time: 5, delay: 1.5 };
+/** `atk` = Magos e Arqueiros na Retaguarda. */
+export const CASTER_GUARD = { taken: 0.75, every: 8, taunt: 3, atk: 1.15 };
+/** `surround` = dano extra em quem levou golpe das duas pontas dentro da janela, em segundos. */
+export const PINCER = { atk: 1.15, def: 0.9, surround: 1.2, window: 2 };
+/** `time` = segundos de surpresa em cada onda; `long` = duração na primeira onda onde a surpresa rende mais (Extração e Investigação). */
+export const AMBUSH = { dmg: 1.4, time: 5, delay: 1.5, long: 8 };
 
 const cellKey = (c: { row: Row; lane: Lane }) => `${c.row}:${c.lane}`;
 

@@ -4,6 +4,7 @@ import { onIsland } from './availability';
 import { itemCount, spend } from './inventory';
 import { addLog } from './jarvis';
 import { FAITH, addFaith } from './lobby';
+import { LOYALTY, addLoyalty } from './loyalty';
 import { dayKey } from './missions';
 import { hashString, mulberry32, shuffle } from './rng';
 import { affectSanity } from './sanity';
@@ -38,7 +39,7 @@ export function requestText(state: GameState, r: HeroRequest): string {
 function satisfy(state: GameState, r: HeroRequest, now: number): GameState {
   const s = { ...state, lobby: { ...state.lobby, requests: state.lobby.requests.map((x) => (x.id === r.id ? { ...x, done: true } : x)) } };
   const name = s.heroes.find((h) => h.id === r.heroId)?.name ?? '?';
-  return addLog(affectSanity(addFaith(s, FAITH.request), r.heroId, REQUEST_SANITY, now), `Pedido de ${name} atendido: +${FAITH.request} de Fé, +${REQUEST_SANITY} de sanidade.`, 'success', now);
+  return addLog(affectSanity(addLoyalty(addFaith(s, FAITH.request), [r.heroId], LOYALTY.request), r.heroId, REQUEST_SANITY, now), `Pedido de ${name} atendido: +${FAITH.request} de Fé, +${REQUEST_SANITY} de sanidade.`, 'success', now);
 }
 
 /** Entrega o item pedido, direto da mochila. */
@@ -56,7 +57,7 @@ export function tickRequests(state: GameState, now: number): GameState {
     for (const r of s.lobby.requests) {
       const h = s.heroes.find((x) => x.id === r.heroId);
       if (r.done || !h?.alive) continue;
-      s = addLog(affectSanity(s, r.heroId, EXPIRED_SANITY, now), `O pedido de ${h.name} foi esquecido (${EXPIRED_SANITY} de sanidade).`, 'warn', now);
+      s = addLog(affectSanity(addLoyalty(s, [r.heroId], LOYALTY.forgotten), r.heroId, EXPIRED_SANITY, now), `O pedido de ${h.name} foi esquecido (${EXPIRED_SANITY} de sanidade).`, 'warn', now);
     }
     const requests = dailyRequests(s, today);
     s = { ...s, lobby: { ...s.lobby, requests, requestsDay: today } };

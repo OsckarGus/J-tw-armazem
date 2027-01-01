@@ -15,6 +15,9 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'save', label: 'Save', icon: 'disk' },
 ];
 
+/** Abas que a Isel destaca no tutorial. */
+const GUIDE: Partial<Record<Tab, string>> = { altar: 'altar-tab', ilha: 'island-tab', torre: 'tower-tab' };
+
 export function NavTabs() {
   const { tab, setTab } = useUI();
   const { state } = useGame();
@@ -30,6 +33,7 @@ export function NavTabs() {
           return (
             <button
               key={t.id}
+              data-tutorial={GUIDE[t.id]}
               disabled={disabled}
               onClick={() => setTab(t.id)}
               className={`relative flex min-w-[64px] flex-1 sm:min-w-fit flex-col items-center gap-0.5 px-2 py-2 text-[11px] transition sm:flex-row sm:justify-center sm:gap-1.5 sm:text-sm ${

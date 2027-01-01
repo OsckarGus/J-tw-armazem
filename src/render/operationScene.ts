@@ -1,5 +1,6 @@
 import type { GiftItem, Hero, Operation } from '../types';
 import { CHAPTER_MONSTERS } from '../data/monsters';
+import { HOME_WORLDS } from '../data/memories';
 import { operationById, type OperationBiome } from '../data/operations';
 import { ACTION_MS, BLOCK_MS, SCROLL_BLOCKS, WOUNDED_AT, actionMs, type OpEvent, type OpEventKind } from '../game/operations/operations';
 import { mulberry32 } from '../game/rng';
@@ -38,12 +39,16 @@ const px = (ctx: Ctx, x: number, y: number, w: number, h: number, c: string) => 
   ctx.fillRect(Math.round(x), Math.round(y), w, h);
 };
 
-const LOOK: Record<OperationBiome, { sky: [string, string]; far: string; mid: string; ground: string; fleck: string }> = {
+const LOOK: Record<Exclude<OperationBiome, 'mundo_natal'>, { sky: [string, string]; far: string; mid: string; ground: string; fleck: string }> = {
   floresta: { sky: ['#5aa9d6', '#cfeccb'], far: '#3f7d4f', mid: '#24552f', ground: '#4b7a38', fleck: '#6aa24a' },
   ruinas: { sky: ['#7d8fb3', '#e6d3a8'], far: '#8c8064', mid: '#6b6250', ground: '#7d7050', fleck: '#978a63' },
   neve: { sky: ['#7fa6c9', '#e8f1f8'], far: '#a9bfd3', mid: '#5b7b8d', ground: '#dfe9f2', fleck: '#b8cbdc' },
   costa: { sky: ['#4fb0e0', '#fbe8c0'], far: '#2f7fb5', mid: '#8a7a5c', ground: '#dcc48a', fleck: '#c3a868' },
 };
+
+/** Cores do lugar. O mundo natal nasce da cor de cada mundo: céu em crepúsculo e chão queimado. */
+const lookOf = (b: OperationBiome, color: string) =>
+  b !== 'mundo_natal' ? LOOK[b] : { sky: [mix(color, '#12101f', 0.78), mix(color, '#2a2038', 0.3)] as [string, string], far: mix(color, '#1b1730', 0.55), mid: mix(color, '#14121f', 0.72), ground: mix(color, '#2a2430', 0.68), fleck: mix(color, '#2a2430', 0.35) };
 
 function canvas(w: number, h: number, draw: (c: Ctx) => void) {
   const c = document.createElement('canvas');
@@ -54,8 +59,8 @@ function canvas(w: number, h: number, draw: (c: Ctx) => void) {
 }
 
 /** Fundo distante (parallax 0,2), em faixa que se repete a cada 320 px. */
-function makeFar(b: OperationBiome) {
-  const L = LOOK[b];
+function makeFar(b: OperationBiome, color: string) {
+  const L = lookOf(b, color);
   const rng = mulberry32(b.length * 97);
   return canvas(SCENE_W, GROUND, (c) => {
     if (b === 'costa') {
@@ -65,6 +70,18 @@ function makeFar(b: OperationBiome) {
       // ilha de casa, ao longe
       for (let i = 0; i < 46; i++) px(c, 210 + i, 84 - Math.round(Math.sin((i / 45) * Math.PI) * 9), 1, 10, '#4d7f63');
       return;
+    }
+    if (b === 'mundo_natal') {
+      // lua partida e pedaços do mundo suspensos no ar
+      for (let y = -17; y <= 17; y++) {
+        const w = Math.round(Math.sqrt(17 * 17 - y * y));
+        px(c, 232 - w + (y > 2 ? 5 : 0), 34 + y + (y > 2 ? 3 : 0), w * 2, 1, mix(color, '#ffffff', 0.45 - y * 0.012));
+      }
+      for (const [x, y, w] of [[34, 46, 34], [112, 30, 22], [168, 58, 28], [284, 66, 24]]) {
+        for (let k = 0; k < 9; k++) px(c, x + k * (w / 20), y + k, w - k * (w / 10), 1, k < 2 ? mix(color, L.far, 0.35) : shade(L.far, -0.05 * k));
+        px(c, x + w * 0.3, y - 9, 4, 9, L.far);
+        px(c, x + w * 0.55, y - 5, 6, 5, L.far);
+      }
     }
     // cordilheiras: soma de senos com período de 320 px para emendar sem costura
     for (const [k, base, amp] of [[0, 70, 20], [1, 92, 12]] as const) {
@@ -90,8 +107,8 @@ function makeFar(b: OperationBiome) {
 }
 
 /** Meio (parallax 0,6): árvores, colunas, pinheiros ou palmeiras. */
-function makeMid(b: OperationBiome) {
-  const L = LOOK[b];
+function makeMid(b: OperationBiome, color: string) {
+  const L = lookOf(b, color);
   return canvas(SCENE_W, GROUND + 4, (c) => {
     const base = GROUND + 2;
     const spots = [14, 62, 118, 167, 224, 279];
@@ -124,6 +141,25 @@ function makeMid(b: OperationBiome) {
         if (broken) px(c, x + 8, top, 6, 7, 'rgba(0,0,0,0)');
         else px(c, x - 3, top - 5, 20, 5, shade(L.mid, 0.12));
         px(c, x + 2, top + 12, 5, 9, '#5f7d45');
+      } else if (b === 'mundo_natal') {
+        if (i % 2) {
+          // casa queimada, com a luz acesa por dentro
+          px(c, x - 10, base - 30, 34, 30, L.mid);
+          for (let k = 0; k < 12; k++) if (k < 6 || k > 8) px(c, x - 13 + k * 1.6, base - 31 - k, 40 - k * 3.2, 1, shade(L.mid, -0.2));
+          px(c, x - 10, base - 30, 2, 30, shade(L.mid, 0.2));
+          px(c, x - 2, base - 21, 6, 7, color);
+          px(c, x + 11, base - 15, 7, 15, shade(L.mid, -0.45));
+        } else {
+          // arco partido com estandarte do mundo
+          const top = base - h - 14;
+          px(c, x, top, 9, base - top, L.mid);
+          px(c, x, top, 2, base - top, shade(L.mid, 0.25));
+          px(c, x + 9, top, 20, 7, L.mid);
+          px(c, x + 29, top + 2, 4, 3, L.mid);
+          px(c, x + 12, top + 7, 11, 22, mix(color, '#14121f', 0.25));
+          px(c, x + 15, top + 12, 5, 5, mix(color, '#ffffff', 0.5));
+          for (let k = 0; k < 11; k += 3) px(c, x + 12 + k, top + 29, 2, 2 + (k % 2) * 3, mix(color, '#14121f', 0.25));
+        }
       } else if (i % 2) {
         // rochas da praia
         px(c, x - 6, base - 12, 30, 12, L.mid);
@@ -141,8 +177,8 @@ function makeMid(b: OperationBiome) {
   });
 }
 
-function makeGround(b: OperationBiome) {
-  const L = LOOK[b];
+function makeGround(b: OperationBiome, color: string) {
+  const L = lookOf(b, color);
   const rng = mulberry32(b.length * 11 + 3);
   return canvas(SCENE_W, SCENE_H - GROUND, (c) => {
     const h = SCENE_H - GROUND;
@@ -162,10 +198,11 @@ interface Layers {
   mid: HTMLCanvasElement;
   ground: HTMLCanvasElement;
 }
-const cache = new Map<OperationBiome, Layers>();
-const layersOf = (b: OperationBiome) => {
-  let l = cache.get(b);
-  if (!l) cache.set(b, (l = { far: makeFar(b), mid: makeMid(b), ground: makeGround(b) }));
+const cache = new Map<string, Layers>();
+const layersOf = (b: OperationBiome, color: string) => {
+  const key = `${b}${color}`;
+  let l = cache.get(key);
+  if (!l) cache.set(key, (l = { far: makeFar(b, color), mid: makeMid(b, color), ground: makeGround(b, color) }));
   return l;
 };
 
@@ -176,6 +213,8 @@ export class OperationScene {
   private particles = new Particles();
   private lights: LightLayer | null;
   private biome: OperationBiome;
+  /** Cor do mundo natal (vazia nos outros lugares). */
+  private color: string;
   private layers: Layers;
   private dropT = Infinity;
   private gift: GiftItem = 'racao';
@@ -187,8 +226,10 @@ export class OperationScene {
   hour = clockHour;
 
   constructor(private op: Operation, private heroes: Hero[], quality: GraphicsQuality) {
-    this.biome = operationById(op.templateId)!.biome;
-    this.layers = layersOf(this.biome);
+    const t = operationById(op.templateId)!;
+    this.biome = t.biome;
+    this.color = t.home ? HOME_WORLDS[t.home].color : '';
+    this.layers = layersOf(this.biome, this.color);
     this.lights = quality === 'alto' ? new LightLayer(SCENE_W, SCENE_H) : null;
     this.particles.density = quality === 'alto' ? 1 : 0.5;
   }
@@ -221,7 +262,7 @@ export class OperationScene {
     this.particles.update(dt);
     const sky = dayPhase(this.hour());
     const night = nightLevel(this.hour());
-    const L = LOOK[this.biome];
+    const L = lookOf(this.biome, this.color);
 
     ctx.save();
     ctx.setTransform(SCENE_SCALE, 0, 0, SCENE_SCALE, 0, 0);

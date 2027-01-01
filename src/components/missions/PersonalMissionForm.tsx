@@ -50,7 +50,7 @@ export function PersonalMissionForm({ onDone }: { onDone: () => void }) {
             <button type="button" key={d.v} onClick={() => setDifficulty(d.v)} className={`chip py-1 ${difficulty === d.v ? 'border-cyan-500 text-cyan-300' : 'text-slate-400'}`}>{d.label}</button>
           ))}
         </div>
-        <span className="font-mono text-xs text-slate-400">● {r.gold} · ◆ {r.gems} · XP {r.xp} · <Icon name="bolt" /> +{r.energy}</span>
+        <span className="font-mono text-xs text-slate-400"><Icon name="gold" /> {r.gold} · <Icon name="gem" /> {r.gems} · XP {r.xp} · <Icon name="bolt" /> +{r.energy}</span>
       </div>
       <div className="flex gap-2">
         <button type="button" className="btn" onClick={onDone}>Cancelar</button>

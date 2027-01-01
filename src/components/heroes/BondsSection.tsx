@@ -2,7 +2,7 @@ import type { Hero, HeroMark } from '../../types';
 import { useGame } from '../../store/GameProvider';
 import { useUI } from '../../store/UIContext';
 import { BOND_LEVELS, PARTNER_MIN, bondLevel, bondsOf, inMourning } from '../../game/bonds';
-import { CHAPTERS } from '../../game/towerLore';
+import { ALL_CHAPTERS } from '../../game/towerLore';
 import { Icon } from '../ui/Icon';
 
 /** Laços de afinidade e marcas de luto/vontade. */
@@ -20,8 +20,8 @@ export function BondsSection({ hero }: { hero: Hero }) {
       {marks.map((m, i) => (
         <div key={i} className={`mb-1 rounded-md border px-2 py-1 text-xs ${m.kind === 'vontade' ? 'border-amber-600/50 bg-amber-950/30 text-amber-200' : 'border-indigo-700/50 bg-indigo-950/40 text-indigo-200'}`}>
           {m.kind === 'vontade'
-            ? `🔥 Vontade Herdada (${m.from}): +15% crítico em "${CHAPTERS[m.chapter]?.title ?? 'Além do selo'}".`
-            : `☂ Luto por ${m.from}: treina 50% mais devagar até ${new Date(m.until).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`}
+            ? <><Icon name="fire" /> {`Vontade Herdada (${m.from}): +15% crítico em "${ALL_CHAPTERS[m.chapter]?.title ?? 'Além do selo'}".`}</>
+            : <><Icon name="umbrella" /> {`Luto por ${m.from}: treina 50% mais devagar até ${new Date(m.until).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`}</>}
         </div>
       ))}
       {bonds.length === 0 ? (
@@ -39,7 +39,7 @@ export function BondsSection({ hero }: { hero: Hero }) {
                 <span className={partner ? 'text-pink-400' : 'text-slate-600'} title={partner ? 'Parceiros' : lv.name}><Icon name="heart" color={partner ? '#f472b6' : '#334155'} /></span>
                 <button className="min-w-0 flex-1 truncate text-left hover:underline" onClick={() => other && openHero(otherId)} disabled={!other}>
                   {other?.name ?? 'Herói fundido'}
-                  {other && !other.alive && <span className="text-red-400"> ✝</span>}
+                  {other && !other.alive && <span className="text-red-400"> <Icon name="cross" size={10} /></span>}
                 </button>
                 <span className={`chip ${partner ? 'border-pink-500/50 text-pink-300' : 'text-slate-400'}`}>{lv.name}</span>
                 {!partner && (

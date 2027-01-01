@@ -12,7 +12,7 @@ export type CraftMood = 'alquimia' | 'cozinha';
 const verdict = (r: StrikeResult) => (r.perfect ? { text: 'PERFEITO!', color: '#fde047' } : r.hit ? { text: 'BOM!', color: '#4ade80' } : { text: 'ERROU', color: '#f87171' });
 
 /** Base comum: partículas, palavra do golpe, clarão e marcadores. */
-abstract class CraftScene {
+export abstract class CraftScene {
   protected particles = new Particles();
   protected t = 0;
   protected flash = 0;

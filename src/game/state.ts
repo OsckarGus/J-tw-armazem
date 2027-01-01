@@ -1,3 +1,6 @@
+import { seenUpTo } from './bestiary';
+import { LORE_MAX_FLOOR } from './towerLore';
+import { freshTutorial, veteranTutorial } from './tutorial';
 import { dayKey } from './missions';
 import type { EquipItem, GameState, Hero, Operation, OperationReport, Pillar } from '../types';
 import { PILLARS } from '../data/pillars';
@@ -15,8 +18,10 @@ import { DEFAULT_DIFFICULTY } from '../data/difficulty';
  * v5 = V4.0 (sprites HD, iluminação, ilha 480×360, Mão do Mestre, forja com qualidade);
  * v6 = V5.0 (operações longas, táticas antes do chefe, cicatrizes e feitos);
  * v7 = V6.0 (inventário, masmorras diárias, câmaras separadas, presentes, ilha isométrica);
- * v8 = V7.0 (potencial, sanidade, lobby, formação, provas, ofícios, portal vermelho, penalidade, míticos, títulos). */
-export const SAVE_VERSION = 8;
+ * v8 = V7.0 (potencial, sanidade, lobby, formação, provas, ofícios, portal vermelho, penalidade, míticos, títulos);
+ * v9 = V8.0 (tutorial, andares de investigação e cerco, andares 51–100, apostas, torre infinita, lobby 3×, marcenaria,
+ * mansão, labirinto, manuais, lealdade, pedras de alma, julgamentos, mundo natal). */
+export const SAVE_VERSION = 9;
 
 const zeroAttrs = (): Record<Pillar, number> =>
   Object.fromEntries(PILLARS.map((p) => [p, 0])) as Record<Pillar, number>;
@@ -58,6 +63,13 @@ export function createInitialState(now = Date.now()): GameState {
     settings: { difficulty: DEFAULT_DIFFICULTY, graphics: 'alto' },
     powers: { lastUsed: {} },
     lobby: initialLobby(),
+    tutorial: freshTutorial(),
+    intel: null,
+    infinite: { best: 0, records: [] },
+    chronicle: [],
+    carpentry: { job: null },
+    library: { project: null },
+    bestiary: { seen: [], manuals: {} },
     dungeons: { day: '', runs: {}, best: {} },
     penalty: null,
     discipline: { log: {}, names: {}, lastClosedDay: null, monthsClosed: [] },
@@ -149,7 +161,7 @@ export function normalizeState(raw: Partial<GameState>, now = Date.now()): GameS
       feats: h.feats ?? featsFromHistory(h),
       // Saves antigos: o teto nunca fica abaixo do nível já alcançado.
       // V3.0: tetos novos por estrela; nunca abaixo do nível atual nem do teto antigo.
-      levelCap: Math.max(heroLevelCap({ rarity: h.rarity, potential: withPotential(h).potential }), h.level, h.levelCap ?? 0),
+      levelCap: Math.max(heroLevelCap({ ...h, ...withPotential(h) }), h.level, h.levelCap ?? 0),
       equipment: { ...h.equipment, weapon: withQuality(h.equipment?.weapon), armor: withQuality(h.equipment?.armor), relic: h.equipment?.relic ?? null },
     })),
     personalMissions: raw.personalMissions ?? [],
@@ -164,6 +176,13 @@ export function normalizeState(raw: Partial<GameState>, now = Date.now()): GameS
     dungeons: { ...base.dungeons, ...raw.dungeons },
     // Quem já jogava começa a contar os dias sem penalidade a partir de agora
     discipline: { ...base.discipline, ...raw.discipline, ...(raw.discipline?.lastClosedDay ? { penaltySince: raw.discipline.penaltySince ?? dayKey(now) } : {}) },
+    tutorial: raw.tutorial ?? (raw.master?.diagnosedAt ? veteranTutorial() : freshTutorial()),
+    intel: raw.intel ?? null,
+    infinite: raw.infinite ?? { best: (raw.tower?.bestCleared ?? 0) > LORE_MAX_FLOOR ? raw.tower!.bestCleared : 0, records: [] },
+    chronicle: raw.chronicle ?? [],
+    carpentry: raw.carpentry ?? { job: null },
+    library: raw.library ?? { project: null },
+    bestiary: raw.bestiary ?? { seen: seenUpTo(raw.tower?.bestCleared ?? 0), manuals: {} },
     penalty: raw.penalty ?? null,
     tactic: raw.tactic ?? null,
     operations: { active: (raw.operations?.active ?? []).map(withGifts), reports: (raw.operations?.reports ?? []).map(withItems) },

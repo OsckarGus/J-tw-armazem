@@ -1,10 +1,11 @@
+import { Help } from '../ui/Help';
+import { IconText, StarCount } from '../ui/IconText';
 import { useMemo, useState } from 'react';
 import type { Stats } from '../../types';
 import { RARITY_INFO } from '../../data/heroData';
 import { onIsland } from '../../game/availability';
-import { heroLevelCap } from '../../game/heroes';
 import { itemCount } from '../../game/inventory';
-import { promoteCost, promoted, readyToPromote } from '../../game/promotion';
+import { promoteCost, promoteLabel, promoted, readyToPromote } from '../../game/promotion';
 import { gearOf } from '../../render/heroSprite';
 import { useGame } from '../../store/GameProvider';
 import { PotentialBadge } from '../heroes/PotentialBadge';
@@ -49,8 +50,9 @@ export function PromotionChamber({ heroId, onClose }: { heroId?: string; onClose
       <div className="p-4">
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-amber-200"><Icon name="star" size={16} /> Câmara de Promoção</h2>
-            <p className="text-xs text-slate-400">No nível máximo da estrela atual, o herói sobe 1★ (até 7★). Para isso, paga Pedras e Ouro e vence sozinho uma Prova mortal.</p>
+            <Help title={<h2 className="text-lg font-bold text-amber-200"><Icon name="star" size={16} /> Câmara de Promoção</h2>}>
+              No nível de promoção, o herói sobe uma estrela (até <StarCount n={7} />). Ele paga Pedras e Ouro e luta sozinho numa Prova. Se perder, morre para sempre e o custo não volta. Recuar salva a vida, mas perde o custo e 10 de Sanidade.
+            </Help>
           </div>
           <button onClick={onClose} className="text-xl leading-none text-slate-400 hover:text-white" aria-label="Fechar">×</button>
         </div>
@@ -65,21 +67,22 @@ export function PromotionChamber({ heroId, onClose }: { heroId?: string; onClose
                   disabled={!ready}
                   aria-pressed={h.id === id}
                   onClick={() => setId(h.id)}
-                  className={`flex min-h-12 items-center gap-2 rounded-md border p-1.5 text-left text-xs transition disabled:opacity-40 ${h.id === id ? 'border-amber-400 bg-amber-500/10' : 'border-ink-700 bg-ink-900 hover:border-ink-600'}`}
+                  className={`flex min-h-12 items-center gap-2 rounded-md border p-1.5 text-left text-xs transition disabled:opacity-60 ${h.id === id ? 'border-amber-400 bg-amber-500/10' : 'border-ink-700 bg-ink-900 hover:border-ink-600'}`}
                 >
                   <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} rarity={h.rarity} scale={1} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate">{h.name}</span>
-                    <span className={ready ? 'text-emerald-300' : 'text-slate-500'}>{h.rarity >= 7 ? '7★, no topo' : `${h.rarity}★ Nv.${h.level}/${heroLevelCap(h)}`} <PotentialBadge hero={h} /></span>
+                    <span className="block font-semibold">{h.name}</span>
+                    <span className="flex flex-wrap items-center gap-1 text-slate-400"><StarCount n={h.rarity} /> Nv.{h.level}/{h.levelCap} <PotentialBadge hero={h} /></span>
+                    <span className={`block ${ready ? 'text-emerald-300' : 'text-slate-400'}`}>{promoteLabel(h)}</span>
                   </span>
                 </button>
               );
             })}
-            {!heroes.some(readyToPromote) && <p className="col-span-full text-xs text-amber-300">Nenhum herói na ilha chegou ao nível máximo da própria estrela.</p>}
+            {!heroes.some(readyToPromote) && <p className="col-span-full text-xs text-amber-300">Nenhum herói na ilha chegou ao nível de promoção.</p>}
           </div>
 
           <div className="rounded-lg border border-ink-700 bg-ink-950 p-3 text-sm">
-            {!hero ? <p className="text-slate-500">Escolha um herói no nível máximo.</p> : (
+            {!hero ? <p className="text-slate-500">Escolha um herói pronto para promover.</p> : (
               <>
                 <div className="flex items-center gap-3">
                   <HeroAvatar appearance={hero.appearance} heroClass={hero.heroClass} gear={gearOf(hero)} rarity={hero.rarity} scale={2} animated glow={RARITY_INFO[hero.rarity].color} />
@@ -101,7 +104,7 @@ export function PromotionChamber({ heroId, onClose }: { heroId?: string; onClose
                 )}
                 {config && (
                   <div className="mt-3 rounded-md border border-red-900/60 bg-red-950/30 p-2.5 text-xs">
-                    <p className="text-red-200">Se perder, {hero.name} morre para sempre e o custo não volta. Recuar salva a vida, mas perde o custo e 10 de sanidade.</p>
+                    <p className="text-red-200">Se perder, {hero.name} morre para sempre.</p>
                     <p className="mt-1 text-slate-400">2 ondas e uma dupla de {MONSTERS[config.final.kind as MonsterKind].name} de elite.</p>
                     {forecast && <p className="mt-1 font-mono text-slate-300">Simulação: <span className={forecastColor(forecast.wins)}>{forecast.wins}/10 vitórias</span></p>}
                   </div>
@@ -113,7 +116,7 @@ export function PromotionChamber({ heroId, onClose }: { heroId?: string; onClose
                     <button className="btn btn-gold ml-auto min-h-10" disabled={!!error} onClick={begin}>Iniciar Prova</button>
                   </div>
                 )}
-                {error && <p className="mt-1.5 text-xs text-amber-300">{error}</p>}
+                {error && <p className="mt-1.5 text-xs text-amber-300"><IconText>{error}</IconText></p>}
               </>
             )}
           </div>

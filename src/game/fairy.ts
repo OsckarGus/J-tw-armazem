@@ -1,12 +1,12 @@
 import type { GameState } from '../types';
-import { BOSSES, MONSTERS, type BossKind, type MonsterKind } from '../data/monsters';
-import { FLOOR_MODES, type FloorMode } from '../data/floorModes';
+import { MONSTERS } from '../data/monsters';
+import { floorMode, type FloorMode } from '../data/floorModes';
 import { spend } from './inventory';
 import { addLog } from './jarvis';
 import { dayKey } from './missions';
 import { potentialKnown } from './potential';
-import { floorConfig, floorScale } from './tower';
-import { CHAPTERS, LORE_MAX_FLOOR, isBossFloor } from './towerLore';
+import { finalName, floorConfig, floorScale } from './tower';
+import { ALL_CHAPTERS, LORE_MAX_FLOOR, isBossFloor } from './towerLore';
 
 export const FAIRY_BRIBE = 20;
 
@@ -37,9 +37,9 @@ export function fairyHint(state: GameState, floor: number): FairyHint {
     floor,
     monsters: [...new Set(c.waves.flat())].map((k) => MONSTERS[k].name),
     waves: c.waves.length,
-    final: c.final.boss ? BOSSES[c.final.kind as BossKind].name : `Elite: ${MONSTERS[c.final.kind as MonsterKind].name}`,
-    bossSkills: c.final.boss ? CHAPTERS[c.chapter].bossDesc : null,
-    mode: FLOOR_MODES[floor] ?? null,
+    final: `${c.final.boss ? '' : 'Elite: '}${finalName(c)}`,
+    bossSkills: c.final.boss ? ALL_CHAPTERS[c.chapter].bossDesc : null,
+    mode: floorMode(floor) ?? null,
     power: recommendedPower(floor, state.settings.difficulty),
   };
 }

@@ -1,3 +1,4 @@
+import { Icon } from '../ui/Icon';
 import { useRef, useState } from 'react';
 import type { GameState } from '../../types';
 import { useGame } from '../../store/GameProvider';
@@ -29,14 +30,14 @@ export function StartImport() {
       <input ref={file} type="file" accept="application/json,.json" className="hidden" onChange={onFile} />
       {!pending ? (
         <button className="btn w-full py-2" onClick={() => file.current?.click()}>
-          ⤒ Já tenho um save: importar arquivo .json
+          <Icon name="up" /> Já tenho um save: importar arquivo .json
         </button>
       ) : (
         <div className="rounded-lg border border-emerald-600/50 bg-emerald-950/30 p-3 font-sans text-sm">
           <p className="text-emerald-200">Save encontrado:</p>
           <p className="mb-3 font-mono text-xs text-slate-300">{describeSave(pending.data)}</p>
           <div className="flex gap-2">
-            <button className="btn btn-primary flex-1" onClick={() => importState(pending.data)}>Carregar este save ▸</button>
+            <button className="btn btn-primary flex-1" onClick={() => importState(pending.data)}>Carregar este save <Icon name="play" size={10} /></button>
             <button className="btn" onClick={() => setPending(null)}>Cancelar</button>
           </div>
         </div>

@@ -1,3 +1,5 @@
+import { BETS } from '../data/bets';
+import { drawIcon, type IconName } from './icons';
 import type { HeroClass } from '../types';
 import { EXTRACTION, type BattleEngine, type BattleEvent, type Unit } from '../game/battle/engine';
 import { FOOT, HEROIC_SCALE, attackFrame, castFrame, drawWeaponQuality, gearOf, heroSprite, silhouette, trailColor, type Anim } from './heroSprite';
@@ -5,9 +7,9 @@ import { drawAura } from './aura';
 import { monsterAttackFrame, monsterSprite } from './monsterSprite';
 import { Particles } from './particles';
 import { ARENA_H, ARENA_W, BiomeScenery } from './biomes';
-import { CHAPTERS } from '../game/towerLore';
+import { ALL_CHAPTERS } from '../game/towerLore';
 import { shade } from './palette';
-import { artifactSprite, exitSprite, merchantSprite } from './floorModeProps';
+import { artifactSprite, exitSprite, barricadeSprite, survivorSprite } from './floorModeProps';
 import { depthScale, snapScale } from './projection';
 import { ELEMENT_FX, elementOf, type Element } from './elements';
 import { LightLayer, prefersReducedMotion, type GraphicsQuality } from './lighting';
@@ -28,6 +30,7 @@ interface Floater {
   color: string;
   t: number;
   big: boolean;
+  icon?: IconName;
 }
 
 interface Ring {
@@ -80,13 +83,20 @@ export class DungeonRenderer {
   t = 0;
 
   constructor(private eng: BattleEngine, quality: GraphicsQuality = 'alto', private title?: string, private trial = false, private red = false) {
-    const ch = CHAPTERS[eng.cfg.chapter];
+    const ch = ALL_CHAPTERS[eng.cfg.chapter];
     this.scenery = new BiomeScenery(ch.biome, quality);
     this.lights = quality === 'alto' ? new LightLayer(ARENA_W, ARENA_H) : null;
     this.vignette = makeVignette(quality === 'alto' ? 0.35 : 0.6);
     this.particles.density = quality === 'alto' ? 1 : 0.5;
     this.accent = this.scenery.def.accent;
     this.banner = { text: title?.toUpperCase() ?? `ANDAR ${eng.cfg.floor}`, sub: red ? 'O chefe espera no fim' : ch.title, color: red ? '#ef4444' : this.accent, t: 0 };
+    if (eng.bets.length) this.betBanner();
+  }
+
+  /** Revela a Aposta dos Administradores em vigor. */
+  private betBanner() {
+    const bets = this.eng.bets.map((b) => BETS[b]);
+    this.banner = { text: `APOSTA: ${bets.map((b) => b.name.toUpperCase()).join(' + ')}`, sub: bets.length > 1 ? 'Os Administradores dobraram a mesa' : bets[0].desc, color: '#34d399', t: 0 };
   }
 
   private addTrauma(v: number) {
@@ -150,7 +160,7 @@ export class DungeonRenderer {
           this.particles.emit(e.x, e.y + 8, 10, ['#4ade80', '#bbf7d0'], { speed: 20, life: 0.8, angle: -Math.PI / 2, spread: 1 });
           break;
         case 'shield':
-          this.floaters.push({ x: e.x, y: e.y, text: `⛨${e.amount}`, color: '#93c5fd', t: 0, big: false });
+          this.floaters.push({ x: e.x, y: e.y, text: String(e.amount), icon: 'shield', color: '#93c5fd', t: 0, big: false });
           break;
         case 'aoe':
           this.rings.push({ x: e.x, y: e.y, r: e.radius, color: e.color, t: 0, element: elementOf(e.color) });
@@ -167,7 +177,7 @@ export class DungeonRenderer {
           if (e.unit.side === 'hero') {
             this.redFlash = 1;
             this.addTrauma(0.6);
-            this.banner = { text: `✝ ${e.unit.name.toUpperCase()}`, sub: 'caiu em combate', color: '#ef4444', t: 0 };
+            this.banner = { text: e.unit.name.toUpperCase(), sub: 'caiu em combate', color: '#ef4444', t: 0 };
             this.particles.emit(e.unit.x, e.unit.y - 10, 40, ['#ffffff', '#e5e7eb', '#ef4444'], { speed: 70, life: 1 });
           } else {
             this.particles.emit(e.unit.x, e.unit.y - 8, e.unit.boss ? 70 : 16, [shade(this.accent, 0.3), '#ffffff', '#6b7280'], { speed: e.unit.boss ? 110 : 50, life: 0.7 });
@@ -209,8 +219,12 @@ export class DungeonRenderer {
           this.banner = { text: e.name.toUpperCase(), sub: 'Ordem do Mestre', color: '#fde047', t: 0 };
           for (const h of this.eng.heroes) if (!h.dead) this.particles.emit(h.x, h.y - 10, 8, ['#fde047', '#ffffff'], { speed: 40, life: 0.5 });
           break;
+        case 'bet':
+          this.betBanner();
+          this.addTrauma(0.3);
+          break;
         case 'phase':
-          this.banner = { text: 'O SELO SE ROMPE', sub: 'Segunda fase', color: '#ef4444', t: 0 };
+          this.banner = { text: e.unit.monster === 'primeiro' ? 'O CONSELHO SE LEVANTA' : 'O SELO SE ROMPE', sub: e.unit.phase === 3 ? 'Última fase' : 'Segunda fase', color: '#ef4444', t: 0 };
           this.addTrauma(0.8);
           this.redFlash = 0.8;
           this.particles.emit(e.unit.x, e.unit.y - 20, 80, ['#ef4444', '#fbbf24', '#ffffff'], { speed: 120, life: 1 });
@@ -384,6 +398,7 @@ export class DungeonRenderer {
       ctx.fillText(f.text, Math.round(f.x - cam) + 1, Math.round(y) + 1);
       ctx.fillStyle = f.color;
       ctx.fillText(f.text, Math.round(f.x - cam), Math.round(y));
+      if (f.icon) drawIcon(ctx, f.icon, Math.round(f.x - cam - ctx.measureText(f.text).width / 2) - 10, Math.round(y) - 7, f.color);
     }
     ctx.globalAlpha = 1;
     this.floaters = this.floaters.filter((f) => f.t < 0.9);
@@ -433,7 +448,8 @@ export class DungeonRenderer {
       const blink = !u.dead && (this.t + u.formX) % 3.7 < 0.12;
       spr = heroSprite(u.hero.appearance, u.hero.heroClass, { size: 'heroic', anim, frame, blink, gray: u.dead && u.deathT > 0.15, gear: gearOf(u.hero) });
     } else if (u.ally) {
-      spr = merchantSprite(walking ? Math.floor(u.walkT / 0.16) : 0);
+      const left = u.hp / u.maxHp;
+      spr = this.eng.siege ? barricadeSprite(left > 0.66 ? 0 : left > 0.33 ? 1 : 2) : survivorSprite(walking ? Math.floor(u.walkT / 0.16) : 0);
     } else if (u.echo) {
       spr = heroSprite(u.echo.appearance, u.echo.heroClass, { size: 'heroic', anim, frame, gray: true });
     } else {
@@ -636,7 +652,7 @@ export class DungeonRenderer {
   }
 
   private lossText() {
-    if (this.eng.ally?.dead) return 'O Mercador Ferido não resistiu';
+    if (this.eng.ally?.dead) return this.eng.siege ? 'A Barricada caiu' : 'O Sobrevivente Ferido não resistiu';
     if (this.eng.collapseT === 0) return 'A saída desabou';
     return this.trial ? 'A Torre cobrou o preço' : this.red ? 'O grupo volta gravemente ferido' : this.title ? 'O grupo volta exausto' : 'O grupo foi aniquilado';
   }

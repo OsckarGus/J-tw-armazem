@@ -1,3 +1,5 @@
+import { InvestigationView } from './components/tower/InvestigationView';
+import { FairyGuide } from './components/tutorial/FairyGuide';
 import { useEffect, useLayoutEffect } from 'react';
 import { useGame } from './store/GameProvider';
 import { useUI } from './store/UIContext';
@@ -36,12 +38,13 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [tab]);
 
+  const guide = state.tutorial.active && !state.expedition && !state.lastResult && !heroId;
   const report = state.operations.reports.find((r) => !r.seen);
 
   if (!state.master.diagnosedAt) return <Diagnosis />;
 
   return (
-    <div className="min-h-full pb-20 sm:pb-6">
+    <div className={`min-h-full ${guide ? 'pb-72 sm:pb-48' : 'pb-20 sm:pb-6'}`}>
       <Header />
       <NavTabs />
       <main className="mx-auto max-w-6xl px-3 py-4">
@@ -56,10 +59,12 @@ export default function App() {
         {tab === 'memorial' && <Memorial />}
         {tab === 'save' && <SaveControls />}
       </main>
+      {guide && <FairyGuide />}
       {heroId && <HeroCard heroId={heroId} onClose={() => openHero(null)} />}
+      {state.expedition?.phase === 'investigacao' && <InvestigationView />}
       {state.expedition?.phase === 'battle' && <BattleView />}
       {state.lastResult && !state.expedition && <ResultModal />}
-      {report && !state.lastResult && state.expedition?.phase !== 'battle' && !heroId && <OperationReportModal key={report.id} report={report} />}
+      {report && !state.lastResult && !state.expedition && !heroId && <OperationReportModal key={report.id} report={report} />}
     </div>
   );
 }

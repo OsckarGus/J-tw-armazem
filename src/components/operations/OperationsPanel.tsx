@@ -4,6 +4,8 @@ import { BIOME_NAME, OPERATIONS, operationById } from '../../data/operations';
 import {
   MAX_ACTIVE_OPERATIONS, OPERATION_ENERGY_COST, OPERATION_MIN_ENERGY, draftOperation, heroOperationError, operationError, operationHp, operationPower, recommendedPower, successChance,
 } from '../../game/operations/operations';
+import { HOME_WORLDS } from '../../data/memories';
+import { homeError } from '../../game/homecoming';
 import { useGame } from '../../store/GameProvider';
 import { Icon } from '../ui/Icon';
 import { Stars } from '../ui/Stars';
@@ -20,6 +22,9 @@ export function OperationsPanel() {
   const [live, setLive] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   const t = operationById(templateId)!;
+  /** Heróis que podem voltar para casa: cada um abre a missão do próprio mundo. */
+  const homebound = state.heroes.filter((h) => homeError(h) === null);
+  const lead = t.home ? picked[0] : undefined;
   const reward = DIFFICULTIES[state.settings.difficulty].reward;
   const now = Date.now();
 
@@ -35,12 +40,14 @@ export function OperationsPanel() {
 
   const toggle = (id: string) => {
     setConfirm(false);
+    if (id === lead) return; // quem volta para casa não sai do grupo
     setPicked(ids.includes(id) ? ids.filter((x) => x !== id) : t.solo ? [id] : ids.length < t.maxHeroes ? [...ids, id] : ids);
   };
   const start = () => {
     if (!confirm) return setConfirm(true);
     dispatch({ type: 'OPERATION_START', templateId, heroIds: ids });
     setPicked([]);
+    if (t.home) setTemplateId(OPERATIONS[0].id);
     setConfirm(false);
   };
 
@@ -79,7 +86,7 @@ export function OperationsPanel() {
           <button
             key={o.id}
             aria-pressed={o.id === templateId}
-            onClick={() => { setTemplateId(o.id); setConfirm(false); }}
+            onClick={() => { setTemplateId(o.id); if (t.home) setPicked([]); setConfirm(false); }}
             className={`rounded-lg border p-2 text-left transition ${o.id === templateId ? 'border-cyan-500 bg-cyan-500/10' : 'border-ink-700 bg-ink-900 hover:border-ink-600'}`}
           >
             <div className="flex items-baseline justify-between gap-2">
@@ -90,9 +97,24 @@ export function OperationsPanel() {
           </button>
         ))}
       </div>
+      {homebound.length > 0 && (
+        <div className="mt-2 grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
+          {homebound.map((h) => {
+            const world = HOME_WORLDS[h.homeWorld];
+            const on = lead === h.id;
+            return (
+              <button key={h.id} aria-pressed={on} onClick={() => { setTemplateId(`natal_${h.homeWorld}`); setPicked([h.id]); setConfirm(false); }} className="min-h-12 rounded-lg border bg-ink-900 p-2 text-left" style={{ borderColor: on ? world.color : `${world.color}66`, background: on ? `${world.color}1a` : undefined }}>
+                <span className="flex items-baseline justify-between gap-2"><span className="text-sm font-semibold" style={{ color: world.color }}>Resgate {world.of}</span><span className="font-mono text-xs text-cyan-300">12 h</span></span>
+                <span className="text-[11px] text-slate-400">{h.name} volta para casa com até 4 aliados</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div className="mt-3 rounded-lg border border-ink-700 bg-ink-900 p-3">
         <p className="text-sm text-slate-300">{t.desc}</p>
+        {t.home && <p className="mt-1 text-xs text-amber-200">Se {state.heroes.find((h) => h.id === lead)?.name ?? 'o herói'} voltar com mais da metade do grupo, recebe o Despertar Definitivo: teto 100 e +10% em tudo. Senão, perde 10 de Lealdade e espera 7 dias.</p>}
         <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-xs">
           <span className="chip py-1 text-amber-300"><Icon name="gold" /> {Math.round(t.rewards.gold * reward)}</span>
           <ItemChips bag={scaleBag(t.rewards.items, reward)} />

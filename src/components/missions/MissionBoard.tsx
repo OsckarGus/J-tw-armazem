@@ -50,7 +50,7 @@ export function MissionBoard() {
             <MissionCard key={mission.id} mission={mission} />
           ))}
         </div>
-        <p className="mt-3 text-xs text-slate-500">Novas missões são geradas à meia-noite. O cronômetro continua contando mesmo se você fechar o app.</p>
+        <p className="mt-3 text-xs text-slate-500">Cronômetro completo: +20% no prêmio, e ele segue contando com o app fechado. Novas missões à meia-noite.</p>
         <PersonalMissions />
         </>}
       </section>

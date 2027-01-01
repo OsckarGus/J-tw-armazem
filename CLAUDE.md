@@ -5,7 +5,7 @@ Instruções para agentes de código (Claude Code, Kiro e afins). Leia tudo ante
 ## O que é
 Jogo single-player PWA (React 19 + TypeScript + Tailwind v4 + Vite 8). O jogador cumpre missões reais
 no "Jarvis", ganha Ouro/Gemas, invoca heróis (1★–7★) que vivem numa ilha em pixel art e sobem uma Torre de
-50 andares com morte permanente. Toda a arte é procedural em Canvas 2D: não há imagens no projeto.
+100 andares, mais a Torre Infinita, com morte permanente. Toda a arte é procedural em Canvas 2D: não há imagens no projeto.
 Publicado em https://osckargus.github.io/J-tw-armazem/ a cada push na `main`.
 
 ## Comandos
@@ -32,7 +32,8 @@ npm run build      # tsc -b (inclui os testes) + vite build: deve terminar sem e
 src/
   types.ts            Tipos do domínio. GameState é o save inteiro.
   data/               Conteúdo estático: perguntas, missões, heróis, itens, masmorras, traços, habilidades, monstros, receitas, dificuldade,
-                      potencial, mundos natais (memories), monumentos e patentes, alquimia, míticos, títulos, penalidade, objetivos de andar
+                      potencial, mundos natais (memories), monumentos e patentes, alquimia, míticos, títulos, penalidade, tipos de andar (floorModes),
+                      Apostas, tutorial
   game/               REGRAS PURAS (sem React, sem DOM). Tudo testado com Vitest.
     state.ts          SAVE_VERSION, createInitialState, validateSave, normalizeState (migração de saves)
     boot.ts           Ao abrir: normaliza, progresso offline, batalha interrompida, worldTick
@@ -58,8 +59,14 @@ src/
     minigames/        Regras puras dos ofícios: temper (forja), align (construção), rhythm (alquimia e cozinha)
     buildings.ts      Nível, qualidade e produção dos prédios (`buildingLevel`); alchemy.ts = Laboratório
     penalty.ts        Zona de Penalidade
+    tutorial.ts       Tutorial da Isel (passos e condições)
+    tactics/investigation.ts  Andar de Investigação: Alerta, Dossiê e Emboscada
+    bets.ts           Apostas dos Administradores (51+); infinite.ts = placar da Torre Infinita; chronicle.ts = Crônicas
+    carpentry.ts, squad.ts, perception.ts  Marcenaria, Mansão (titulares) e Labirinto; bestiary.ts = Manuais Táticos
+    loyalty.ts        Lealdade; judgment.ts = espiões e Julgamento; departure.ts = quem sai da ilha
+    soulStones.ts     Decompor, Pedra de Promoção por Almas e Ritual; homecoming.ts = Mundo Natal e Despertar Definitivo
     mythic.ts         Itens Míticos (batismo, passivas por vitória); titles.ts = títulos do Mestre e dos heróis
-    tower.ts, towerLore.ts, codex.ts, gacha.ts, heroes.ts, forge.ts, bonds.ts,
+    tower.ts (1–100 + Infinita), towerLore.ts, codex.ts, gacha.ts, heroes.ts, forge.ts, bonds.ts,
     personal.ts, discipline.ts, mastery.ts, missions.ts, master.ts, jarvis.ts (log), rng.ts
   store/              reducer.ts (ações → funções de game/), GameProvider (IndexedDB, autosave, tick 2 s), db.ts
   render/             Desenho em Canvas 2D: heroSprite, monsterSprite, dungeon (arena), biomes, particles,
@@ -111,9 +118,14 @@ src/
 - `generateHero` não sorteia potencial (usa `rollPotential` na invocação).
 - Leia o nível de um prédio com `buildingLevel`: `island.buildings.alchemy` ausente vale 1.
 - Alturas fixas da tela saem de `--header-h` (medida pelo `Header`) e `--content-top`: não escreva pixels do cabeçalho à mão.
+- `advanceTime` tem `scale`: o jogo passa `LOBBY_TIME_SCALE` (3× na ilha), os testes usam 1. Operações não aceleram.
+- `buildingLevel` devolve 0 para Marcenaria, Mansão e Labirinto ausentes (não construídos).
+- `floorScale` até o Andar 50 é fixo: há resultados gravados que dependem dele. Mexa só em `LATE_GROWTH`.
+- Heróis antigos nunca viram espiões: `hero.spy` só nasce na invocação. `hero.loyalty` ausente vale 60 (`loyaltyOf`).
+- O jogo usa `ALL_CHAPTERS`, `ALL_LORE` e `ALL_CONNECTIONS`; as listas sem `ALL_` param no Andar 50 por causa dos testes antigos.
 - Sem `tactic`, a Torre deve dar o mesmo resultado da V4.0 (impressões digitais em `v50.test.ts`).
 
 ## Documentação
-Especificações de cada versão em `docs/spec/`. **Tarefa atual: V8.0, em `docs/spec/v8.0-prompt-claude-code.md`** (branch `v8.0-edicao-fiel`).
+Especificações de cada versão em `docs/spec/`. A versão atual é a V8.0, em `docs/spec/v8.0.md`.
 A V7 está em `docs/spec/v7.0.md`, a V6 em `docs/spec/v6.0.md`, a V5 em `docs/spec/v5.0.md` e a V4 em
 `docs/spec/v4.0.md` (os pedidos originais são os `*-prompt-claude-code.md`, na mesma pasta).

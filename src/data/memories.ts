@@ -9,6 +9,8 @@ export interface HiddenPassive {
 
 export interface HomeWorld {
   name: string;
+  /** "do Reino Caído", para títulos e frases. */
+  of: string;
   color: string;
   /** Um fragmento por promoção, nesta ordem. */
   fragments: [string, string, string, string, string, string];
@@ -19,7 +21,7 @@ export interface HomeWorld {
 /** Mundos natais (V7.0): de onde cada herói foi arrancado pelo Altar. */
 export const HOME_WORLDS: Record<HomeWorldId, HomeWorld> = {
   reino_caido: {
-    name: 'Reino Caído', color: '#f59e0b',
+    name: 'Reino Caído', of: 'do Reino Caído', color: '#f59e0b',
     fragments: [
       'Um estandarte queimando. Eu segurava a outra ponta.',
       'O rei pediu que fechássemos os portões. Ainda havia gente lá fora.',
@@ -34,7 +36,7 @@ export const HOME_WORLDS: Record<HomeWorldId, HomeWorld> = {
     ],
   },
   deserto_vidro: {
-    name: 'Deserto de Vidro', color: '#67e8f9',
+    name: 'Deserto de Vidro', of: 'do Deserto de Vidro', color: '#67e8f9',
     fragments: [
       'A areia derreteu numa tarde só. O barulho durou anos.',
       'Andávamos de noite, porque de dia o chão cortava a luz.',
@@ -49,7 +51,7 @@ export const HOME_WORLDS: Record<HomeWorldId, HomeWorld> = {
     ],
   },
   cidade_flutuante: {
-    name: 'Cidade Flutuante', color: '#a5b4fc',
+    name: 'Cidade Flutuante', of: 'da Cidade Flutuante', color: '#a5b4fc',
     fragments: [
       'As crianças aprendiam a amarrar cordas antes de aprender a falar.',
       'Quem caía não era enterrado. Era esperado.',
@@ -64,7 +66,7 @@ export const HOME_WORLDS: Record<HomeWorldId, HomeWorld> = {
     ],
   },
   floresta_ossos: {
-    name: 'Floresta de Ossos', color: '#d6d3d1',
+    name: 'Floresta de Ossos', of: 'da Floresta de Ossos', color: '#d6d3d1',
     fragments: [
       'As árvores cresciam de quem a gente perdia.',
       'Minha avó tinha uma folha branca. Pedi para não podarem.',
@@ -79,7 +81,7 @@ export const HOME_WORLDS: Record<HomeWorldId, HomeWorld> = {
     ],
   },
   imperio_mecanico: {
-    name: 'Império Mecânico', color: '#fb923c',
+    name: 'Império Mecânico', of: 'do Império Mecânico', color: '#fb923c',
     fragments: [
       'Acordávamos com a sirene. Ela sabia o nome de cada um.',
       'Trocaram a minha mão boa por uma melhor. Pedi a antiga de volta.',
@@ -94,7 +96,7 @@ export const HOME_WORLDS: Record<HomeWorldId, HomeWorld> = {
     ],
   },
   mar_sem_fundo: {
-    name: 'Mar sem Fundo', color: '#38bdf8',
+    name: 'Mar sem Fundo', of: 'do Mar sem Fundo', color: '#38bdf8',
     fragments: [
       'Não havia terra. Só a palavra, que ninguém sabia explicar.',
       'Jogávamos pão às ondas. Às vezes vinha resposta.',

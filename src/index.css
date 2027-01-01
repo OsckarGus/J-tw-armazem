@@ -46,6 +46,20 @@ canvas.pixel {
   image-rendering: crisp-edges;
 }
 
+/* Dedo não é mouse: no celular nenhum alvo fica menor que 40 px */
+@layer base {
+  @media (max-width: 39.99rem), (pointer: coarse) {
+    button, select, summary, input:not([type='checkbox'], [type='radio'], [type='range']) { min-height: 40px; }
+    button { min-width: 40px; }
+    summary { align-content: center; }
+  }
+}
+
+/* Alvos do tutorial param abaixo do cabeçalho fixo */
+[data-tutorial] {
+  scroll-margin-top: calc(var(--content-top, 110px) + 12px);
+}
+
 @layer components {
   .panel {
     @apply rounded-xl border border-ink-700 bg-ink-850/90 shadow-lg shadow-black/30;

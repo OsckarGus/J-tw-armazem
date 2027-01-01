@@ -1,4 +1,5 @@
-import type { BuildingId, GameState, ItemQuality } from '../types';
+import type { BuildingId, GameState, ItemQuality, LobbyRank } from '../types';
+import { rankAtLeast } from './lobby';
 import { forgeUnlocked } from './forge';
 import { QUALITY_MULT, QUALITY_NAME, qualityFromStrikes, qualityRank, type StrikeResult } from './forgeQuality';
 import { canSpend, itemCount, spend, type Cost } from './inventory';
@@ -10,12 +11,18 @@ import { SANITY, affectSanity } from './sanity';
 import { BUILDING_INFO, buildingLevel } from './simulation';
 import { MAX_BUILDING_LEVEL } from './tower';
 
-/** Ouro e minério para sair de cada nível (1 a 4). */
-export const evolveCost = (level: number): Cost => ({ gold: Math.round(600 * Math.pow(level, 1.5)), minerio_ferro: 6 * level, minerio_cristal: 3 * (level - 1) });
+/** Patente que libera a obra dos prédios novos. */
+export const BUILDING_RANK: Partial<Record<BuildingId, LobbyRank>> = { carpentry: 'E', mansion: 'D', maze: 'C' };
+
+/** Ouro e minério para sair de cada nível (0 a 4). Construir custa o mesmo que ir do 1 para o 2. */
+export const evolveCost = (from: number): Cost => costAt(Math.max(1, from));
+const costAt = (level: number): Cost => ({ gold: Math.round(600 * Math.pow(level, 1.5)), minerio_ferro: 6 * level, minerio_cristal: 3 * (level - 1) });
 
 export function evolveError(state: GameState, b: BuildingId): string | null {
   const level = buildingLevel(state, b);
   if (b === 'forge' && !forgeUnlocked(state)) return 'A Forja ainda está em ruínas.';
+  const rank = BUILDING_RANK[b];
+  if (!level && rank && !rankAtLeast(state.lobby.rank, rank)) return `Libera na Patente ${rank}.`;
   if (level >= MAX_BUILDING_LEVEL) return 'Já está no nível máximo.';
   return canSpend(state, evolveCost(level)) ? null : 'Faltam Ouro ou Minério.';
 }
@@ -30,7 +37,7 @@ export function evolveBuilding(state: GameState, b: BuildingId, strikes: StrikeR
   const quality = better(s.island.quality?.[b], qualityFromStrikes(strikes));
   return addLog(
     { ...s, island: { ...s.island, buildings: { ...s.island.buildings, [b]: level + 1 }, quality: { ...s.island.quality, [b]: quality } } },
-    `${BUILDING_INFO[b].name} subiu para o nível ${level + 1}. Obra ${QUALITY_NAME[quality]}.`, 'success', now,
+    level ? `${BUILDING_INFO[b].name} subiu para o nível ${level + 1}. Obra ${QUALITY_NAME[quality]}.` : `Obra concluída: ${BUILDING_INFO[b].name} (${QUALITY_NAME[quality]}).`, 'success', now,
   );
 }
 

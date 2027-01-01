@@ -45,7 +45,7 @@ export function EquipmentSection({ hero, editable }: { hero: Hero; editable: boo
         {relic ? (
           <>
             <div className="flex justify-between gap-2">
-              <span className="text-zinc-200">✝ Relíquia de {relic.heroName}</span>
+              <span className="text-zinc-200"><Icon name="cross" size={10} /> Relíquia de {relic.heroName}</span>
               <span className="font-mono text-slate-400">{bonusText(relic.bonus)}</span>
             </div>
             <div className="flex justify-between text-[10px] text-zinc-500">
@@ -59,7 +59,7 @@ export function EquipmentSection({ hero, editable }: { hero: Hero; editable: boo
             value=""
             onChange={(e) => e.target.value && dispatch({ type: 'EQUIP_RELIC', heroId: hero.id, relicId: e.target.value })}
           >
-            <option value="">✝ Carregar uma Relíquia do Caído…</option>
+            <option value="">Carregar uma Relíquia do Caído…</option>
             {state.relics.map((r) => <option key={r.id} value={r.id}>{r.heroName} · A{r.floor} ({bonusText(r.bonus)})</option>)}
           </select>
         ) : (

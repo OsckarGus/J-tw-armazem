@@ -1,3 +1,5 @@
+import type { ChapterBossKind } from './game/towerLore';
+import type { BetId } from './data/bets';
 import type { MythicPassiveId } from './data/mythic';
 import type { HeroTitleId, MasterTitleId } from './data/titles';
 import type { Difficulty } from './data/difficulty';
@@ -8,7 +10,7 @@ import type { ItemBag } from './game/inventory';
 export type Pillar = 'comunicacao' | 'disciplina' | 'foco' | 'vitalidade' | 'coragem' | 'intelecto';
 export type Rarity = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type HeroClass = 'guerreiro' | 'arqueiro' | 'mago' | 'escudeiro' | 'assassino';
-export type BuildingId = 'training' | 'library' | 'kitchen' | 'forge' | 'alchemy';
+export type BuildingId = 'training' | 'library' | 'kitchen' | 'forge' | 'alchemy' | 'carpentry' | 'mansion' | 'maze';
 export type SummonSource = 'gold' | 'gems';
 
 export type TraitId =
@@ -39,7 +41,7 @@ export interface Appearance {
 }
 
 /** Visual da arma no sprite (V2.2: itens forjados mudam cor e formato). */
-export type WeaponStyle = 'basico' | 'aco' | 'runico' | 'pesado' | 'longo' | 'placas' | 'manto';
+export type WeaponStyle = 'basico' | 'aco' | 'runico' | 'pesado' | 'longo' | 'placas' | 'manto' | 'composto' | 'freixo' | 'carvalho';
 
 /** Qualidade decidida no minigame de têmpera da Forja (V4.0). */
 export type ItemQuality = 'comum' | 'refinada' | 'obra_prima' | 'lendaria' | 'mitica';
@@ -116,7 +118,7 @@ export interface Scar {
   at: number;
 }
 
-export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda' | 'masmorra' | 'memoria' | 'passiva' | 'despertar' | 'patente' | 'quebra_limite' | 'arma_evoluiu';
+export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda' | 'masmorra' | 'memoria' | 'passiva' | 'despertar' | 'patente' | 'quebra_limite' | 'arma_evoluiu' | 'desperto';
 /** Um momento da história do herói (V5.0). */
 export interface Feat {
   at: number;
@@ -161,6 +163,19 @@ export interface Hero {
   /** Fragmentos do mundo natal já recuperados (um por promoção). */
   memories: number;
   hiddenPassives: string[];
+  /** Percepção de nascença mais a treinada, de 0 a 100 (V8.0). Ausente = padrão da classe; ler por `perceptionOf`. */
+  perception?: number;
+  /** Lealdade, de 0 a 100 (V8.0). Ausente = 60, o dos veteranos; ler por `loyaltyOf`. */
+  loyalty?: number;
+  /** Lobby a que serve em segredo. Nunca mostrar antes do julgamento. */
+  spy?: string;
+  /** Fim dos Trabalhos Pesados e último dia trabalhado neles. */
+  laborUntil?: number;
+  laborDay?: string;
+  /** Despertar Definitivo: teto 100 e +10% em tudo. */
+  awakened?: boolean;
+  /** Nova tentativa no Mundo Natal só depois desta hora. */
+  homeReturnAt?: number;
   createdAt: number;
   diedAt?: number;
 }
@@ -263,12 +278,48 @@ export interface LimitBreak {
   skillId: string | null;
 }
 
+// ---------------------------------------------------------------- Investigação (V8.0)
+
+export type Sector = 'patrulha' | 'armadilha' | 'arquivo' | 'sentinela';
+export type SectorChoice = 'esgueirar' | 'desarmar' | 'investigar' | 'avancar';
+export interface InvestigationStep {
+  choice: SectorChoice;
+  success: boolean;
+  /** Alerta somado neste setor. */
+  alert: number;
+}
+export interface InvestigationRun {
+  floor: number;
+  seed: number;
+  sectors: Sector[];
+  stealth: number;
+  perception: number;
+  int: number;
+  /** Alerta extra por setor (berserkers e grupo grande). */
+  noise: number;
+  /** Doutrina: Emboscada abafa, Falange faz barulho. */
+  alertMult: number;
+  alert: number;
+  steps: InvestigationStep[];
+  clues: number;
+  traps: number;
+  detected: boolean;
+  done: boolean;
+}
+export type IntelKind = 'parcial' | 'completo';
+
 export interface Expedition {
   floor: number;
   heroIds: string[];
   seed: number;
   startedAt: number;
-  phase: 'marching' | 'battle';
+  phase: 'marching' | 'investigacao' | 'battle';
+  /** Andar de Investigação em curso (V8.0). */
+  investigation?: InvestigationRun;
+  /** O grupo foi descoberto: a batalha começa em emboscada. */
+  ambush?: boolean;
+  /** Dossiê gasto nesta tentativa contra o chefe. */
+  intel?: IntelKind;
   tactic?: TacticResult;
   plan?: BattlePlan;
   /** Masmorra Diária: `floor` é o andar equivalente. */
@@ -277,6 +328,8 @@ export interface Expedition {
   redPortal?: boolean;
   /** Prova de Promoção (V7.0): o herói luta sozinho, com o custo já pago. */
   trial?: { heroId: string; toRarity: Rarity };
+  /** Primeira subida do tutorial (V8.0): a Isel puxa quem cair, ninguém morre. */
+  guided?: boolean;
 }
 
 /** Recompensa de batalhas e operações. O XP é por herói. */
@@ -295,6 +348,10 @@ export interface ExpeditionResult {
   rewards: Rewards;
   relicIds: string[];
   firstClear: boolean;
+  /** Aposta dos Administradores vencida ou perdida nesta luta. */
+  bet?: BetId;
+  /** Andar de Investigação vencido sem luta: o Dossiê conquistado. */
+  intel?: IntelKind;
   upgraded: BuildingId | null;
   auto: boolean;
   at: number;
@@ -304,6 +361,8 @@ export interface ExpeditionResult {
   exhaustedIds?: string[];
   /** A Masmorra virou Portal Vermelho: quem caiu voltou com Ferida Grave. */
   redPortal?: boolean;
+  /** Primeira subida do tutorial: quem caiu foi salvo pela Isel. */
+  guided?: boolean;
 }
 
 export interface PersonalMission {
@@ -405,6 +464,8 @@ export interface Operation {
   chapter: number;
   /** Atributos congelados no início (treinar na ilha não muda a operação em andamento). */
   snapshot: OperationSnapshot[];
+  /** Quem volta ao mundo natal nesta missão (V8.0). */
+  homeHeroId?: string;
   /** Presentes do Mestre, na ordem em que foram enviados. */
   gifts: Gift[];
 }
@@ -417,6 +478,8 @@ export interface OperationReport {
   deadIds: string[];
   woundedIds: string[];
   rewards: Rewards;
+  /** Desfecho da Missão de Resgate do Mundo Natal. */
+  home?: { heroId: string; outcome: 'desperto' | 'falhou' | 'caiu' };
   /** O jogador já viu o relatório. */
   seen: boolean;
 }
@@ -449,9 +512,66 @@ export interface LobbyState {
   requestsDay: string | null;
   fairy: { day: string; hintsUsed: number[] };
   merchant: { day: string; bought: string[] };
+  /** Titulares do 1º Esquadrão (V8.0). */
+  squad: string[];
+  /** Julgamento à espera de veredito, os já encerrados e o dia do último sorteio (V8.0). */
+  trial?: Trial;
+  judgments: Judgment[];
+  trialDay?: string;
+  /** Itens do último prêmio da Torre: é daí que sai o loot escondido. */
+  lastLoot?: ItemBag;
+  /** Dia do último Ritual de Recordação. */
+  recallDay?: string;
+}
+
+// ---------------------------------------------------------------- Julgamento (V8.0)
+
+export type Crime = 'loot' | 'sabotagem';
+export type Verdict = 'perdoar' | 'rebaixar' | 'banir' | 'executar';
+export interface Trial {
+  heroId: string;
+  crime: Crime;
+  at: number;
+  /** Tudo o que sumiu, e a parte que dá para recuperar. */
+  taken: ItemBag;
+  stolen: ItemBag;
+}
+export interface Judgment {
+  openedAt: number;
+  at: number;
+  heroId: string;
+  heroName: string;
+  crime: Crime;
+  verdict: Verdict | 'fuga';
+  spy?: string;
+}
+
+// ---------------------------------------------------------------- Tutorial (V8.0)
+
+export type TutorialStep = 'lobby' | 'invocacao' | 'treino' | 'cozinha' | 'grade' | 'andar1' | 'fim';
+export interface TutorialState {
+  active: boolean;
+  step: TutorialStep;
+  done: boolean;
+  /** Revisão: sem condições e sem prêmio. */
+  replay: boolean;
+}
+
+/** Acontecimento que só fica registrado nas Crônicas (V8.0). */
+export interface ChronicleEvent {
+  at: number;
+  kind: 'julgamento' | 'fuga' | 'decomposto' | 'desperto';
+  text: string;
 }
 
 export interface GameState {
+  /** Torre Infinita: maior andar e os dez melhores registros (V8.0). */
+  infinite: { best: number; records: { floor: number; at: number; heroNames: string[] }[] };
+  chronicle: ChronicleEvent[];
+  /** Dossiê guardado para o próximo chefe (V8.0). */
+  intel: { floor: number; kind: IntelKind } | null;
+  /** Tutorial da Isel (V8.0). */
+  tutorial: TutorialState;
   version: number;
   createdAt: number;
   lastTick: number;
@@ -465,8 +585,11 @@ export interface GameState {
   heroes: Hero[];
   memorial: MemorialEntry[];
   island: {
-    /** Nível de cada prédio. O Laboratório (V7.0) só aparece aqui depois de evoluir: ausente = 1 (ler por `buildingLevel`). */
-    buildings: Record<Exclude<BuildingId, 'alchemy'>, number> & { alchemy?: number };
+    /**
+     * Nível de cada prédio (ler por `buildingLevel`). O Laboratório (V7.0) só aparece aqui depois de evoluir: ausente = 1.
+     * Marcenaria, Mansão e Labirinto (V8.0): ausentes = não construídos, nível 0.
+     */
+    buildings: Record<'training' | 'library' | 'kitchen' | 'forge', number> & Partial<Record<BuildingId, number>>;
     mealProgress: number;
     mealsServed: number;
     /** Qualidade da última obra de cada prédio (V7.0). */
@@ -476,6 +599,14 @@ export interface GameState {
   };
   /** Preparo em andamento no Laboratório de Alquimia (V7.0). */
   alchemy?: { job: AlchemyJob | null };
+  /** Marcenaria (V8.0): encomenda em andamento e minutos já gastos na próxima Madeira. */
+  carpentry: { job: ForgeJob | null; wood?: number };
+  /** Manual Tático sendo escrito na Biblioteca (V8.0). */
+  library: { project: { boss: ChapterBossKind; progress: number } | null };
+  /** Chefes já enfrentados e o nível do manual de cada um (V8.0). */
+  bestiary: { seen: ChapterBossKind[]; manuals: Partial<Record<ChapterBossKind, 1 | 2 | 3>> };
+  /** Última sessão guiada no Labirinto (V8.0). */
+  maze?: { until: number; bonus: number };
   tower: { unlocked: number; bestCleared: number; clears: number };
   gacha: { pulls: number; pityGem: number };
   codex: { entries: Record<number, CodexEntry> };

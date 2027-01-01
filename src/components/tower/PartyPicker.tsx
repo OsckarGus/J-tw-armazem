@@ -40,7 +40,7 @@ export function PartyPicker({ heroes, party, onToggle }: { heroes: Hero[]; party
                 PWR {power(h)} · EN {Math.floor(h.energy)} {reason && <span className="text-amber-300">· {reason}</span>}
               </div>
             </button>
-            <span className={`font-mono text-lg ${sel ? 'text-fuchsia-300' : 'text-slate-600'}`}>{sel ? '☑' : '☐'}</span>
+            <Icon name={sel ? 'boxOn' : 'box'} className={sel ? 'text-fuchsia-300' : 'text-slate-600'} />
           </div>
         );
       })}

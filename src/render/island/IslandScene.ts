@@ -21,8 +21,9 @@ import { VOLUMES, heightAt, wallHop, wallPieces } from '../iso/isoGrid';
 import { drawWaterfall, getIsoTerrain, railSprite } from '../iso/isoTerrain';
 import { LAMP_H, drawLamp, drawTree, lampSprite, treeSprite } from '../iso/isoNature';
 import { boxShadow, isoShadow, setSun } from '../iso/shadow';
-import { PORTAL_BASE, PORTAL_H, buildingArt, drawAlembic, drawAnvil, drawBonfire, drawCauldron, drawDummy, drawFlag, drawPortal, drawWall, inHull, rack, target, trainingFloor, volumeHull } from '../iso/isoBuildings';
+import { PORTAL_BASE, PORTAL_H, drawAlembic, drawAnvil, drawBonfire, drawCauldron, drawDummy, drawFlag, drawPortal, drawWall, inHull, rack, target, trainingFloor, volumeHull } from '../iso/isoBuildings';
 import { RES, blit } from '../iso/pix';
+import { buildingArt, stageOf } from '../iso/architecture';
 import { MONUMENT_H, drawBoat, drawDock, drawMonument, drawPlazaFloor } from '../iso/isoPlaza';
 import { drawFairy, fairyPos } from '../iso/fairy';
 import { monumentSlots } from '../../game/lobby';
@@ -230,6 +231,11 @@ export class IslandScene {
         this.particles.emit(p.x, p.y, 1, i ? ['#e879f9', '#f5d0fe'] : ['#a3e635', '#d9f99d'], { speed: 12, life: 1.1, angle: -Math.PI / 2, spread: 0.7 });
       }
     }
+    if (working('carpentry') && Math.random() < dt * 5) {
+      const r = BUILDINGS.carpentry.rect;
+      const p = this.at(r.x + r.w - 6, r.y + r.h + 5, 7);
+      this.particles.emit(p.x, p.y, 2, ['#f0d0a0', '#dcb88a', '#c89058'], { speed: 22, life: 0.6, angle: -Math.PI / 2, spread: 2, gravity: 70 });
+    }
     if (working('library') && Math.random() < dt * 3) {
       const r = BUILDINGS.library.rect;
       const p = this.at(r.x + 4 + Math.random() * (r.w - 8), r.y + 54);
@@ -283,7 +289,7 @@ export class IslandScene {
           }
           blit(ctx, art.sprite, o.x, o.y);
           const front = this.at(r.x + r.w, r.y + r.h);
-          if (id !== 'forge') levelPips(ctx, front.x, front.y + 3, buildingLevel(state, id));
+          if (buildingLevel(state, id) && (id !== 'forge' || this.forgeOpen)) levelPips(ctx, front.x, front.y + 3, buildingLevel(state, id));
         },
       });
     }
@@ -455,10 +461,19 @@ export class IslandScene {
     const s = SECTORS.training;
     const put = (x: number, y: number, draw: (p: { x: number; y: number }) => void) => list.push({ d: isoDepth(x, y), draw: () => draw(this.at(x, y)) });
     DUMMIES.slice(0, 2 + level).forEach((d, i) => put(d.x, d.y, () => drawDummy(ctx, d.x, d.y, this.dummyHits[i])));
-    if (level >= 2) put(s.x0 + 8, s.y0 + 4, (p) => blit(ctx, rack(), p.x, p.y));
+    const hut = buildingArt('training', level, this.lit);
+    const o = { x: s.x0 + 2, y: s.y0 + 2 };
+    list.push({ d: isoDepth(o.x + 6, o.y + 4), draw: () => {
+      for (const f of hut.flags) {
+        const p = this.at(o.x + f.x, o.y + f.y, f.z);
+        drawFlag(ctx, p.x, p.y, f.color, this.t);
+      }
+      const p = this.at(o.x, o.y);
+      blit(ctx, hut.sprite, p.x, p.y);
+    } });
+    if (level >= 2) put(s.x0 + 30, s.y0 + 4, (p) => blit(ctx, rack(), p.x, p.y));
     if (level >= 3) put(s.x1 - 20, s.y0 + 3, (p) => blit(ctx, target(), p.x, p.y));
-    put(s.x0 + 1, s.y0 + 1, (p) => drawFlag(ctx, p.x, p.y, level >= 5 ? '#fbbf24' : '#ef4444', this.t, 20));
-    if (level >= 5) put(s.x1, s.y0 + 1, (p) => drawFlag(ctx, p.x, p.y, '#fbbf24', this.t, 20));
+    if (stageOf(level) === 3) put(s.x1, s.y0 + 1, (p) => drawFlag(ctx, p.x, p.y, '#fbbf24', this.t, 20));
     put(s.x1, s.y1 + 1, (p) => levelPips(ctx, p.x, p.y + 3, level));
   }
 
@@ -507,7 +522,7 @@ export class IslandScene {
       L.addCone(p.x, p.y, Math.PI / 2, 1.25, 28, '#fbbf24', 0.85 * night, this.t);
     }
     for (const id of Object.keys(VOLUMES) as Volume[]) {
-      if (id === 'forge' && !this.forgeOpen) continue;
+      if ((id === 'forge' && !this.forgeOpen) || !buildingLevel(state, id)) continue;
       const r = VOLUMES[id];
       for (const s of buildingArt(id, buildingLevel(state, id), true, this.forgeOpen).windows) add(this.at(r.x + s.x, r.y + s.y, s.z), 17, '#fcd34d', 0.8);
     }
@@ -550,7 +565,7 @@ export class IslandScene {
   /** Volume clicável do prédio na tela. */
   private volume(b: BuildingId, state: GameState | null) {
     if (b === 'training') return volumeHull(b, 10);
-    return volumeHull(b, buildingArt(b, state?.island.buildings[b] ?? this.levels[b] ?? 1, this.lit, this.forgeOpen).height);
+    return volumeHull(b, buildingArt(b, buildingLevel(state ?? { island: { buildings: this.levels } as GameState['island'] }, b), this.lit, this.forgeOpen).height);
   }
 
   private outline(ctx: CanvasRenderingContext2D, b: BuildingId, state: GameState, color: string, a: number) {
@@ -577,7 +592,12 @@ export class IslandScene {
     if (a.mode === 'walk' || a.mode === 'enter' || a.mode === 'held') {
       anim = 'walk';
       frame = Math.floor((a.mode === 'held' ? this.t * 0.7 : a.walkT) / 0.1);
-    } else if (a.mode === 'rest' || (a.mode === 'work' && a.work === 'library')) anim = 'sit';
+    } else if (a.mode === 'rest' || (a.mode === 'work' && (a.work === 'library' || a.work === 'mansion'))) anim = 'sit';
+    else if (a.mode === 'work' && a.work === 'maze') {
+      // treino de esquiva: corre no lugar e se abaixa
+      if (a.actT % 2.4 > 1.9) anim = 'guard';
+      else [anim, frame] = ['walk', Math.floor(a.actT / 0.09)];
+    }
     else if (a.mode === 'work' || (a.mode === 'duel' && a.partner && this.agents.agents.get(a.partner)?.mode === 'duel')) {
       // golpe em três tempos; no Treino o frame 1 coincide com a batida no boneco (AgentSystem.hit)
       const beat = a.work === 'training' ? 0.32 : a.work === 'forge' ? 0.4 : 0.45;

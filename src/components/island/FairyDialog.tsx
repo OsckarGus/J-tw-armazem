@@ -19,7 +19,7 @@ export function FairyDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal onClose={onClose} className="max-w-md p-4">
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-lg font-bold text-emerald-200">Fada Guia</h2>
+        <h2 className="text-lg font-bold text-emerald-200">Isel, a Fada Guia</h2>
         <button onClick={onClose} className="px-2 text-xl text-slate-400 hover:text-white" aria-label="Fechar">×</button>
       </div>
       {hint ? (
@@ -41,7 +41,7 @@ export function FairyDialog({ onClose }: { onClose: () => void }) {
             <label className="block text-xs text-slate-300">
               Ela também lê o Potencial de um herói:
               <select className="mt-1 min-h-10 w-full rounded-lg border border-ink-600 bg-ink-900 px-2 text-sm" value={reveal ?? ''} onChange={(e) => setPick(e.target.value)}>
-                {hidden.map((h) => <option key={h.id} value={h.id}>{h.name} ({h.rarity}★ Nv.{h.level})</option>)}
+                {hidden.map((h) => <option key={h.id} value={h.id}>{h.name} ({h.rarity} {h.rarity > 1 ? 'estrelas' : 'estrela'}, Nv.{h.level})</option>)}
               </select>
             </label>
           )}

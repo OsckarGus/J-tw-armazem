@@ -1,3 +1,4 @@
+import { Icon } from '../ui/Icon';
 import { PILLARS, PILLAR_INFO } from '../../data/pillars';
 import { useGame } from '../../store/GameProvider';
 import { RadarChart } from './RadarChart';
@@ -13,7 +14,7 @@ export function AssessmentCompare() {
 
   return (
     <section className="panel p-4">
-      <div className="label mb-1">Reavaliação: {date(prev.at)} → {date(cur.at)}</div>
+      <div className="label mb-1">Reavaliação: {date(prev.at)} <Icon name="arrow" size={10} /> {date(cur.at)}</div>
       <div className="grid items-center gap-3 md:grid-cols-2">
         <div className="flex justify-center">
           <RadarChart values={cur.attributes} compare={prev.attributes} weaknesses={state.master.weaknesses} />
@@ -24,7 +25,7 @@ export function AssessmentCompare() {
             return (
               <div key={p} className="flex items-center gap-2 text-xs">
                 <span className="w-24" style={{ color: PILLAR_INFO[p].color }}>{PILLAR_INFO[p].name}</span>
-                <span className="w-16 font-mono text-slate-400">{prev.attributes[p]} → {cur.attributes[p]}</span>
+                <span className="w-16 font-mono text-slate-400">{prev.attributes[p]} <Icon name="arrow" size={9} /> {cur.attributes[p]}</span>
                 <span className={`font-mono ${d > 0 ? 'text-emerald-300' : d < 0 ? 'text-red-300' : 'text-slate-500'}`}>{d > 0 ? `+${d}` : d}</span>
               </div>
             );

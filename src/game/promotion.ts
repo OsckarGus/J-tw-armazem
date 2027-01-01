@@ -3,7 +3,7 @@ import { MAX_RARITY, RARITY_INFO } from '../data/heroData';
 import { masterTitleMod } from '../data/titles';
 import { awayText } from './availability';
 import { addFeat } from './feats';
-import { heroLevelCap } from './heroes';
+import { heroLevelCap, promoteLevel } from './heroes';
 import { itemCount, spend, type Cost } from './inventory';
 import { addLog } from './jarvis';
 import { recoverMemory } from './potential';
@@ -18,7 +18,14 @@ export const promoteCost = (rarity: number, state?: GameState): Cost => {
 };
 
 /** Chegou ao nível máximo da estrela atual e ainda pode subir. */
-export const readyToPromote = (h: Hero) => h.alive && h.rarity < MAX_RARITY && h.level >= heroLevelCap(h);
+export const readyToPromote = (h: Hero) => h.alive && h.rarity < MAX_RARITY && h.level >= promoteLevel(h);
+
+/** Situação do herói diante da promoção. Saves antigos podem ter um teto maior que o nível de promoção. */
+export function promoteLabel(h: Hero): string {
+  if (h.rarity >= MAX_RARITY) return 'No topo';
+  const at = promoteLevel(h);
+  return h.level >= at ? `Pronto para promover (Nv.${h.level}/${Math.max(h.levelCap, at)})` : `Promove a partir do Nv.${at}`;
+}
 
 /** O herói uma estrela acima: atributos × razão da raridade e teto novo. */
 export function promoted(h: Hero): Hero {
@@ -34,7 +41,7 @@ export function promoteError(state: GameState, heroId: string): string | null {
   const away = awayText(state, h);
   if (away) return away;
   if (h.rarity >= MAX_RARITY) return `Já está em ${MAX_RARITY}★.`;
-  if (!readyToPromote(h)) return `${h.name} precisa chegar ao Nv.${heroLevelCap(h)} (máximo de ${h.rarity}★) antes de promover.`;
+  if (!readyToPromote(h)) return `${h.name} precisa chegar ao Nv.${promoteLevel(h)} (máximo de ${h.rarity}★) antes de promover.`;
   const { pedra_promocao: stones = 0, gold = 0 } = promoteCost(h.rarity, state);
   if (itemCount(state, 'pedra_promocao') < stones) return `Pedras de Promoção insuficientes: precisa de ${stones}.`;
   if (state.currency.gold < gold) return `Ouro insuficiente (${gold}).`;

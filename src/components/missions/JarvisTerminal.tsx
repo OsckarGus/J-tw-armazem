@@ -1,3 +1,4 @@
+import { IconText } from '../ui/IconText';
 import { useEffect, useRef, useState } from 'react';
 import { activePenalty } from '../../game/penalty';
 import type { LogTone } from '../../types';
@@ -60,7 +61,7 @@ export function JarvisTerminal({ lines = 60, className = '' }: { lines?: number;
           return (
             <div key={e.id} className={TONE[e.tone]}>
               <span className="text-slate-600">[{time(e.t)}]</span> <span className="text-cyan-700">&gt;</span>{' '}
-              <span className={isLast && typed < e.text.length ? 'caret' : ''}>{text}</span>
+              <span className={isLast && typed < e.text.length ? 'caret' : ''}><IconText>{text}</IconText></span>
             </div>
           );
         })}

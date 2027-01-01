@@ -8,10 +8,13 @@ const BASE: Record<MonsterKind | BossKind, string> = {
   rei_slime: '#22d3ee', ogro: '#6b8e23', lich: '#6d28d9', cavaleiro: '#374151', dragao: '#dc2626',
   sentinela: '#8b6b4a', capataz: '#7c8794', vane: '#4b5563', arcebispo: '#52525b', soberano: '#3f3f5a',
   arquivista: '#57534e', reflexo: '#6366f1', comandante: '#7f1d1d', valquiria: '#e5e7eb', arquiteto: '#0f172a',
+  crupie: '#0f766e', vigia: '#6d28d9', tecela: '#9d174d', mestre_caido: '#334155', juiz: '#78716c',
+  raiz: '#5b4226', leviata: '#1d4ed8', escriba: '#9a3412', gemeos: '#475569', primeiro: '#e7e5e4',
 };
 
-/** Tom aplicado aos monstros comuns de cada capítulo (Porto, Minas, Muralha, Catedral, Trono). */
-const TIER_TINT = ['#000000', '#67e8f9', '#f97316', '#38bdf8', '#a855f7', '#d6d3d1', '#65a30d', '#7c3aed', '#fef3c7', '#06b6d4'];
+/** Tom aplicado aos monstros comuns de cada capítulo (20 capítulos). */
+const TIER_TINT = ['#000000', '#67e8f9', '#f97316', '#38bdf8', '#a855f7', '#d6d3d1', '#65a30d', '#7c3aed', '#fef3c7', '#06b6d4',
+  '#10b981', '#c084fc', '#f472b6', '#64748b', '#eab308', '#4d7c0f', '#3b82f6', '#ea580c', '#818cf8', '#f8fafc'];
 
 const cache = new Map<string, HTMLCanvasElement>();
 

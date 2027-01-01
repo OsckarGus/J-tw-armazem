@@ -1,3 +1,4 @@
+import { drawIcon } from './icons';
 import type { Hero, Rarity } from '../types';
 import { RARITY_INFO } from '../data/heroData';
 import { heroSprite } from './heroSprite';
@@ -240,9 +241,6 @@ export class SummonScene {
     ctx.drawImage(spr, 160 - 16 * scale, y - 48 * scale, 32 * scale, 48 * scale);
     ctx.globalAlpha = 1;
     // Estrelas
-    ctx.font = 'bold 12px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = c;
-    ctx.fillText('★'.repeat(r), 160, 18);
+    for (let i = 0; i < r; i++) drawIcon(ctx, 'star', 160 - r * 5 + i * 10 + 1, 10, c);
   }
 }

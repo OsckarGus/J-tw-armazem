@@ -10,6 +10,9 @@ import { QUALITIES, QUALITY_NAME, applyQuality, qualityFromStrikes, qualityRank,
 
 export const forgeUnlocked = (state: GameState) => state.tower.bestCleared >= FORGE_UNLOCK_FLOOR;
 
+/** Receita de onde a peça saiu (o nome da receita não muda nem no batismo). */
+export const recipeOf = (item: EquipItem) => RECIPES.find((r) => r.name === item.name && r.slot === item.slot);
+
 export const canAfford = (state: GameState, r: Recipe): boolean => canSpend(state, r.cost);
 
 export const canUse = (hero: Hero, item: { classes?: string[] }) => !item.classes?.length || item.classes.includes(hero.heroClass);
@@ -23,7 +26,7 @@ export function startForgeJob(state: GameState, recipeId: string, forHeroId: str
   // Mítica só nasce de uma Lendária (3 perfeitos) com 1 Minério Mítico e um nome válido
   const mythic = mythicName !== undefined;
   if (mythic ? quality !== 'lendaria' || !!validateWeaponName(mythicName) : quality === 'mitica') return state;
-  const paid = r && spend(state, mythic ? { ...r.cost, minerio_mitico: 1 } : r.cost);
+  const paid = r && !r.workshop && spend(state, mythic ? { ...r.cost, minerio_mitico: 1 } : r.cost);
   if (!paid || state.forge.job || !forgeUnlocked(state)) return state;
   const s: GameState = {
     ...paid,
@@ -60,9 +63,14 @@ export function advanceForge(state: GameState, work: number, now: number): GameS
   if (progress < r.work) return { ...state, forge: { ...state.forge, job: { ...job, progress } } };
 
   const item = makeItem(r, job.quality, job.customName);
-  let s: GameState = { ...state, forge: { job: null, crafted: state.forge.crafted + 1 }, items: [...state.items, item] };
-  s = addLog(s, `A Forja terminou: ${itemName(item)} (${QUALITY_NAME[item.quality!]})!`, 'success', now);
-  const target = s.heroes.find((h) => h.id === job.forHeroId && h.alive);
+  return deliverItem({ ...state, forge: { job: null, crafted: state.forge.crafted + 1 } }, item, job.forHeroId, 'Forja', now);
+}
+
+/** Peça pronta: vai para o inventário e, se o dono da encomenda puder usar, direto para as mãos dele. */
+export function deliverItem(state: GameState, item: EquipItem, forHeroId: string | null, from: 'Forja' | 'Marcenaria', now: number): GameState {
+  let s: GameState = { ...state, items: [...state.items, item] };
+  s = addLog(s, `A ${from} terminou: ${itemName(item)} (${QUALITY_NAME[item.quality!]})!`, 'success', now);
+  const target = s.heroes.find((h) => h.id === forHeroId && h.alive);
   if (target && canUse(target, item)) s = equipItem(s, target.id, item.id!, now);
   return s;
 }
@@ -77,7 +85,7 @@ export function equipItem(state: GameState, heroId: string, itemId: string, now 
   if (old.id) items.push(old);
   const next = { ...hero, equipment: { ...hero.equipment, [item.slot]: item } };
   // trocar e recolocar o mesmo item não repete o feito
-  const feat = { at: now, kind: 'lendaria' as const, text: `Recebeu ${itemName(item)}, obra ${item.quality === 'mitica' ? 'Mítica' : 'Lendária'} da Forja.` };
+  const feat = { at: now, kind: 'lendaria' as const, text: `Recebeu ${itemName(item)}, obra ${item.quality === 'mitica' ? 'Mítica' : 'Lendária'} da ${recipeOf(item)?.workshop ? 'Marcenaria' : 'Forja'}.` };
   const isNew = (item.quality === 'lendaria' || item.quality === 'mitica') && !hero.feats.some((f) => f.kind === feat.kind && f.text === feat.text);
   const s = {
     ...state,

@@ -20,6 +20,7 @@ const STOCK: { item: ItemId; qty: number; gold: number; rank: LobbyRank }[] = [
   { item: 'pocao', qty: 2, gold: 250, rank: 'F' },
   { item: 'livro_habilidade', qty: 2, gold: 300, rank: 'F' },
   { item: 'elixir_sanidade', qty: 1, gold: 400, rank: 'F' },
+  { item: 'madeira', qty: 10, gold: 150, rank: 'E' },
   { item: 'pergaminho', qty: 1, gold: 280, rank: 'E' },
   { item: 'minerio_cristal', qty: 6, gold: 350, rank: 'E' },
   { item: 'pedra_promocao', qty: 2, gold: 900, rank: 'C' },

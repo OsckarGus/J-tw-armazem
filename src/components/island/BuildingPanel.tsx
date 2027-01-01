@@ -6,30 +6,39 @@ import { alchemyRecipe, brewError } from '../../game/alchemy';
 import { BANQUET_RATIONS, BANQUET_SATIETY, banquetSanity, bestBanquet } from '../../game/buildings';
 import { QUALITY_COLOR, QUALITY_NAME } from '../../game/forgeQuality';
 import { itemCount } from '../../game/inventory';
-import { BUILDING_INFO } from '../../game/simulation';
+import { BUILDING_INFO, buildingLevel } from '../../game/simulation';
 import { useGame } from '../../store/GameProvider';
 import { ItemChips, ItemIcon } from '../inventory/ItemChips';
 import { CraftMinigame } from '../minigames/CraftMinigame';
 import { Modal } from '../ui/Modal';
+import { CarpentrySection } from './CarpentrySection';
 import { EvolveSection } from './EvolveSection';
+import { ManualsSection } from './ManualsSection';
+import { MansionSection } from './MansionSection';
+import { MazeSection } from './MazeSection';
 
 /** Janela de um prédio da ilha: quem trabalha, evolução e o que se faz nele. */
 export function BuildingPanel({ building, onClose }: { building: BuildingId; onClose: () => void }) {
   const { state } = useGame();
   const info = BUILDING_INFO[building];
+  const built = buildingLevel(state, building) > 0;
   const workers = state.heroes.filter((h) => h.alive && h.task?.building === building);
   return (
     <Modal onClose={onClose} className="max-w-lg p-4">
       <div className="mb-3 flex items-start justify-between gap-2">
         <div>
           <h2 className="text-lg font-bold">{info.name}</h2>
-          <p className="text-xs text-slate-400">{info.desc} {workers.length ? `Trabalhando: ${workers.map((w) => w.name).join(', ')}.` : 'Ninguém trabalhando agora.'}</p>
+          <p className="text-xs text-slate-400">{info.desc} {!built ? 'Ainda é só um lote.' : workers.length ? `${building === 'mansion' ? 'Descansando' : 'Trabalhando'}: ${workers.map((w) => w.name).join(', ')}.` : 'Ninguém aqui agora.'}</p>
         </div>
         <button onClick={onClose} className="px-2 text-xl leading-none text-slate-400 hover:text-white" aria-label="Fechar">×</button>
       </div>
       <div className="space-y-4">
         {building === 'kitchen' && <Banquet />}
         {building === 'alchemy' && <Alchemy manned={workers.length > 0} />}
+        {building === 'library' && <ManualsSection manned={workers.length > 0} />}
+        {built && building === 'carpentry' && <CarpentrySection manned={workers.length > 0} />}
+        {built && building === 'mansion' && <MansionSection />}
+        {built && building === 'maze' && <MazeSection />}
         <EvolveSection building={building} />
       </div>
     </Modal>

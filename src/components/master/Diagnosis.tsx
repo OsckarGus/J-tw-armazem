@@ -1,3 +1,4 @@
+import { Icon } from '../ui/Icon';
 import { useMemo, useState } from 'react';
 import { QUESTIONS, LIKERT } from '../../data/questions';
 import { PILLARS, PILLAR_INFO } from '../../data/pillars';
@@ -53,7 +54,7 @@ export function Diagnosis({ onCancel, onDone }: Props) {
           />
           <div className="flex gap-2">
             {onCancel && <button className="btn" onClick={onCancel}>Cancelar</button>}
-            <button className="btn btn-primary flex-1 py-2" onClick={() => setPage(0)}>Iniciar diagnóstico ▸</button>
+            <button className="btn btn-primary flex-1 py-2" onClick={() => setPage(0)}>Iniciar diagnóstico <Icon name="play" size={10} /></button>
           </div>
           {!onCancel && <StartImport />}
         </div>
@@ -109,9 +110,9 @@ export function Diagnosis({ onCancel, onDone }: Props) {
       </ol>
 
       <div className="sticky bottom-0 mt-4 flex gap-2 bg-gradient-to-t from-ink-900 via-ink-900 to-transparent pt-4 pb-3">
-        <button className="btn" onClick={() => (page === 0 ? setPage(-1) : setPage(page - 1))}>◂ Voltar</button>
+        <button className="btn" onClick={() => (page === 0 ? setPage(-1) : setPage(page - 1))}><Icon name="back" size={12} /> Voltar</button>
         <button className="btn btn-primary flex-1 py-2" disabled={!pageDone} onClick={next}>
-          {page < 5 ? 'Próximo pilar ▸' : 'Concluir diagnóstico ✓'}
+          {page < 5 ? 'Próximo pilar' : 'Concluir diagnóstico'} <Icon name={page < 5 ? 'play' : 'check'} size={10} />
         </button>
       </div>
     </div>
