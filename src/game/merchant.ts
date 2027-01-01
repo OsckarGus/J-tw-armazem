@@ -23,6 +23,7 @@ const STOCK: { item: ItemId; qty: number; gold: number; rank: LobbyRank }[] = [
   { item: 'pergaminho', qty: 1, gold: 280, rank: 'E' },
   { item: 'minerio_cristal', qty: 6, gold: 350, rank: 'E' },
   { item: 'pedra_promocao', qty: 2, gold: 900, rank: 'C' },
+  { item: 'minerio_mitico', qty: 1, gold: 4000, rank: 'S' },
 ];
 export const OFFERS = 4;
 

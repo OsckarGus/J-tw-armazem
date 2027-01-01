@@ -1,3 +1,4 @@
+import { CLUTCH_HP } from '../titles';
 import type { BattleRules, DoctrineId, Formation, Hero, LimitBreak, TacticResult } from '../../types';
 import { CLASS_INFO } from '../../data/heroData';
 import { BOSSES, CHAPTER_BOSS_MULT, ELITE_MULT, MONSTERS, type BossKind, type MonsterKind } from '../../data/monsters';
@@ -235,6 +236,11 @@ export class BattleEngine {
   /** Sobreviventes que chegaram a ficar abaixo de `threshold` da vida. */
   lowHpHeroIds(threshold: number) {
     return this.heroes.filter((u) => !u.dead && u.minHpRatio < threshold).map((u) => u.hero!.id);
+  }
+
+  /** Quem está de pé e chegou a 1% da vida ou menos (título Desafiante da Morte). */
+  get clutchHeroIds() {
+    return this.heroes.filter((u) => !u.dead && u.minHpRatio <= CLUTCH_HP).map((u) => u.hero!.id);
   }
 
   private makeHero(h: Hero, i: number, formX: number): Unit {
@@ -860,11 +866,11 @@ export class BattleEngine {
 }
 
 /** Resolve a batalha sem tela, em passos fixos (usado quando a página fecha durante o combate). */
-export function simulateBattle(heroes: Hero[], floor: number, seed: number, opts: BattleOptions = {}): { phase: Phase; deadIds: string[]; time: number; lowHpIds: string[]; limitBreaks: LimitBreak[] } {
+export function simulateBattle(heroes: Hero[], floor: number, seed: number, opts: BattleOptions = {}): { phase: Phase; deadIds: string[]; time: number; lowHpIds: string[]; limitBreaks: LimitBreak[]; clutchIds: string[] } {
   const eng = new BattleEngine(heroes, floor, seed, opts);
   while (!eng.done) {
     eng.update(1 / 30);
     eng.events.length = 0;
   }
-  return { phase: eng.phase, deadIds: eng.deadHeroIds, time: eng.time, lowHpIds: eng.lowHpHeroIds(SCAR_HP), limitBreaks: eng.limitBreaks };
+  return { phase: eng.phase, deadIds: eng.deadHeroIds, time: eng.time, lowHpIds: eng.lowHpHeroIds(SCAR_HP), limitBreaks: eng.limitBreaks, clutchIds: eng.clutchHeroIds };
 }

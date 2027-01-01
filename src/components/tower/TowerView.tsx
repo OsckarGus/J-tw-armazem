@@ -5,6 +5,7 @@ import { DungeonsPanel } from '../dungeons/DungeonsPanel';
 import { PartyPicker } from './PartyPicker';
 import { heroPower as power } from '../../game/heroes';
 import { forecastColor, useForecast } from './useForecast';
+import { withTitleGold } from '../../game/titles';
 import { MAX_PARTY, MIN_ENERGY, canJoin, floorRewards, floorScale, floorThreat, upgradeTarget } from '../../game/tower';
 import { BUILDING_INFO } from '../../game/simulation';
 import { battleOptionsFor } from '../../game/battleOptions';
@@ -29,7 +30,7 @@ export function TowerView() {
 
   const alive = useMemo(() => state.heroes.filter((h) => h.alive).sort((a, b) => power(b) - power(a)), [state.heroes]);
   const first = floor > bestCleared;
-  const rewards = floorRewards(floor, first, state.settings.difficulty);
+  const rewards = withTitleGold(state, floorRewards(floor, first, state.settings.difficulty));
   const partyHeroes = party.map((id) => state.heroes.find((h) => h.id === id)).filter((h): h is Hero => !!h);
   // a grade guarda a casa de quem já passou por ela; para a batalha vai só o grupo atual
   const plan: BattlePlan = { ...draft, formation: draft.formation && arrange(partyHeroes, draft.formation) };

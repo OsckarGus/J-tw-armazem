@@ -12,6 +12,7 @@ import { resolveTrial } from './promotionTrial';
 import { applyLimitBreaks } from './limitBreak';
 import { CHAPTERS } from './towerLore';
 import { affectSanity, calmDown } from './sanity';
+import { checkTitles, withTitleGold, wonPortalTitle } from './titles';
 import { clamp, hashString, mulberry32, pick, randInt } from './rng';
 import { MAX_PARTY, canJoin, floorRewards, floorScale, rememberPlan, resolveExpedition, withPlan, type FloorConfig } from './tower';
 
@@ -86,12 +87,12 @@ export function dungeonRewards(state: GameState, id: DungeonId, tier: number, re
   const def = dungeonById(id)!;
   const k = DIFFICULTIES[state.settings.difficulty].reward;
   const items = scaleBag(def.drops(tier), (1 + masteryBonus(state, 'fortificacoes')) * k);
-  return {
+  return withTitleGold(state, {
     gold: Math.round(def.gold(tier) * k),
     gems: 0,
     xp: floorRewards(def.tiers[tier - 1].floorEq, false, state.settings.difficulty).xp,
     items: red ? { ...scaleBag(items, RED_PORTAL.drops), minerio_mitico: 1 } : items,
-  };
+  });
 }
 
 /**
@@ -149,7 +150,14 @@ export function resolveDungeon(state: GameState, outcome: ExpeditionResult['outc
 }
 
 /** Encerra a batalha em andamento pela regra certa: Masmorra, Prova de Promoção ou Torre. */
-export function resolveBattle(state: GameState, outcome: ExpeditionResult['outcome'], deadIds: string[], auto = false, now = Date.now(), lowHpIds: string[] = [], limitBreaks: LimitBreak[] = []): GameState {
-  if (state.expedition?.trial) return resolveTrial(state, outcome, auto, now, lowHpIds, limitBreaks);
-  return state.expedition?.dungeon ? resolveDungeon(state, outcome, deadIds, auto, now, limitBreaks) : resolveExpedition(state, outcome, deadIds, auto, now, lowHpIds, limitBreaks);
+export function resolveBattle(state: GameState, outcome: ExpeditionResult['outcome'], deadIds: string[], auto = false, now = Date.now(), lowHpIds: string[] = [], limitBreaks: LimitBreak[] = [], clutchIds: string[] = []): GameState {
+  const exp = state.expedition;
+  const s = exp?.trial ? resolveTrial(state, outcome, auto, now, lowHpIds, limitBreaks) : exp?.dungeon ? resolveDungeon(state, outcome, deadIds, auto, now, limitBreaks) : resolveExpedition(state, outcome, deadIds, auto, now, lowHpIds, limitBreaks);
+  if (!exp || outcome !== 'victory') return checkTitles(s, now);
+  const up = s.heroes.filter((h) => exp.heroIds.includes(h.id) && !deadIds.includes(h.id));
+  return checkTitles(s, now, {
+    desafiante: clutchIds,
+    batizado: exp.trial || exp.dungeon ? [] : up.filter((h) => h.equipment.weapon.quality === 'mitica').map((h) => h.id),
+    marcado_portal: exp.redPortal && wonPortalTitle(exp.seed) ? up.map((h) => h.id) : [],
+  });
 }

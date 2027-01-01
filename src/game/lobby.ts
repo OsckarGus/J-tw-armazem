@@ -4,6 +4,7 @@ import { onIsland } from './availability';
 import { addFeatTo } from './feats';
 import { QUALITY_NAME, qualityRank } from './forgeQuality';
 import { canSpend, itemCount, spend } from './inventory';
+import { masterTitleMod } from '../data/titles';
 import { addLog } from './jarvis';
 import { dayKey } from './missions';
 import { clamp, hashString, mulberry32 } from './rng';
@@ -66,7 +67,8 @@ export function mournLobby(state: GameState, deadIds: string[], now: number): Ga
 export function celebrateLobby(state: GameState, heroIds: string[], deaths: number, first: boolean, now: number): GameState {
   let s = state;
   if (first) s = addRankPoints(s, RANK_POINTS.firstClear + (deaths ? 0 : RANK_POINTS.noDeaths), now);
-  if (!deaths) s = addFaith(s, FAITH.cleanWin);
+  const fallen = masterTitleMod(s, 'faith');
+  if (!deaths || fallen) s = addFaith(s, (deaths ? 0 : FAITH.cleanWin) + fallen);
   const { heroId, proven, wins } = s.lobby.captain;
   if (!heroId || proven || !heroIds.includes(heroId) || !s.heroes.some((h) => h.id === heroId && h.alive)) return s;
   const done = wins + 1 >= CAPTAIN_WINS;

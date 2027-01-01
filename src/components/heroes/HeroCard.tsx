@@ -15,6 +15,8 @@ import { PotentialBadge } from './PotentialBadge';
 import { SanityBar } from './SanityBar';
 import { CAPTAIN_WINS } from '../../game/lobby';
 import { elixirError } from '../../game/sanity';
+import { HERO_TITLES, heroTitle } from '../../data/titles';
+import { TitlePicker } from '../ui/TitlePicker';
 import { HeroBody } from './HeroBody';
 import { HeroPortrait } from './HeroPortrait';
 import { TaskButtons } from './TaskButtons';
@@ -65,6 +67,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
               {!hero.alive && <div className="absolute inset-x-0 bottom-3 text-center font-mono text-sm font-bold tracking-[0.3em] text-red-400">✝ MORTO</div>}
             </div>
             <h2 className="mt-2 text-center text-xl font-bold">{hero.name}</h2>
+            {heroTitle(hero) && <div className="text-xs font-semibold text-amber-300">{heroTitle(hero)!.name}</div>}
             <div className="flex items-center gap-2"><Stars rarity={hero.rarity} size={16} className="justify-center" /><PotentialBadge hero={hero} long /></div>
             <div className="mt-1 flex gap-1.5 text-xs">
               {captain && <span className="chip text-amber-300" title={state.lobby.captain.proven ? 'Capitão provado' : `Capitão em prova: ${state.lobby.captain.wins}/${CAPTAIN_WINS} vitórias`}><Icon name="shield" /> Capitão</span>}
@@ -138,6 +141,13 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
                 {memorial && <p className="mt-1 text-xs text-red-300">Caiu {memorial.place ? `em ${memorial.place}` : `no Andar ${memorial.floor}`} em {new Date(memorial.diedAt).toLocaleDateString('pt-BR')}.</p>}
               </div>
             </section>
+
+            {hero.alive && (
+              <details className="rounded-lg border border-ink-700 p-2" open={!!hero.titles?.unlocked.length}>
+                <summary className="label cursor-pointer">Títulos ({hero.titles?.unlocked.length ?? 0}/{Object.keys(HERO_TITLES).length})</summary>
+                <div className="mt-2"><TitlePicker titles={Object.values(HERO_TITLES)} book={hero.titles} disabled={!!away} onEquip={(id) => dispatch({ type: 'HERO_TITLE', heroId: hero.id, id })} /></div>
+              </details>
+            )}
 
             <BondsSection hero={hero} />
 

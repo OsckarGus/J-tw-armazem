@@ -4,6 +4,8 @@ import { usableItems } from '../../game/forge';
 import { bonusText } from '../forge/ForgePanel';
 import { QualitySeal, itemColor } from '../forge/QualitySeal';
 import { QUALITY_NAME } from '../../game/forgeQuality';
+import { itemName } from '../../game/mythic';
+import { MythicInfo } from '../forge/MythicInfo';
 import { Icon } from '../ui/Icon';
 
 /** Arma, armadura e Relíquia do Caído, com troca a partir do inventário. */
@@ -21,9 +23,10 @@ export function EquipmentSection({ hero, editable }: { hero: Hero; editable: boo
         return (
           <div key={slot} className="mb-1 rounded-md bg-ink-900 px-2 py-1 text-xs">
             <div className="flex justify-between gap-2">
-              <span style={{ color: itemColor(it) }}>{it.id && <Icon name="hammer" size={10} className="mr-1" />}{it.name}<QualitySeal item={it} /></span>
+              <span style={{ color: itemColor(it) }}>{it.id && <Icon name="hammer" size={10} className="mr-1" />}{itemName(it)}<QualitySeal item={it} /></span>
               <span className="font-mono text-slate-400">{bonusText(it.bonus)}</span>
             </div>
+            <MythicInfo item={it} />
             {editable && options.length > 0 && (
               <select
                 className="mt-1 w-full rounded border border-ink-600 bg-ink-950 px-1 py-0.5 text-[11px] text-slate-300"
@@ -31,7 +34,7 @@ export function EquipmentSection({ hero, editable }: { hero: Hero; editable: boo
                 onChange={(e) => e.target.value && dispatch({ type: 'EQUIP_ITEM', heroId: hero.id, itemId: e.target.value })}
               >
                 <option value="">Trocar por item forjado…</option>
-                {options.map((i) => <option key={i.id} value={i.id}>{i.name} {QUALITY_NAME[i.quality ?? 'comum']} ({bonusText(i.bonus)})</option>)}
+                {options.map((i) => <option key={i.id} value={i.id}>{itemName(i)} {QUALITY_NAME[i.quality ?? 'comum']} ({bonusText(i.bonus)})</option>)}
               </select>
             )}
           </div>

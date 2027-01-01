@@ -122,7 +122,8 @@ export class DungeonRenderer {
       const r = casting ? 38 : u.boss ? 40 : 24;
       L.add({ x: u.x - cam, y: u.y - tall(u) * 0.45, r, color: u.boss ? torch : '#000000', intensity: casting ? 0.8 : 0.55 }, this.t);
     }
-    for (const h of alive) if (h.hero?.equipment.weapon.quality === 'lendaria') L.add({ x: h.x + 6 - cam, y: h.y - 10, r: 24, color: '#fde047', intensity: 0.6, flicker: 0.06 }, this.t);
+    const glows = { lendaria: '#fde047', mitica: '#f0abfc' } as Record<string, string | undefined>;
+    for (const h of alive) if (glows[h.hero?.equipment.weapon.quality ?? '']) L.add({ x: h.x + 6 - cam, y: h.y - 10, r: 24, color: glows[h.hero!.equipment.weapon.quality!]!, intensity: 0.6, flicker: 0.06 }, this.t);
     for (const p of this.eng.projectiles) if (p.magic) L.add({ x: p.x - cam, y: p.y, r: 20, color: p.color, intensity: 0.9 }, this.t);
     for (const f of this.flashes) {
       f.t += dt;

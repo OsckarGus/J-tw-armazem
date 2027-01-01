@@ -1,3 +1,5 @@
+import type { MythicPassiveId } from './data/mythic';
+import type { HeroTitleId, MasterTitleId } from './data/titles';
 import type { Difficulty } from './data/difficulty';
 import type { DungeonId } from './data/dungeons';
 import type { ItemId } from './data/items';
@@ -40,7 +42,7 @@ export interface Appearance {
 export type WeaponStyle = 'basico' | 'aco' | 'runico' | 'pesado' | 'longo' | 'placas' | 'manto';
 
 /** Qualidade decidida no minigame de têmpera da Forja (V4.0). */
-export type ItemQuality = 'comum' | 'refinada' | 'obra_prima' | 'lendaria';
+export type ItemQuality = 'comum' | 'refinada' | 'obra_prima' | 'lendaria' | 'mitica';
 
 export interface EquipItem {
   name: string;
@@ -54,6 +56,10 @@ export interface EquipItem {
   quality?: ItemQuality;
   /** Quantas vezes já foi aprimorado. */
   upgrades?: number;
+  /** Nome próprio, vitórias na Torre e passivas de uma peça Mítica (V7.0). */
+  customName?: string;
+  victories?: number;
+  passives?: MythicPassiveId[];
 }
 
 export interface Relic {
@@ -110,7 +116,7 @@ export interface Scar {
   at: number;
 }
 
-export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda' | 'masmorra' | 'memoria' | 'passiva' | 'despertar' | 'patente' | 'quebra_limite';
+export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda' | 'masmorra' | 'memoria' | 'passiva' | 'despertar' | 'patente' | 'quebra_limite' | 'arma_evoluiu';
 /** Um momento da história do herói (V5.0). */
 export interface Feat {
   at: number;
@@ -145,6 +151,9 @@ export interface Hero {
   infusions: number;
   /** Sanidade, de 0 a 100 (V7.0). */
   sanity: number;
+  /** Crises de Sanidade já superadas. */
+  crises?: number;
+  titles?: TitleBook<HeroTitleId>;
   /** Potencial Oculto (V7.0): aparece como "???" até ser revelado. */
   potential: PotentialRank;
   potentialRevealed: boolean;
@@ -323,6 +332,14 @@ export interface ForgeJob {
   forHeroId: string | null;
   /** Decidida no minigame de têmpera, antes de pagar. */
   quality: ItemQuality;
+  /** Peça Mítica: nome do batismo. */
+  customName?: string;
+}
+
+/** Títulos conquistados e o que está em uso (V7.0). */
+export interface TitleBook<Id> {
+  unlocked: Id[];
+  equipped: Id | null;
 }
 
 export interface MasterState {
@@ -341,6 +358,8 @@ export interface MasterState {
   mastery: Partial<Record<string, number>>;
   /** Diagnósticos e Reavaliações Mensais (histórico para o gráfico comparativo). */
   assessments: { at: number; attributes: Record<Pillar, number> }[];
+  /** Ausente = nenhum título ainda. */
+  titles?: TitleBook<MasterTitleId>;
 }
 
 /** Poderes da Mão do Mestre na ilha (V4.0). */
@@ -483,6 +502,8 @@ export interface GameState {
     log: Record<string, Record<string, 'c' | 'f'>>;
     names: Record<string, string>;
     lastClosedDay: string | null;
+    /** Dia em que a Zona de Penalidade passou a valer neste save (V7.0). */
+    penaltySince?: string;
     monthsClosed: string[];
   };
   /** Operações longas fora da ilha (V5.0). */

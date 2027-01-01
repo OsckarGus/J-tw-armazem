@@ -1,5 +1,6 @@
 import type { GameState, Hero, Rarity, Stats } from '../types';
 import { MAX_RARITY, RARITY_INFO } from '../data/heroData';
+import { masterTitleMod } from '../data/titles';
 import { awayText } from './availability';
 import { addFeat } from './feats';
 import { heroLevelCap } from './heroes';
@@ -10,7 +11,11 @@ import { recoverMemory } from './potential';
 /** Pedras de Promoção para sair de cada estrela. */
 export const PROMOTE_STONES: Record<number, number> = { 1: 2, 2: 4, 3: 6, 4: 9, 5: 14, 6: 20 };
 export const promoteGold = (rarity: number) => Math.round(400 * Math.pow(rarity, 1.5));
-export const promoteCost = (rarity: number): Cost => ({ pedra_promocao: PROMOTE_STONES[rarity] ?? Infinity, gold: promoteGold(rarity) });
+/** Custo da Câmara; com `state`, aplica o desconto do título Sem Penalidade. */
+export const promoteCost = (rarity: number, state?: GameState): Cost => {
+  const k = 1 + (state ? masterTitleMod(state, 'promotion') : 0);
+  return { pedra_promocao: Math.ceil((PROMOTE_STONES[rarity] ?? Infinity) * k), gold: Math.round(promoteGold(rarity) * k) };
+};
 
 /** Chegou ao nível máximo da estrela atual e ainda pode subir. */
 export const readyToPromote = (h: Hero) => h.alive && h.rarity < MAX_RARITY && h.level >= heroLevelCap(h);
@@ -30,7 +35,7 @@ export function promoteError(state: GameState, heroId: string): string | null {
   if (away) return away;
   if (h.rarity >= MAX_RARITY) return `Já está em ${MAX_RARITY}★.`;
   if (!readyToPromote(h)) return `${h.name} precisa chegar ao Nv.${heroLevelCap(h)} (máximo de ${h.rarity}★) antes de promover.`;
-  const { pedra_promocao: stones = 0, gold = 0 } = promoteCost(h.rarity);
+  const { pedra_promocao: stones = 0, gold = 0 } = promoteCost(h.rarity, state);
   if (itemCount(state, 'pedra_promocao') < stones) return `Pedras de Promoção insuficientes: precisa de ${stones}.`;
   if (state.currency.gold < gold) return `Ouro insuficiente (${gold}).`;
   return null;
@@ -39,7 +44,7 @@ export function promoteError(state: GameState, heroId: string): string | null {
 /** Câmara de Promoção: sobe 1★ com Pedras e Ouro. Ninguém é sacrificado. */
 export function promote(state: GameState, heroId: string, now = Date.now()): GameState {
   if (promoteError(state, heroId)) return state;
-  return raise(spend(state, promoteCost(state.heroes.find((x) => x.id === heroId)!.rarity))!, heroId, now);
+  return raise(spend(state, promoteCost(state.heroes.find((x) => x.id === heroId)!.rarity, state))!, heroId, now);
 }
 
 /** Sobe a estrela sem cobrar. */

@@ -1,3 +1,4 @@
+import { dayKey } from './missions';
 import type { EquipItem, GameState, Hero, Operation, OperationReport, Pillar } from '../types';
 import { PILLARS } from '../data/pillars';
 import { migrateCodex } from './codex';
@@ -142,6 +143,7 @@ export function normalizeState(raw: Partial<GameState>, now = Date.now()): GameS
       marks: h.marks ?? [],
       infusions: h.infusions ?? 0,
       sanity: h.sanity ?? 80,
+      titles: h.titles ?? { unlocked: [], equipped: null },
       scars: h.scars ?? [],
       feats: h.feats ?? featsFromHistory(h),
       // Saves antigos: o teto nunca fica abaixo do nível já alcançado.
@@ -159,7 +161,8 @@ export function normalizeState(raw: Partial<GameState>, now = Date.now()): GameS
     powers: { ...base.powers, ...raw.powers, lastUsed: { ...raw.powers?.lastUsed } },
     lobby: raw.lobby ? { ...base.lobby, ...raw.lobby } : lobbyFromHistory(raw.tower?.bestCleared ?? 0, raw.memorial ?? [], now),
     dungeons: { ...base.dungeons, ...raw.dungeons },
-    discipline: { ...base.discipline, ...raw.discipline },
+    // Quem já jogava começa a contar os dias sem penalidade a partir de agora
+    discipline: { ...base.discipline, ...raw.discipline, ...(raw.discipline?.lastClosedDay ? { penaltySince: raw.discipline.penaltySince ?? dayKey(now) } : {}) },
     penalty: raw.penalty ?? null,
     tactic: raw.tactic ?? null,
     operations: { active: (raw.operations?.active ?? []).map(withGifts), reports: (raw.operations?.reports ?? []).map(withItems) },

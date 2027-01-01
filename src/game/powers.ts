@@ -2,7 +2,7 @@ import type { GameState, PowerId } from '../types';
 import { addLog } from './jarvis';
 import { awayText, onIsland } from './availability';
 import { clamp } from './rng';
-import { SANITY } from './sanity';
+import { SANITY, sanityMax } from './sanity';
 
 export type { PowerId };
 
@@ -42,7 +42,7 @@ export function usePower(state: GameState, id: PowerId, targetId: string | null,
     ...state,
     master: { ...state.master, energy: state.master.energy - p.cost },
     powers: { ...state.powers, lastUsed: { ...state.powers.lastUsed, [id]: now } },
-    heroes: state.heroes.map((h) => (targets.has(h.id) ? { ...h, energy: clamp(h.energy + energy, 0, 100), satiety: clamp(h.satiety + satiety, 0, 100), sanity: clamp(h.sanity + sanity, 0, 100) } : h)),
+    heroes: state.heroes.map((h) => (targets.has(h.id) ? { ...h, energy: clamp(h.energy + energy, 0, 100), satiety: clamp(h.satiety + satiety, 0, 100), sanity: clamp(h.sanity + sanity, 0, sanityMax(h)) } : h)),
   };
   const text =
     id === 'chuva'

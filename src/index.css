@@ -105,6 +105,20 @@ canvas.pixel {
   animation: prism 3s linear infinite;
 }
 
+/* Nome e selo das peças Míticas: o arco-íris desliza devagar (parado com menos movimento) */
+.prism-text {
+  background: linear-gradient(90deg, #f0abfc, #fde68a, #86efac, #7dd3fc, #c4b5fd, #f0abfc) 0 0 / 200% 100%;
+  background-clip: text;
+  color: transparent !important;
+  animation: prism-slide 6s linear infinite;
+}
+@keyframes prism-slide {
+  to { background-position: 200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prism-text { animation: none; }
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;

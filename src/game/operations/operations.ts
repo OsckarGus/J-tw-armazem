@@ -1,3 +1,4 @@
+import { withTitleGold } from '../titles';
 import type { GameState, Gift, GiftItem, Hero, Operation, OperationReport, OperationSnapshot } from '../../types';
 import { DIFFICULTIES } from '../../data/difficulty';
 import { operationById, operationPlace, type OperationBlock, type OperationTemplate } from '../../data/operations';
@@ -309,7 +310,7 @@ function resolveOne(state: GameState, op: Operation): GameState {
   const survivorIds = op.heroIds.filter((id) => hp[id] > 0);
   const woundedIds = survivorIds.filter((id) => hp[id] < WOUNDED_AT);
   const k = (survivorIds.length / op.heroIds.length) * DIFFICULTIES[op.difficulty].reward;
-  const r = scaleRewards(t.rewards, k);
+  const r = withTitleGold(state, scaleRewards(t.rewards, k));
   let s: GameState = state;
   const heroes = state.heroes.map((h) => {
     if (!survivorIds.includes(h.id)) return h;

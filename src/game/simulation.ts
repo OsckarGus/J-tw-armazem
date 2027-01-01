@@ -5,11 +5,12 @@ import { spend } from './inventory';
 import { addLog } from './jarvis';
 import { gainHeroXp, traitMult, unlockSpells } from './heroes';
 import { advanceAlchemy } from './alchemy';
+import { masterTitleMod } from '../data/titles';
 import { PENALTY_DEBUFF, activePenalty } from './penalty';
 import { advanceForge, forgeUnlocked } from './forge';
 import { LUTO_TRAIN_MULT, accrueBonds, inMourning } from './bonds';
 import { masteryBonus } from './mastery';
-import { SANITY } from './sanity';
+import { SANITY, sanityMax } from './sanity';
 
 export const STEP_MS = 5 * 60_000;
 export const MAX_OFFLINE_MS = 7 * 24 * 3600_000;
@@ -31,7 +32,7 @@ export const TASK_DURATIONS = [
 ];
 
 /** Bônus permanente da obra bem alinhada, sobre o multiplicador do prédio. */
-export const WORK_QUALITY: Record<ItemQuality, number> = { comum: 0, refinada: 0.05, obra_prima: 0.1, lendaria: 0.15 };
+export const WORK_QUALITY: Record<ItemQuality, number> = { comum: 0, refinada: 0.05, obra_prima: 0.1, lendaria: 0.15, mitica: 0.15 };
 export const buildingMult = (level: number, quality: ItemQuality = 'comum') => (1 + 0.2 * (level - 1)) * (1 + WORK_QUALITY[quality]);
 export const buildingLevel = (state: Pick<GameState, 'island'>, b: BuildingId) => state.island.buildings[b] ?? 1;
 /** Multiplicador de um prédio da ilha, com nível e qualidade da obra. */
@@ -42,7 +43,7 @@ export const powerLabel = (state: GameState, b: BuildingId) => {
 };
 /** Rendimento real do prédio: nível, qualidade da obra e Zona de Penalidade (Treino e Biblioteca). */
 export const buildingPower = (state: GameState, b: BuildingId) =>
-  buildingMult(buildingLevel(state, b), state.island.quality?.[b]) * ((b === 'training' || b === 'library') && activePenalty(state) ? 1 - PENALTY_DEBUFF : 1);
+  buildingMult(buildingLevel(state, b), state.island.quality?.[b]) * ((b === 'training' || b === 'library') && activePenalty(state) ? 1 - PENALTY_DEBUFF : 1) * (1 + masterTitleMod(state, 'production'));
 
 export interface TickSummary {
   minutes: number;
@@ -68,7 +69,7 @@ function stepHero(hero: Hero, t0: number, t1: number, ctx: StepCtx): Hero {
   let h = { ...hero };
   let workMin = 0;
   const hungry = h.satiety < 20 ? 0.5 : 1;
-  if (!h.task) h.sanity = clamp((h.sanity ?? 80) + (SANITY.restPerHour * dtMin) / 60, 0, 100);
+  if (!h.task) h.sanity = clamp((h.sanity ?? 80) + (SANITY.restPerHour * dtMin) / 60, 0, sanityMax(h));
 
   if (h.task) {
     const task = h.task;

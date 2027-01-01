@@ -3,6 +3,8 @@ import { useGame } from '../../store/GameProvider';
 import { PILLARS, PILLAR_INFO } from '../../data/pillars';
 import { xpToNext } from '../../game/master';
 import { RadarChart } from './RadarChart';
+import { MASTER_TITLES } from '../../data/titles';
+import { TitlePicker } from '../ui/TitlePicker';
 import { Bar } from '../ui/Bar';
 import { Diagnosis } from './Diagnosis';
 import { MasteryTree } from './MasteryTree';
@@ -11,7 +13,7 @@ import { AssessmentCompare } from './AssessmentCompare';
 const REASSESS_DAYS = 30;
 
 export function MasterPanel() {
-  const { state } = useGame();
+  const { state, dispatch } = useGame();
   const { master } = state;
   const [retake, setRetake] = useState(false);
 
@@ -61,6 +63,10 @@ export function MasterPanel() {
             {daysLeft > 0 ? `Disponível em ${daysLeft} dia(s).` : 'Disponível agora: responda de novo e compare com a anterior.'}
           </span>
         </div>
+      </section>
+      <section className="panel p-4 md:col-span-2">
+        <div className="label mb-2">Títulos do Mestre</div>
+        <TitlePicker titles={Object.values(MASTER_TITLES)} book={master.titles} onEquip={(id) => dispatch({ type: 'MASTER_TITLE', id })} />
       </section>
       <div className="md:col-span-2"><AssessmentCompare /></div>
       <div className="md:col-span-2"><MasteryTree /></div>

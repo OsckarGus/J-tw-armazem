@@ -42,6 +42,7 @@ const STYLE_COLORS: Partial<Record<WeaponStyle, { w: string; g: string; k: strin
 
 /** Cor do rastro do golpe: estilo da arma forjada; Lendária deixa rastro dourado. */
 export function trailColor(cls: HeroClass, gear?: Gear): string {
+  if (gear?.quality === 'mitica') return '#f0abfc';
   if (gear?.quality === 'lendaria') return '#fde047';
   if (gear?.weapon && isForgedLook(cls, gear.weapon)) {
     const c = STYLE_COLORS[gear.weapon]!;
@@ -72,8 +73,8 @@ function colorsFor(a: Appearance, isGray: boolean, gear?: Gear): Record<string, 
   };
   const st = gear?.weapon && STYLE_COLORS[gear.weapon];
   if (st) {
-    // Lendária: lâmina banhada em ouro
-    const w = gear?.quality === 'lendaria' ? mix(st.w, '#fde047', 0.55) : st.w;
+    // Lendária: lâmina banhada em ouro. Mítica: lâmina de luz lilás
+    const w = gear?.quality === 'mitica' ? mix(st.w, '#f5d0fe', 0.7) : gear?.quality === 'lendaria' ? mix(st.w, '#fde047', 0.55) : st.w;
     Object.assign(map, st, { w, v: shade(w, -0.3) });
   }
   if (isGray) for (const k of Object.keys(map)) if (k !== 'O') map[k] = gray(map[k]);
@@ -117,7 +118,7 @@ export function heroSprite(a: Appearance, cls: HeroClass, o: SpriteOpts): HTMLCa
   if (!c) {
     const grid = buildHeroGrid(a, cls, { size: o.size, anim, frame, blink: o.blink, gear: o.gear, calm });
     c = paint(outline(grid), colorsFor(a, !!o.gray, o.gear));
-    if (o.gear?.quality === 'obra_prima' || o.gear?.quality === 'lendaria') {
+    if (o.gear?.quality === 'obra_prima' || o.gear?.quality === 'lendaria' || o.gear?.quality === 'mitica') {
       blades.set(c, grid.flatMap((row, y) => row.flatMap((ch, x) => (ch === 'w' ? [{ x, y }] : []))));
     }
     cache.set(key, c);
@@ -125,9 +126,12 @@ export function heroSprite(a: Appearance, cls: HeroClass, o: SpriteOpts): HTMLCa
   return c;
 }
 
+const PRISM = ['#f472b6', '#fde047', '#4ade80', '#38bdf8', '#a78bfa'];
+
 /**
  * Brilho da arma por cima do sprite já desenhado em (x, y), na mesma transformação.
  * Obra-Prima: 1 pixel piscando que corre pela lâmina. Lendária: brilho dourado e 2 faíscas em órbita.
+ * Mítica: o halo e as faíscas percorrem o arco-íris.
  */
 export function drawWeaponQuality(ctx: CanvasRenderingContext2D, spr: HTMLCanvasElement, quality: ItemQuality | undefined, x: number, y: number, t: number, scale = 1) {
   const cells = blades.get(spr);
@@ -139,7 +143,8 @@ export function drawWeaponQuality(ctx: CanvasRenderingContext2D, spr: HTMLCanvas
   const beat = t * 1.6;
   const lit = cells[Math.abs(Math.floor(beat) * 7) % cells.length];
   if (beat - Math.floor(beat) < 0.35) dot(lit.x, lit.y, '#ffffff');
-  if (quality !== 'lendaria') return;
+  const mythic = quality === 'mitica';
+  if (!mythic && quality !== 'lendaria') return;
   // halo de 1 px que acompanha o contorno da lâmina
   const own = new Set(cells.map((c) => c.y * 64 + c.x));
   const halo = new Set<number>();
@@ -148,11 +153,17 @@ export function drawWeaponQuality(ctx: CanvasRenderingContext2D, spr: HTMLCanvas
     if (!own.has(k)) halo.add(k);
   }
   const glow = `rgba(253,224,71,${0.34 + 0.16 * Math.sin(t * 4)})`;
-  for (const k of halo) dot(((k % 64) + 64) % 64, Math.floor(k / 64), glow);
+  const hue = (v: number) => PRISM[((Math.floor(v) % PRISM.length) + PRISM.length) % PRISM.length];
+  for (const k of halo) {
+    const hx = ((k % 64) + 64) % 64;
+    const hy = Math.floor(k / 64);
+    dot(hx, hy, mythic ? hue((hx + hy) / 3 + t * 3) + '99' : glow);
+  }
+  if (mythic) for (const c of cells) if ((c.x + c.y) % 2 === 0) dot(c.x, c.y, hue((c.x + c.y) / 3 - t * 3) + 'aa');
   const cx = cells.reduce((s, c) => s + c.x, 0) / cells.length;
   const cy = cells.reduce((s, c) => s + c.y, 0) / cells.length;
   const r = spr.width * 0.26;
-  for (const o of [0, Math.PI]) dot(cx + Math.cos(t * 4 + o) * r, cy + Math.sin(t * 4 + o) * r * 0.8, o ? '#fffbeb' : '#fde047', spr.width > 16 ? 2 : 1);
+  for (const o of mythic ? [0, Math.PI * 0.67, Math.PI * 1.33] : [0, Math.PI]) dot(cx + Math.cos(t * 4 + o) * r, cy + Math.sin(t * 4 + o) * r * 0.8, mythic ? hue(o * 2 + t * 2) : o ? '#fffbeb' : '#fde047', spr.width > 16 ? 2 : 1);
 }
 
 /** Escala lógica do sprite heroico num canvas 3×: cada pixel do sprite vira 2 px reais, sem borrar. */

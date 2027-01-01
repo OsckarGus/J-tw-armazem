@@ -33,7 +33,7 @@ export function PromotionChamber({ heroId, onClose }: { heroId?: string; onClose
 
   const hero = heroes.find((h) => h.id === id);
   const next = hero && hero.rarity < 7 ? promoted(hero) : null;
-  const { pedra_promocao: stones = 0, gold = 0 } = hero ? promoteCost(hero.rarity) : {};
+  const { pedra_promocao: stones = 0, gold = 0 } = hero ? promoteCost(hero.rarity, state) : {};
   const have = itemCount(state, 'pedra_promocao');
   const error = hero ? trialError(state, hero.id) : null;
   const config = next && trialConfig(hero!);

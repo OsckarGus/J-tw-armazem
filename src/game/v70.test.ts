@@ -13,6 +13,16 @@ import { hashString, mulberry32 } from './rng';
 import { AWAKEN_BONUS, affectSanity, changeSanity, expireMarks, sanityCrisis, sanityState, useElixir } from './sanity';
 import type { BattleOptions, Unit } from './battle/engine';
 import { arrange, autoFormation, formationError, moveTo, validPlan } from './formation';
+import { MYTHIC_MILESTONES, MYTHIC_PASSIVES } from '../data/mythic';
+import { HERO_TITLES, MASTER_TITLES, type HeroTitleId, type MasterTitleId } from '../data/titles';
+import { creditVictory, itemName, mythicPassive, validateWeaponName } from './mythic';
+import { checkTitles, equipHeroTitle, equipMasterTitle, wonPortalTitle } from './titles';
+import { cancelForgeJob, advanceForge, equipItem, makeItem, startForgeJob, upgradeError } from './forge';
+import { recipeById } from '../data/forge';
+import { QUALITY_MULT, applyQuality } from './forgeQuality';
+import { maxMasterEnergy } from './personal';
+import { calmDown, sanityMax } from './sanity';
+import { critBonus } from './heroes';
 import { canJoin } from './tower';
 import { RED_PORTAL, dungeonConfig, dungeonRewards, isRedPortal, startDungeon } from './dungeons';
 import { PENALTIES } from '../data/penalty';
@@ -67,7 +77,7 @@ describe('A: potencial oculto e memórias', () => {
   it('generateHero dá Rank D e não muda nada do que já gerava', () => {
     const rng = mulberry32(77);
     const old = Array.from({ length: 20 }, (_, i) => {
-      const { potential, potentialRevealed, homeWorld, memories, hiddenPassives, sanity: _s, ...rest } = generateHero(rng, ((i % 7) + 1) as 1, new Set(), 1000);
+      const { potential, potentialRevealed, homeWorld, memories, hiddenPassives, sanity: _s, titles: _t, ...rest } = generateHero(rng, ((i % 7) + 1) as 1, new Set(), 1000);
       expect([potential, potentialRevealed, memories, hiddenPassives]).toEqual(['D', false, 0, []]);
       expect(homeWorld).toBe(homeWorldOf(rest.id));
       return rest;
@@ -821,5 +831,146 @@ describe('G: Portal Vermelho e Zona de Penalidade', () => {
     expect([buildingPower(done, 'training'), done.master.energy, activePenalty(done)]).toEqual([1, 4, null]);
     expect(stepPenalty(done, 'clear', NOW)).toBe(done);
     expect(normalizeState(JSON.parse(JSON.stringify(s)), NOW).penalty).toEqual(s.penalty);
+  });
+});
+
+describe('H: Forja Mítica e títulos', () => {
+  const DAY = 24 * 3600_000;
+  const day = (n: number) => dayKey(NOW + n * DAY);
+  const smithy = (ore = 1): GameState => withHeroes(party(2, 30, 4), {
+    currency: { gold: 1e6, gems: 0 }, tower: { unlocked: 31, bestCleared: 30, clears: 0 },
+    inventory: { ...createInitialState().inventory, minerio_ferro: 100, minerio_cristal: 100, minerio_mitico: ore },
+  });
+
+  it('o nome da peça aceita só letras, espaço e hífen, de 2 a 24 caracteres', () => {
+    for (const ok of ['Aurora', 'Quebra-Céu', 'Fúria do Mar', 'Zé', 'A'.repeat(24)]) expect(validateWeaponName(ok)).toBeNull();
+    for (const bad of ['', 'A', '   ', 'A'.repeat(25), 'Lâmina 7', '<b>oi</b>', '-Corte', 'Fogo!']) expect(validateWeaponName(bad)).toBeTruthy();
+  });
+
+  it('Mítica só com três perfeitos, Minério Mítico e nome válido', () => {
+    const perfect = qualityFromStrikes(Array(3).fill({ hit: true, perfect: true }));
+    expect([perfect, QUALITY_MULT.mitica]).toEqual(['lendaria', 2.1]);
+    const s = smithy();
+    expect(startForgeJob(s, 'espada_aco', null, 'obra_prima', NOW, 'Aurora')).toBe(s);
+    expect(startForgeJob(s, 'espada_aco', null, 'lendaria', NOW, 'X1')).toBe(s);
+    expect(startForgeJob(s, 'espada_aco', null, 'mitica', NOW)).toBe(s);
+    const none = smithy(0);
+    expect(startForgeJob(none, 'espada_aco', null, 'lendaria', NOW, 'Aurora')).toBe(none);
+    expect(startForgeJob(s, 'espada_aco', null, 'lendaria', NOW).inventory.minerio_mitico).toBe(1);
+    const job = startForgeJob(s, 'espada_aco', null, 'lendaria', NOW, '  Aurora Partida ');
+    expect([job.inventory.minerio_mitico, job.forge.job!.quality, job.forge.job!.customName]).toEqual([0, 'mitica', 'Aurora Partida']);
+    expect(cancelForgeJob(job).inventory.minerio_mitico).toBe(1);
+    const done = advanceForge(job, 1e4, NOW);
+    const sword = done.items[0];
+    expect(sword).toMatchObject({ name: 'Espada de Aço', customName: 'Aurora Partida', quality: 'mitica', victories: 0, passives: [], bonus: applyQuality(recipeById('espada_aco')!.bonus, 'mitica') });
+    expect(itemName(sword)).toBe('Aurora Partida');
+    expect(upgradeError(done, sword.id!)).toMatch(/Mítica/);
+  });
+
+  it('vitórias evoluem a arma em 10, 25, 50 e 100, sempre do mesmo jeito', () => {
+    const item = { ...makeItem(recipeById('espada_aco')!, 'mitica', 'Aurora'), id: 'it-fixo' };
+    let h: Hero = { ...party(1, 30, 4)[0], equipment: { ...party(1, 30, 4)[0].equipment, weapon: item } };
+    const plain = effectiveStats(h);
+    const seen: number[] = [];
+    for (let i = 1; i <= 110; i++) {
+      const r = creditVictory(h, NOW);
+      if (r.evolved.length) seen.push(i);
+      h = r.hero;
+    }
+    const { victories, passives } = h.equipment.weapon;
+    expect([seen, victories, new Set(passives).size]).toEqual([MYTHIC_MILESTONES, 110, 4]);
+    expect(passives![0]).toBe(mythicPassive('it-fixo', 10));
+    expect(h.feats.filter((f) => f.kind === 'arma_evoluiu')).toHaveLength(4);
+    const one = { ...h, equipment: { ...h.equipment, weapon: { ...h.equipment.weapon, passives: ['vento' as const] } } };
+    expect(effectiveStats(one).agi / plain.agi).toBeCloseTo(1 + MYTHIC_PASSIVES.vento.mods.agi!);
+    // arma comum não conta vitória
+    const common = party(1, 30, 4)[0];
+    expect(creditVictory(common, NOW).hero).toBe(common);
+  });
+
+  it('vencer na Torre soma vitória e batiza quem empunha a Mítica; Masmorra não', () => {
+    let s = smithy();
+    s = { ...s, items: [{ ...makeItem(recipeById('placas')!, 'comum') }, { ...makeItem({ ...recipeById('espada_aco')!, classes: [] }, 'mitica', 'Aurora') }] };
+    s = equipItem(s, 'h0', s.items[1].id!, NOW);
+    const won = resolveBattle(startExpedition(s, 5, ['h0', 'h1'], undefined, NOW), 'victory', [], false, NOW);
+    expect(won.heroes.map((h) => [h.equipment.weapon.victories ?? null, h.titles!.unlocked.includes('batizado')])).toEqual([[1, true], [null, false]]);
+    const dungeon = resolveBattle(startDungeon(s, 'despensa', 1, ['h0'], NOW), 'victory', [], false, NOW);
+    expect([dungeon.heroes[0].equipment.weapon.victories, dungeon.heroes[0].titles!.unlocked]).toEqual([0, []]);
+  });
+
+  /** Cada título do Mestre: um estado que quase merece e um que merece. */
+  const green = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [day(i - n), 'c' as const]));
+  const base = smithy();
+  const MASTER: Record<MasterTitleId, [GameState, GameState]> = {
+    inabalavel: [
+      { ...base, discipline: { ...base.discipline, log: { a: green(40), b: { [day(-15)]: 'f' } } } },
+      { ...base, discipline: { ...base.discipline, log: { a: green(30) } } },
+    ],
+    senhor_torre: [{ ...base, tower: { ...base.tower, bestCleared: 24 } }, { ...base, tower: { ...base.tower, bestCleared: 25 } }],
+    arquiteto: [
+      { ...base, island: { ...base.island, buildings: { training: 5, library: 5, kitchen: 5, forge: 5 } } },
+      { ...base, island: { ...base.island, buildings: { training: 5, library: 5, kitchen: 5, forge: 5, alchemy: 5 } } },
+    ],
+    pai_caidos: [{ ...base, memorial: Array(9).fill({}) }, { ...base, memorial: Array(10).fill({}) }],
+    sem_penalidade: [
+      { ...base, discipline: { ...base.discipline, penaltySince: day(-90) }, penalty: { day: day(-59), cleared: true, mission: {} as never } },
+      { ...base, discipline: { ...base.discipline, penaltySince: day(-60) } },
+    ],
+  };
+  it.each(Object.keys(MASTER_TITLES) as MasterTitleId[])('título do Mestre %s: na hora certa, não antes', (id) => {
+    const [almost, ready] = MASTER[id];
+    expect(checkTitles(almost, NOW).master.titles?.unlocked ?? []).not.toContain(id);
+    const s = checkTitles(ready, NOW);
+    expect(s.master.titles!.unlocked).toContain(id);
+    expect(checkTitles(s, NOW)).toBe(s);
+    expect(equipMasterTitle(ready, id)).toBe(ready);
+    expect(equipMasterTitle(equipMasterTitle(s, id), null).master.titles!.equipped).toBeNull();
+  });
+
+  it('bônus dos títulos do Mestre valem só enquanto equipados', () => {
+    const wear = (id: MasterTitleId | null): GameState => ({ ...base, master: { ...base.master, titles: { unlocked: [], equipped: id } } });
+    expect([maxMasterEnergy(wear('inabalavel')), maxMasterEnergy(wear(null))]).toEqual([11, 10]);
+    expect(buildingPower(wear('arquiteto'), 'kitchen') / buildingPower(wear(null), 'kitchen')).toBeCloseTo(1.1);
+    expect([promoteCost(3, wear('sem_penalidade')), promoteCost(3, wear(null))]).toEqual([{ pedra_promocao: 6, gold: 1870 }, promoteCost(3)]);
+    const win = (s: GameState) => resolveBattle(startExpedition(s, 3, ['h0'], undefined, NOW), 'victory', [], false, NOW);
+    expect(win(wear('senhor_torre')).lastResult!.rewards.gold).toBe(Math.round(win(wear(null)).lastResult!.rewards.gold * 1.1));
+    expect(win(wear('pai_caidos')).lobby.faith - win(wear(null)).lobby.faith).toBe(5);
+  });
+
+  const hero = () => smithy().heroes[0];
+  const floors = (n: number, floor: number) => Array.from({ length: n }, () => ({ floor, at: NOW, victory: true }));
+  it('títulos dos heróis: chefes, 50 andares, crise vencida e vitória por um fio', () => {
+    const got = (h: Hero, events = {}) => checkTitles({ ...base, heroes: [h] }, NOW, events).heroes[0].titles!.unlocked;
+    expect([got({ ...hero(), floorsSurvived: floors(9, 10) }), got({ ...hero(), floorsSurvived: floors(10, 10) })]).toEqual([[], ['cacador']]);
+    expect([got({ ...hero(), floorsSurvived: floors(49, 3) }), got({ ...hero(), floorsSurvived: floors(50, 3) })]).toEqual([[], ['veterano']]);
+    const broken: Hero = { ...hero(), marks: [{ kind: 'trauma', until: NOW + 10, from: 'x', at: NOW }] };
+    expect(got(broken)).toEqual([]);
+    expect(got(expireMarks({ ...base, heroes: [broken] }, NOW + 11).heroes[0])).toEqual(['inquebravel']);
+    expect(got(calmDown({ ...hero(), marks: [{ kind: 'panico', at: NOW }] }))).toEqual(['inquebravel']);
+    const end = (outcome: 'victory' | 'defeat', clutch: string[]) => resolveBattle(startExpedition(smithy(), 3, ['h0', 'h1'], undefined, NOW), outcome, [], false, NOW, [], [], clutch).heroes.map((h) => h.titles!.unlocked);
+    expect([end('victory', ['h0']), end('defeat', ['h0'])]).toEqual([[['desafiante'], []], [[], []]]);
+    const rate = Array.from({ length: 1000 }, (_, i) => wonPortalTitle(i * 977)).filter(Boolean).length / 1000;
+    expect(rate).toBeGreaterThan(0.2);
+    expect(rate).toBeLessThan(0.3);
+  });
+
+  it.each(Object.keys(HERO_TITLES) as HeroTitleId[])('título de herói %s: equipado dá o bônus, sem ele volta ao normal', (id) => {
+    const h: Hero = { ...hero(), titles: { unlocked: [id], equipped: null } };
+    const s = { ...base, heroes: [h] };
+    const on = equipHeroTitle(s, 'h0', id).heroes[0];
+    const { crit = 0, ...mods } = HERO_TITLES[id].mods;
+    expect(critBonus(on) - critBonus(h)).toBeCloseTo(crit);
+    for (const [k, v] of Object.entries(mods)) expect(effectiveStats(on)[k as 'atk'] / effectiveStats(h)[k as 'atk']).toBeCloseTo(1 + v, 1);
+    expect(sanityMax(on)).toBe(id === 'inquebravel' ? 110 : 100);
+    const off = equipHeroTitle({ ...s, heroes: [{ ...on, sanity: 110 }] }, 'h0', null).heroes[0];
+    expect([effectiveStats(off), off.sanity]).toEqual([effectiveStats(h), 100]);
+    expect(equipHeroTitle({ ...base, heroes: [{ ...h, titles: { unlocked: [], equipped: null } }] }, 'h0', id).heroes[0].titles!.equipped).toBeNull();
+  });
+
+  it('o Barco só vende Minério Mítico para a Patente S', () => {
+    const sells = (rank: 'A' | 'S') => Array.from({ length: 200 }, (_, i) => merchantOffers(day(i), rank)).flat().filter((o) => o.item === 'minerio_mitico');
+    expect(sells('A')).toEqual([]);
+    expect(sells('S').every((o) => o.qty === 1)).toBe(true);
+    expect(sells('S').length).toBeGreaterThan(10);
   });
 });

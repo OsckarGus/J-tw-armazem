@@ -1,3 +1,5 @@
+import { MYTHIC_PASSIVES } from '../data/mythic';
+import { heroTitle } from '../data/titles';
 import type { Appearance, Hero, HeroClass, Rarity, StatMods, Stats, TraitId } from '../types';
 import { ARMORS, LEVEL_CAP_BY_RARITY, CLASS_INFO, HERO_CLASSES, NAME_PARTS, RARITY_INFO, TRAITS, TRAIT_IDS, WEAPONS, type TraitInfo } from '../data/heroData';
 import { HIDDEN_PASSIVES } from '../data/memories';
@@ -110,6 +112,7 @@ export function generateHero(
     feats: [],
     infusions: 0,
     sanity: 80,
+    titles: { unlocked: [], equipped: null },
     // neutro: quem sorteia o Potencial é a invocação (`rollPotential`)
     potential: 'D',
     potentialRevealed: false,
@@ -136,7 +139,7 @@ export function traitAdd(hero: Hero, key: 'crit' | 'chat'): number {
 
 export const hasTrait = (hero: Hero, id: TraitId) => hero.traits.includes(id);
 
-/** Bônus somados de tudo que o herói carrega além do equipamento (trauma e passivas do mundo natal). */
+/** Bônus somados de tudo que o herói carrega além do equipamento (trauma, passivas do mundo natal, peças Míticas e título). */
 export function heroMods(hero: Hero): StatMods {
   const out: StatMods = {};
   const add = (m: StatMods | undefined) => {
@@ -144,6 +147,8 @@ export function heroMods(hero: Hero): StatMods {
   };
   if (hero.marks?.some((m) => m.kind === 'trauma')) add({ atk: -0.1 });
   for (const id of hero.hiddenPassives ?? []) add(HIDDEN_PASSIVES[id]?.mods);
+  for (const item of [hero.equipment.weapon, hero.equipment.armor]) for (const id of item.passives ?? []) add(MYTHIC_PASSIVES[id]?.mods);
+  add(heroTitle(hero)?.mods);
   return out;
 }
 

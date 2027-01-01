@@ -2,6 +2,7 @@ import type { GameState } from '../types';
 import { ensureDailyMissions } from './missions';
 import { dailyUpkeep } from './lobby';
 import { tickRequests } from './requests';
+import { checkTitles } from './titles';
 import { expireMarks } from './sanity';
 import { closeDays } from './discipline';
 import { resolveOperations } from './operations/operations';
@@ -12,5 +13,5 @@ export function worldTick(state: GameState, now = Date.now()): GameState {
   s = ensureDailyMissions(s, now);
   s = closeDays(s, now);
   s = tickRequests(dailyUpkeep(s, now), now);
-  return s;
+  return checkTitles(s, now);
 }

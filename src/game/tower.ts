@@ -1,3 +1,5 @@
+import { creditVictory } from './mythic';
+import { withTitleGold } from './titles';
 import type { BattlePlan, BuildingId, ExpeditionResult, GameState, Hero, LimitBreak, TacticResult, Rewards } from '../types';
 import { killHeroes } from './death';
 import { DIFFICULTIES, type Difficulty } from '../data/difficulty';
@@ -129,7 +131,7 @@ export function resolveExpedition(
   const dead = new Set(deadIds);
   const victory = outcome === 'victory';
   const first = victory && floor > state.tower.bestCleared;
-  const rewards: Rewards = victory ? floorRewards(floor, first, state.settings.difficulty) : { gold: 0, gems: 0, items: {}, xp: outcome === 'defeat' ? 0 : 5 * floor };
+  const rewards: Rewards = victory ? withTitleGold(state, floorRewards(floor, first, state.settings.difficulty)) : { gold: 0, gems: 0, items: {}, xp: outcome === 'defeat' ? 0 : 5 * floor };
   if (victory && FLOOR_MODES[floor] === 'extracao') rewards.items = { ...rewards.items, pedra_promocao: (rewards.items.pedra_promocao ?? 0) + 1 };
   const survivorIds: string[] = [];
 
@@ -148,6 +150,11 @@ export function resolveExpedition(
     hero = r.hero;
     if (victory && !h.floorsSurvived.some((f) => f.victory && f.floor === floor)) hero = addFeat(hero, floorFeat(floor, now));
     if (lowHpIds.includes(h.id)) hero = addScar(hero, floorPlace(floor), now);
+    if (victory) {
+      const credit = creditVictory(hero, now);
+      hero = credit.hero;
+      for (const text of credit.evolved) s = addLog(s, text, 'success', now);
+    }
     if (r.levels) s = addLog(s, `${hero.name} subiu para o nível ${hero.level} na Torre!`, 'success', now);
     return hero;
   });

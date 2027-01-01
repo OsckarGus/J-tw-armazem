@@ -15,4 +15,4 @@ export const ALCHEMY_RECIPES: AlchemyRecipe[] = [
 ];
 
 /** Frascos por preparo, pela qualidade do minigame. */
-export const ALCHEMY_YIELD: Record<ItemQuality, number> = { comum: 1, refinada: 1, obra_prima: 2, lendaria: 3 };
+export const ALCHEMY_YIELD: Record<ItemQuality, number> = { comum: 1, refinada: 1, obra_prima: 2, lendaria: 3, mitica: 3 };

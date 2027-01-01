@@ -11,7 +11,7 @@ export function QualitySeal({ item }: { item: EquipItem }) {
   return (
     <span className="ml-1 inline-flex items-center gap-0.5 rounded border px-1 align-middle text-[10px] leading-4" style={{ color: QUALITY_COLOR[q], borderColor: QUALITY_COLOR[q] + '66' }}>
       {Array.from({ length: qualityRank(q) }, (_, i) => <Icon key={i} name="star" size={7} />)}
-      {QUALITY_NAME[q]}
+      <span className={q === 'mitica' ? 'prism-text' : ''}>{QUALITY_NAME[q]}</span>
       {!!item.upgrades && ` +${item.upgrades}`}
     </span>
   );

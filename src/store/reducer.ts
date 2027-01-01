@@ -1,3 +1,5 @@
+import type { HeroTitleId, MasterTitleId } from '../data/titles';
+import { equipHeroTitle, equipMasterTitle } from '../game/titles';
 import { stepPenalty, type PenaltyStep } from '../game/penalty';
 import type { BuildingId, ExpeditionResult, GameState, GiftItem, Hero, BattlePlan, ItemQuality, LimitBreak, MonumentId, Pillar, PowerId, SummonSource, TacticResult } from '../types';
 import { cancelBrew, startBrew } from '../game/alchemy';
@@ -36,6 +38,8 @@ export type Action =
   | { type: 'DIAGNOSE'; answers: Answers }
   | { type: 'RENAME'; name: string }
   | { type: 'TIMER_START' | 'TIMER_PAUSE' | 'TIMER_RESET' | 'MISSION_COMPLETE'; id: string }
+  | { type: 'MASTER_TITLE'; id: MasterTitleId | null }
+  | { type: 'HERO_TITLE'; heroId: string; id: HeroTitleId | null }
   | { type: 'PENALTY'; step: PenaltyStep }
   | { type: 'SUMMON'; source: SummonSource; hero: Hero }
   | { type: 'ASSIGN'; heroId: string; building: BuildingId; ms: number }
@@ -48,11 +52,11 @@ export type Action =
   | { type: 'OPERATION_GIFT'; id: string; item: GiftItem; targetId: string | null }
   | { type: 'OPERATION_SEEN'; id: string }
   | { type: 'EXPEDITION_BATTLE' }
-  | { type: 'RESOLVE_EXPEDITION'; outcome: ExpeditionResult['outcome']; deadIds: string[]; lowHpIds: string[]; limitBreaks?: LimitBreak[] }
+  | { type: 'RESOLVE_EXPEDITION'; outcome: ExpeditionResult['outcome']; deadIds: string[]; lowHpIds: string[]; limitBreaks?: LimitBreak[]; clutchIds?: string[] }
   | { type: 'CLEAR_RESULT' }
   | { type: 'START_TRIAL'; heroId: string }
   | { type: 'SYNTHESIZE'; mainId: string; fodderIds: string[]; op: SynthOp; roll: number }
-  | { type: 'FORGE_START'; recipeId: string; forHeroId: string | null; quality: ItemQuality }
+  | { type: 'FORGE_START'; recipeId: string; forHeroId: string | null; quality: ItemQuality; mythicName?: string }
   | { type: 'FORGE_UPGRADE'; itemId: string; strikes: StrikeResult[] }
   | { type: 'FORGE_CANCEL' }
   | { type: 'EQUIP_ITEM'; heroId: string; itemId: string }
@@ -96,6 +100,10 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
       return resetTimer(state, action.id);
     case 'MISSION_COMPLETE':
       return completeMission(state, action.id, now);
+    case 'MASTER_TITLE':
+      return equipMasterTitle(state, action.id);
+    case 'HERO_TITLE':
+      return equipHeroTitle(state, action.heroId, action.id);
     case 'PENALTY':
       return stepPenalty(state, action.step, now);
     case 'SUMMON':
@@ -127,7 +135,7 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
     case 'EXPEDITION_BATTLE':
       return setExpeditionPhase(state, 'battle');
     case 'RESOLVE_EXPEDITION':
-      return resolveBattle(state, action.outcome, action.deadIds, false, now, action.lowHpIds, action.limitBreaks);
+      return resolveBattle(state, action.outcome, action.deadIds, false, now, action.lowHpIds, action.limitBreaks, action.clutchIds);
     case 'CLEAR_RESULT':
       return { ...state, lastResult: null };
     case 'START_TRIAL':
@@ -135,7 +143,7 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
     case 'SYNTHESIZE':
       return synthesize(state, action.mainId, action.fodderIds, action.op, now, action.roll);
     case 'FORGE_START':
-      return startForgeJob(state, action.recipeId, action.forHeroId, action.quality, now);
+      return startForgeJob(state, action.recipeId, action.forHeroId, action.quality, now, action.mythicName);
     case 'FORGE_UPGRADE':
       return upgradeItem(state, action.itemId, action.strikes, now);
     case 'FORGE_CANCEL':

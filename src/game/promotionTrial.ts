@@ -52,7 +52,7 @@ export function startTrial(state: GameState, heroId: string, now = Date.now()): 
   const h = state.heroes.find((x) => x.id === heroId)!;
   const toRarity = (h.rarity + 1) as Rarity;
   const s: GameState = {
-    ...spend(state, promoteCost(h.rarity))!,
+    ...spend(state, promoteCost(h.rarity, state))!,
     expedition: { floor: trialConfig(h).floor, heroIds: [heroId], seed: (now ^ hashString(heroId)) >>> 0, startedAt: now, phase: 'battle', trial: { heroId, toRarity } },
     lastResult: null,
   };

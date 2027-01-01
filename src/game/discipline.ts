@@ -45,7 +45,7 @@ export function closeDays(state: GameState, now = Date.now()): GameState {
   const today = dayKey(now);
   const yesterday = addDays(today, -1);
   const d0 = state.discipline.lastClosedDay;
-  if (!d0) return { ...state, discipline: { ...state.discipline, lastClosedDay: yesterday } };
+  if (!d0) return { ...state, discipline: { ...state.discipline, lastClosedDay: yesterday, penaltySince: today } };
   if (d0 >= yesterday) return state;
 
   let s = state;
@@ -65,6 +65,21 @@ export function closeDays(state: GameState, now = Date.now()): GameState {
   s = { ...s, discipline: { ...s.discipline, lastClosedDay: yesterday } };
   if (idle) s = addLog(s, penaltyNotice(s), 'danger', now);
   return closeMonths(s, now);
+}
+
+/** Maior sequência de dias com algo concluído e nada falhado. */
+export function longestGreenRun(state: GameState): number {
+  const ok = new Map<string, boolean>();
+  for (const days of Object.values(state.discipline.log)) for (const [day, st] of Object.entries(days)) ok.set(day, st === 'c' && ok.get(day) !== false);
+  let best = 0;
+  let run = 0;
+  let expected = '';
+  for (const day of [...ok.keys()].sort()) {
+    run = ok.get(day) ? (day === expected ? run + 1 : 1) : 0;
+    expected = addDays(day, 1);
+    best = Math.max(best, run);
+  }
+  return best;
 }
 
 export interface DisciplineStats {

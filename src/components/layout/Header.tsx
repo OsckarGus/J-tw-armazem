@@ -4,6 +4,7 @@ import { useUI } from '../../store/UIContext';
 import { itemCount } from '../../game/inventory';
 import { rationDays } from '../../game/lobby';
 import { ITEM_ORDER } from '../../data/items';
+import { MASTER_TITLES } from '../../data/titles';
 import { Icon } from '../ui/Icon';
 
 const fmt = (n: number) => (n >= 10000 ? `${(n / 1000).toFixed(1)}k` : String(Math.floor(n)));
@@ -14,6 +15,7 @@ export function Header() {
   const { setTab } = useUI();
   const items = ITEM_ORDER.reduce((n, id) => n + itemCount(state, id), 0);
   const food = rationDays(state);
+  const title = master.titles?.equipped && MASTER_TITLES[master.titles.equipped].name;
   const need = xpToNext(master.level);
   return (
     <header className="sticky top-0 z-30 border-b border-ink-700 bg-ink-900/95 backdrop-blur">
@@ -23,7 +25,7 @@ export function Header() {
             {master.level}
           </div>
           <div className="min-w-0">
-            <div className="truncate text-sm font-semibold">{master.name}</div>
+            <div className="truncate text-sm font-semibold">{master.name}{title && <span className="ml-1.5 text-xs font-normal text-amber-300">{title}</span>}</div>
             <div className="h-1.5 w-28 overflow-hidden rounded bg-ink-700" title={`XP ${master.xp}/${need}`}>
               <div className="h-full bg-cyan-400 transition-[width]" style={{ width: `${(master.xp / need) * 100}%` }} />
             </div>

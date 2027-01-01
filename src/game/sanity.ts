@@ -20,7 +20,10 @@ export const HESITATE_CHANCE = 0.12;
 /** Quem teve uma crise de pânico foge da próxima batalha abaixo desta vida. */
 export const PANIC_FLEE_HP = 0.5;
 
-export const changeSanity = (h: Hero, delta: number): Hero => ({ ...h, sanity: clamp(h.sanity + delta, 0, 100) });
+/** Teto de Sanidade: 100, ou 110 com o título Inquebrável. */
+export const sanityMax = (h: Pick<Hero, 'titles'>) => (h.titles?.equipped === 'inquebravel' ? 110 : 100);
+
+export const changeSanity = (h: Hero, delta: number): Hero => ({ ...h, sanity: clamp(h.sanity + delta, 0, sanityMax(h)) });
 
 export const sanityState = (h: Pick<Hero, 'sanity'>): 'estavel' | 'abalado' | 'panico' => (h.sanity >= 50 ? 'estavel' : h.sanity >= 25 ? 'abalado' : 'panico');
 
@@ -60,11 +63,11 @@ export function affectSanity(state: GameState, heroId: string, delta: number, no
 export function expireMarks(state: GameState, now: number): GameState {
   const over = (m: Hero['marks'][number]) => (m.kind === 'trauma' || m.kind === 'ferida') && m.until <= now;
   if (!state.heroes.some((h) => h.marks.some(over))) return state;
-  return { ...state, heroes: state.heroes.map((h) => (h.marks.some(over) ? { ...h, marks: h.marks.filter((m) => !over(m)) } : h)) };
+  return { ...state, heroes: state.heroes.map((h) => (h.marks.some(over) ? { ...h, marks: h.marks.filter((m) => !over(m)), ...(h.marks.some((m) => over(m) && m.kind === 'trauma') ? { crises: (h.crises ?? 0) + 1 } : {}) } : h)) };
 }
 
-/** O pânico vale por uma batalha. */
-export const calmDown = (h: Hero): Hero => (h.marks.some((m) => m.kind === 'panico') ? { ...h, marks: h.marks.filter((m) => m.kind !== 'panico') } : h);
+/** O pânico vale por uma batalha; sair dela vivo conta como crise superada. */
+export const calmDown = (h: Hero): Hero => (h.marks.some((m) => m.kind === 'panico') ? { ...h, marks: h.marks.filter((m) => m.kind !== 'panico'), crises: (h.crises ?? 0) + 1 } : h);
 
 export function elixirError(state: GameState, heroId: string): string | null {
   const h = state.heroes.find((x) => x.id === heroId);
