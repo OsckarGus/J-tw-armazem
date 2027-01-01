@@ -1,9 +1,10 @@
-import type { BuildingId, GameState, Hero } from '../types';
+import type { BuildingId, GameState, Hero, ItemQuality } from '../types';
 import { clamp } from './rng';
 import { isAway, onIsland } from './availability';
 import { spend } from './inventory';
 import { addLog } from './jarvis';
 import { gainHeroXp, traitMult, unlockSpells } from './heroes';
+import { advanceAlchemy } from './alchemy';
 import { advanceForge, forgeUnlocked } from './forge';
 import { LUTO_TRAIN_MULT, accrueBonds, inMourning } from './bonds';
 import { masteryBonus } from './mastery';
@@ -18,6 +19,7 @@ export const BUILDING_INFO: Record<BuildingId, { name: string; verb: string; ene
   library: { name: 'Biblioteca', verb: 'Estudar', energy: 0.4, desc: 'XP, Intelecto e magias.' },
   kitchen: { name: 'Cozinha', verb: 'Cozinhar', energy: 0.4, desc: 'Refeições para toda a ilha.' },
   forge: { name: 'Forja', verb: 'Forjar', energy: 0.5, desc: 'Forja armas e armaduras com materiais da Torre.' },
+  alchemy: { name: 'Laboratório de Alquimia', verb: 'Destilar', energy: 0.45, desc: 'Elixires, poções e pergaminhos.' },
 };
 
 export const TASK_DURATIONS = [
@@ -27,7 +29,12 @@ export const TASK_DURATIONS = [
   { label: '8 h', ms: 8 * 3600_000 },
 ];
 
-export const buildingMult = (level: number) => 1 + 0.2 * (level - 1);
+/** Bônus permanente da obra bem alinhada, sobre o multiplicador do prédio. */
+export const WORK_QUALITY: Record<ItemQuality, number> = { comum: 0, refinada: 0.05, obra_prima: 0.1, lendaria: 0.15 };
+export const buildingMult = (level: number, quality: ItemQuality = 'comum') => (1 + 0.2 * (level - 1)) * (1 + WORK_QUALITY[quality]);
+export const buildingLevel = (state: Pick<GameState, 'island'>, b: BuildingId) => state.island.buildings[b] ?? 1;
+/** Multiplicador de um prédio da ilha, com nível e qualidade da obra. */
+export const buildingPower = (state: GameState, b: BuildingId) => buildingMult(buildingLevel(state, b), state.island.quality?.[b]);
 
 export interface TickSummary {
   minutes: number;
@@ -42,6 +49,7 @@ interface StepCtx {
   summary: TickSummary;
   cook: number;
   forge: number;
+  alchemy: number;
   /** Minutos trabalhados por herói neste passo (para os Laços). */
   work: Map<string, { building: string; min: number }>;
   at: number;
@@ -61,7 +69,7 @@ function stepHero(hero: Hero, t0: number, t1: number, ctx: StepCtx): Hero {
     const avail = Math.max(0, (end - start) / 60_000);
     const cost = BUILDING_INFO[task.building].energy * traitMult(h, 'energyCost');
     workMin = Math.min(avail, h.energy / cost);
-    const lvl = buildingMult(ctx.state.island.buildings[task.building]);
+    const lvl = buildingPower(ctx.state, task.building);
     const f = workMin * lvl * hungry;
 
     ctx.work.set(h.id, { building: task.building, min: workMin });
@@ -82,6 +90,8 @@ function stepHero(hero: Hero, t0: number, t1: number, ctx: StepCtx): Hero {
       }
     } else if (task.building === 'forge') {
       ctx.forge += f * traitMult(h, 'train') * (1 + masteryBonus(ctx.state, 'forja'));
+    } else if (task.building === 'alchemy') {
+      ctx.alchemy += f * traitMult(h, 'study');
     } else {
       ctx.cook += f * traitMult(h, 'cook');
     }
@@ -137,19 +147,20 @@ export function advanceTime(state: GameState, now = Date.now()): { state: GameSt
   let t = Math.max(state.lastTick, now - MAX_OFFLINE_MS);
   if (now <= t) return { state, summary };
   const home = new Set(onIsland(state).map((h) => h.id));
-  const ctx: StepCtx = { state, summary, cook: 0, forge: 0, work: new Map(), at: now };
+  const ctx: StepCtx = { state, summary, cook: 0, forge: 0, alchemy: 0, work: new Map(), at: now };
   summary.minutes = (now - t) / 60_000;
 
   while (t < now) {
     const t1 = Math.min(now, t + STEP_MS);
     ctx.cook = 0;
     ctx.forge = 0;
+    ctx.alchemy = 0;
     ctx.work = new Map();
     // Calcula antes do spread: stepHero pode adicionar entradas de log em ctx.state.
     const heroes = ctx.state.heroes.map((h) => (home.has(h.id) ? stepHero(h, t, t1, ctx) : h));
     ctx.state = { ...ctx.state, heroes };
     serveMeals(ctx);
-    ctx.state = advanceForge(accrueBonds(ctx.state, ctx.work, t1), ctx.forge, now);
+    ctx.state = advanceAlchemy(advanceForge(accrueBonds(ctx.state, ctx.work, t1), ctx.forge, now), ctx.alchemy, now);
     t = t1;
   }
   return { state: { ...ctx.state, lastTick: now }, summary };

@@ -16,13 +16,14 @@ interface Props {
 }
 
 /** Três marteladas no tempo certo. Toque, clique ou barra de espaço. */
-export function TemperMinigame({ title, work, resultOf = (q) => q, onDone, onCancel }: Props) {
+export function TemperMinigame({ title, work, resultOf, onDone, onCancel }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [run] = useState(() => new TemperRun(work, Math.floor(Math.random() * 1e9)));
   const sceneRef = useRef<TemperScene | null>(null);
   const [strikes, setStrikes] = useState<StrikeResult[]>([]);
   const finished = strikes.length >= STRIKES;
-  const quality = resultOf(qualityFromStrikes(strikes));
+  const rolled = qualityFromStrikes(strikes);
+  const quality = resultOf?.(rolled) ?? rolled;
 
   const strike = useCallback(() => {
     if (!run.ready) return;
@@ -90,6 +91,7 @@ export function TemperMinigame({ title, work, resultOf = (q) => q, onDone, onCan
             <button className="btn min-h-12" onClick={leave}>{strikes.length ? 'Encerrar' : 'Cancelar'}</button>
           </div>
         )}
+        {!strikes.length && !resultOf && <button className="btn mt-2 min-h-11 w-full text-xs" onClick={() => onDone([])}>Fazer sem minigame (qualidade Comum)</button>}
         {!finished && <p className="mt-2 text-[11px] text-slate-500">Toque, clique ou use a barra de espaço. Depois do primeiro golpe, os que faltarem contam como erro.</p>}
       </div>
     </Modal>

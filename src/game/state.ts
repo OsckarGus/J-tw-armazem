@@ -152,6 +152,7 @@ export function normalizeState(raw: Partial<GameState>, now = Date.now()): GameS
     relics: raw.relics ?? [],
     items: (raw.items ?? []).map(withQuality),
     forge: { ...base.forge, ...raw.forge, job: raw.forge?.job ? { ...raw.forge.job, quality: raw.forge.job.quality ?? 'comum' } : null },
+    ...(raw.alchemy ? { alchemy: raw.alchemy } : {}),
     bonds: raw.bonds ?? {},
     settings: { ...base.settings, ...raw.settings },
     powers: { ...base.powers, ...raw.powers, lastUsed: { ...raw.powers?.lastUsed } },

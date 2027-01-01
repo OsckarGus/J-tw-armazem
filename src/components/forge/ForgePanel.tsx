@@ -3,6 +3,7 @@ import { RECIPES } from '../../data/forge';
 import { MAX_UPGRADES, canAfford, canUse, forgedItems, upgradeCost, upgradeError, upgradedQuality } from '../../game/forge';
 import { QUALITY_COLOR, QUALITY_NAME, qualityFromStrikes } from '../../game/forgeQuality';
 import { TemperMinigame } from './TemperMinigame';
+import { EvolveSection } from '../island/EvolveSection';
 import { QualitySeal, itemColor } from './QualitySeal';
 import { CLASS_INFO } from '../../data/heroData';
 import { useGame } from '../../store/GameProvider';
@@ -164,6 +165,7 @@ export function ForgePanel({ onClose }: { onClose: () => void }) {
           )}
         </div>
         <p className="mt-3 text-[11px] text-slate-500">Minério de Ferro cai em toda a Torre; Minério de Cristal a partir do Andar 6. Chefes dão 50% a mais. Aprimorar sobe no máximo 1 nível de qualidade por vez, até {MAX_UPGRADES} vezes por item; a tentativa conta mesmo se a têmpera falhar.</p>
+        <div className="mt-4"><EvolveSection building="forge" /></div>
       </div>
     </Modal>
   );

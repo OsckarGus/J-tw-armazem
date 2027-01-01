@@ -26,13 +26,13 @@ export const QUALITY_EXTRA: Record<ItemQuality, Partial<Stats>> = {
 
 export const qualityRank = (q: ItemQuality | undefined) => QUALITIES.indexOf(q ?? 'comum');
 
-/** 0–1 acertos: comum · 2: refinada · 3: obra-prima · 3 perfeitos: lendária. */
-export function qualityFromStrikes(s: StrikeResult[]): ItemQuality {
-  const three = s.slice(0, STRIKES);
-  const hits = three.filter((x) => x.hit).length;
-  if (hits < 2) return 'comum';
-  if (hits < STRIKES) return 'refinada';
-  return three.every((x) => x.perfect) ? 'lendaria' : 'obra_prima';
+/** Dois terços de acertos: refinada · todos: obra-prima · todos perfeitos: lendária · menos que isso: comum. */
+export function qualityFromStrikes(s: StrikeResult[], total = STRIKES): ItemQuality {
+  const counted = s.slice(0, total);
+  const hits = counted.filter((x) => x.hit).length;
+  if (hits * 3 < total * 2) return 'comum';
+  if (hits < total) return 'refinada';
+  return counted.every((x) => x.perfect) ? 'lendaria' : 'obra_prima';
 }
 
 export function applyQuality(bonus: Partial<Stats>, q: ItemQuality): Partial<Stats> {

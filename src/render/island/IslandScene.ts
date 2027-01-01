@@ -4,6 +4,8 @@ import { FOOT, HEROIC_SCALE, drawWeaponQuality, gearOf, heroSprite, type Anim } 
 import { drawAura } from '../aura';
 import { Particles } from '../particles';
 import { AgentSystem, type Agent } from './agents';
+import { buildingLevel } from '../../game/simulation';
+import { ALEMBICS } from '../../game/islandMap';
 import { ANVIL, BOAT, BONFIRE, BRIDGES, BUILDINGS, CAULDRON, DOCK, DUMMIES, HILL, MONUMENT_SLOTS, PLAZA, PORTAL, RIVER, SECTORS, getIslandMap, type Point } from './layout';
 import { forgeUnlocked } from '../../game/forge';
 import { WaterLayer } from './terrain';
@@ -19,7 +21,7 @@ import { VOLUMES, heightAt, wallHop, wallPieces } from '../iso/isoGrid';
 import { drawWaterfall, getIsoTerrain, railSprite } from '../iso/isoTerrain';
 import { LAMP_H, drawLamp, drawTree, lampSprite, treeSprite } from '../iso/isoNature';
 import { boxShadow, isoShadow, setSun } from '../iso/shadow';
-import { PORTAL_BASE, PORTAL_H, buildingArt, drawAnvil, drawBonfire, drawCauldron, drawDummy, drawFlag, drawPortal, drawWall, inHull, rack, target, trainingFloor, volumeHull } from '../iso/isoBuildings';
+import { PORTAL_BASE, PORTAL_H, buildingArt, drawAlembic, drawAnvil, drawBonfire, drawCauldron, drawDummy, drawFlag, drawPortal, drawWall, inHull, rack, target, trainingFloor, volumeHull } from '../iso/isoBuildings';
 import { RES, blit } from '../iso/pix';
 import { MONUMENT_H, drawBoat, drawDock, drawMonument, drawPlazaFloor } from '../iso/isoPlaza';
 import { drawFairy, fairyPos } from '../iso/fairy';
@@ -207,15 +209,23 @@ export class IslandScene {
       this.particles.emit(p.x, p.y, 4, ['#fde047', '#f97316', '#ffffff'], { speed: 45, life: 0.35, angle: -Math.PI / 2, spread: 2.2, gravity: 120 });
     }
     // fumaça das chaminés
-    const smoke = (id: Volume) => {
-      const c = buildingArt(id, state.island.buildings[id], this.lit, this.forgeOpen).chimney;
+    const smoke = (id: Volume, colors = ['#78716c', '#a8a29e', '#d6d3d1']) => {
+      const c = buildingArt(id, buildingLevel(state, id), this.lit, this.forgeOpen).chimney;
       if (!c || Math.random() > dt * 4) return;
       const r = VOLUMES[id];
       const p = this.at(r.x + c.x, r.y + c.y, c.z);
-      this.particles.emit(p.x, p.y, 1, ['#78716c', '#a8a29e', '#d6d3d1'], { speed: 9, life: 1.9, angle: -Math.PI / 2 + 0.2, spread: 0.5, size: 2 });
+      this.particles.emit(p.x, p.y, 1, colors, { speed: 9, life: 1.9, angle: -Math.PI / 2 + 0.2, spread: 0.5, size: 2 });
     };
     if (working('forge')) smoke('forge');
     if (working('kitchen')) smoke('kitchen');
+    if (working('alchemy')) {
+      smoke('alchemy', ['#7c3aed', '#a78bfa', '#d8b4fe']);
+      if (Math.random() < dt * 6) {
+        const i = Math.random() < 0.5 ? 0 : 1;
+        const p = this.at(ALEMBICS[i].x, ALEMBICS[i].y, 11);
+        this.particles.emit(p.x, p.y, 1, i ? ['#e879f9', '#f5d0fe'] : ['#a3e635', '#d9f99d'], { speed: 12, life: 1.1, angle: -Math.PI / 2, spread: 0.7 });
+      }
+    }
     if (working('library') && Math.random() < dt * 3) {
       const r = BUILDINGS.library.rect;
       const p = this.at(r.x + 4 + Math.random() * (r.w - 8), r.y + 54);
@@ -252,7 +262,7 @@ export class IslandScene {
     this.rug(ctx);
     drawPlazaFloor(ctx);
     drawDock(ctx);
-    const arts = (Object.keys(VOLUMES) as Volume[]).map((id) => ({ id, art: buildingArt(id, lv[id], lit || busy(id), this.forgeOpen) }));
+    const arts = (Object.keys(VOLUMES) as Volume[]).map((id) => ({ id, art: buildingArt(id, buildingLevel(state, id), lit || busy(id), this.forgeOpen) }));
     for (const { id, art } of arts) boxShadow(ctx, VOLUMES[id], 1, art.height);
 
     const list: Item[] = [...this.statics(ctx)];
@@ -269,13 +279,14 @@ export class IslandScene {
           }
           blit(ctx, art.sprite, o.x, o.y);
           const front = this.at(r.x + r.w, r.y + r.h);
-          if (id !== 'forge') levelPips(ctx, front.x, front.y + 3, lv[id]);
+          if (id !== 'forge') levelPips(ctx, front.x, front.y + 3, buildingLevel(state, id));
         },
       });
     }
     this.yard(ctx, list, lv.training);
     list.push({ d: isoDepth(CAULDRON.x, CAULDRON.y), draw: () => drawCauldron(ctx, this.t, busy('kitchen')) });
     list.push({ d: isoDepth(ANVIL.x, ANVIL.y), draw: () => drawAnvil(ctx, this.forgeOpen) });
+    ALEMBICS.forEach((o, i) => list.push({ d: isoDepth(o.x, o.y), draw: () => drawAlembic(ctx, o, i, this.t, busy('alchemy')) }));
     list.push({ d: isoDepth(BONFIRE.x, BONFIRE.y), draw: () => drawBonfire(ctx, this.t) });
     list.push({ d: boxDepth(PORTAL_BASE), draw: () => drawPortal(ctx, this.t, portalOn) });
 
@@ -494,10 +505,11 @@ export class IslandScene {
     for (const id of Object.keys(VOLUMES) as Volume[]) {
       if (id === 'forge' && !this.forgeOpen) continue;
       const r = VOLUMES[id];
-      for (const s of buildingArt(id, state.island.buildings[id], true, this.forgeOpen).windows) add(this.at(r.x + s.x, r.y + s.y, s.z), 17, '#fcd34d', 0.8);
+      for (const s of buildingArt(id, buildingLevel(state, id), true, this.forgeOpen).windows) add(this.at(r.x + s.x, r.y + s.y, s.z), 17, '#fcd34d', 0.8);
     }
     const forge = VOLUMES.forge;
     if (this.forgeOpen) add(this.at(forge.x + forge.w - 10, forge.y + forge.h, 7), busy('forge') ? 38 : 22, '#f97316', busy('forge') ? 1 : 0.7, 0.1);
+    if (busy('alchemy')) ALEMBICS.forEach((o, i) => add(this.at(o.x, o.y, 5), 26, i ? '#e879f9' : '#a3e635', 0.9, 0.1));
     if (busy('kitchen')) add(this.at(CAULDRON.x, CAULDRON.y, 3), 24, '#f97316', 0.8, 0.1);
     const flame = state.lobby.monuments.indexOf('chama');
     if (flame >= 0) add(this.at(MONUMENT_SLOTS[flame].x, MONUMENT_SLOTS[flame].y, 18), 32, '#60a5fa', 0.9, 0.06);
@@ -534,7 +546,7 @@ export class IslandScene {
   /** Volume clicável do prédio na tela. */
   private volume(b: BuildingId, state: GameState | null) {
     if (b === 'training') return volumeHull(b, 10);
-    return volumeHull(b, buildingArt(b, state?.island.buildings[b] ?? this.levels[b], this.lit, this.forgeOpen).height);
+    return volumeHull(b, buildingArt(b, state?.island.buildings[b] ?? this.levels[b] ?? 1, this.lit, this.forgeOpen).height);
   }
 
   private outline(ctx: CanvasRenderingContext2D, b: BuildingId, state: GameState, color: string, a: number) {

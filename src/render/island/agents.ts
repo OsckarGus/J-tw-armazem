@@ -1,3 +1,4 @@
+import { ALEMBICS } from '../../game/islandMap';
 import type { BuildingId, GameState, Hero } from '../../types';
 import { ANVIL, BONFIRE, BUILDINGS, CAULDRON, PLAZA, PORTAL, bridgeRoute, isWalkable, randomWalkPoint, type Point } from './layout';
 import type { EmoteKind } from './props';
@@ -291,6 +292,8 @@ export class AgentSystem {
             if (Math.floor(a.actT / 0.32) !== Math.floor((a.actT - dt) / 0.32) && Math.floor(a.actT / 0.32) % 2 === 0) this.ev.hit?.(a.slot);
           } else if (a.work === 'forge') {
             a.facing = toward(a, ANVIL);
+          } else if (a.work === 'alchemy') {
+            a.facing = toward(a, ALEMBICS[0]);
           } else if (a.work === 'kitchen') {
             a.facing = toward(a, CAULDRON);
             if (!a.emote && Math.random() < dt * 0.08) a.emote = { kind: 'food', t: 0, dur: 1.4 };

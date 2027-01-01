@@ -6,7 +6,7 @@ import type { ItemBag } from './game/inventory';
 export type Pillar = 'comunicacao' | 'disciplina' | 'foco' | 'vitalidade' | 'coragem' | 'intelecto';
 export type Rarity = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type HeroClass = 'guerreiro' | 'arqueiro' | 'mago' | 'escudeiro' | 'assassino';
-export type BuildingId = 'training' | 'library' | 'kitchen' | 'forge';
+export type BuildingId = 'training' | 'library' | 'kitchen' | 'forge' | 'alchemy';
 export type SummonSource = 'gold' | 'gems';
 
 export type TraitId =
@@ -295,6 +295,13 @@ export interface PersonalMission {
   timesDone: number;
 }
 
+/** Preparo do Laboratório; a qualidade sai do minigame de ritmo. */
+export interface AlchemyJob {
+  recipeId: string;
+  progress: number;
+  quality: ItemQuality;
+}
+
 export interface ForgeJob {
   recipeId: string;
   progress: number;
@@ -424,7 +431,18 @@ export interface GameState {
   log: LogEntry[];
   heroes: Hero[];
   memorial: MemorialEntry[];
-  island: { buildings: Record<BuildingId, number>; mealProgress: number; mealsServed: number };
+  island: {
+    /** Nível de cada prédio. O Laboratório (V7.0) só aparece aqui depois de evoluir: ausente = 1 (ler por `buildingLevel`). */
+    buildings: Record<Exclude<BuildingId, 'alchemy'>, number> & { alchemy?: number };
+    mealProgress: number;
+    mealsServed: number;
+    /** Qualidade da última obra de cada prédio (V7.0). */
+    quality?: Partial<Record<BuildingId, ItemQuality>>;
+    /** Qualidade de cada Banquete guardado no inventário. */
+    banquets?: ItemQuality[];
+  };
+  /** Preparo em andamento no Laboratório de Alquimia (V7.0). */
+  alchemy?: { job: AlchemyJob | null };
   tower: { unlocked: number; bestCleared: number; clears: number };
   gacha: { pulls: number; pityGem: number };
   codex: { entries: Record<number, CodexEntry> };

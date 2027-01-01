@@ -2,8 +2,10 @@ import { useCallback, useState } from 'react';
 import type { BuildingId } from '../../types';
 import { useGame } from '../../store/GameProvider';
 import { useUI } from '../../store/UIContext';
-import { BUILDING_INFO, MEAL_COST, TASK_DURATIONS, buildingMult } from '../../game/simulation';
-import { dungeonName } from '../../data/dungeons';
+import { BUILDING_INFO, MEAL_COST, TASK_DURATIONS, buildingLevel, buildingPower } from '../../game/simulation';
+import { ALCHEMY_RECIPES } from '../../data/alchemy';
+import { battleTitle } from '../../game/promotionTrial';
+import { BuildingPanel } from './BuildingPanel';
 import { IslandCanvas } from './IslandCanvas';
 import { MasterToolbar, type MasterTool } from './MasterToolbar';
 import { WeatherChip } from './WeatherChip';
@@ -38,7 +40,7 @@ export function IslandView() {
       <section>
         {exp?.phase === 'marching' && (
           <div className="mb-2 animate-pulse rounded-lg border border-fuchsia-500/50 bg-fuchsia-950/40 px-3 py-2 text-center font-mono text-sm text-fuchsia-200">
-            ♜ O grupo marcha até o Portal da Torre · {exp.dungeon ? dungeonName(exp.dungeon) : `Andar ${exp.floor}`}
+            ♜ O grupo marcha até o Portal da Torre · {battleTitle(exp) ?? `Andar ${exp.floor}`}
           </div>
         )}
         <WeatherChip />
@@ -65,10 +67,11 @@ export function IslandView() {
 
         <div className="panel divide-y divide-ink-700">
           {(Object.keys(BUILDING_INFO) as BuildingId[]).filter((b) => b !== 'forge').map((b) => {
-            const lvl = state.island.buildings[b];
+            const lvl = buildingLevel(state, b);
+            const brew = b === 'alchemy' ? state.alchemy?.job : null;
             const workers = state.heroes.filter((h) => h.alive && h.task?.building === b);
             return (
-              <button key={b} onClick={() => setSelected(selected === b ? null : b)} className={`block w-full p-3 text-left transition ${selected === b ? 'bg-cyan-500/5' : ''}`}>
+              <button key={b} onClick={() => setSelected(b)} className={`block w-full p-3 text-left transition ${selected === b ? 'bg-cyan-500/5' : ''}`}>
                 <div className="flex items-center justify-between">
                   <span className="font-semibold">{BUILDING_INFO[b].name}</span>
                   <span className="flex gap-0.5" title={`Nível ${lvl}/5`}>
@@ -76,11 +79,16 @@ export function IslandView() {
                   </span>
                 </div>
                 <div className="text-xs text-slate-400">
-                  {BUILDING_INFO[b].desc} Bônus +{Math.round((buildingMult(lvl) - 1) * 100)}%.
+                  {BUILDING_INFO[b].desc} Bônus +{Math.round((buildingPower(state, b) - 1) * 100)}%.
                 </div>
                 <div className="mt-1 text-xs text-slate-300">
                   {workers.length ? workers.map((w) => w.name).join(', ') : <span className="text-slate-500">Ninguém aqui.</span>}
                 </div>
+                {brew && (
+                  <div className="mt-1.5 h-1 overflow-hidden rounded bg-ink-950" title="Progresso do preparo">
+                    <div className="h-full bg-violet-400" style={{ width: `${(brew.progress / (ALCHEMY_RECIPES.find((r) => r.id === brew.recipeId)?.work ?? 1)) * 100}%` }} />
+                  </div>
+                )}
                 {b === 'kitchen' && (
                   <div className="mt-1.5 h-1 overflow-hidden rounded bg-ink-950" title="Progresso da próxima refeição">
                     <div className="h-full bg-orange-400" style={{ width: `${(state.island.mealProgress / MEAL_COST) * 100}%` }} />
@@ -97,6 +105,7 @@ export function IslandView() {
       {spot === 'praca' && <PlazaPanel onClose={closeSpot} />}
       {spot === 'fada' && <FairyDialog onClose={closeSpot} />}
       {spot === 'barco' && <MerchantDialog onClose={closeSpot} />}
+      {selected && <BuildingPanel building={selected} onClose={() => setSelected(null)} />}
       {forgeOpen && <ForgePanel onClose={() => setForgeOpen(false)} />}
     </div>
   );

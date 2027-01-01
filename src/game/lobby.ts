@@ -1,7 +1,8 @@
-import type { GameState, Hero, LobbyRank, LobbyState, MemorialEntry, MonumentId } from '../types';
+import type { GameState, Hero, ItemQuality, LobbyRank, LobbyState, MemorialEntry, MonumentId } from '../types';
 import { LOBBY_RANKS, MONUMENTS, MONUMENT_FAITH, RANK_ORDER, monumentById } from '../data/monuments';
 import { onIsland } from './availability';
 import { addFeatTo } from './feats';
+import { QUALITY_NAME, qualityRank } from './forgeQuality';
 import { canSpend, itemCount, spend } from './inventory';
 import { addLog } from './jarvis';
 import { dayKey } from './missions';
@@ -114,12 +115,16 @@ export function monumentError(state: GameState, id: MonumentId): string | null {
   return canSpend(state, m.cost) ? null : 'Recursos insuficientes.';
 }
 
-export function buildMonument(state: GameState, id: MonumentId, now = Date.now()): GameState {
+/** Fé extra por uma obra bem alinhada (Comum a Lendária). */
+export const MONUMENT_QUALITY_FAITH = [0, 1, 2, 4];
+
+export function buildMonument(state: GameState, id: MonumentId, now = Date.now(), quality: ItemQuality = 'comum'): GameState {
   if (monumentError(state, id)) return state;
   const m = MONUMENTS.find((x) => x.id === id)!;
   const paid = spend(state, m.cost)!;
-  const s = addFaith({ ...paid, lobby: { ...paid.lobby, monuments: [...paid.lobby.monuments, id] } }, FAITH.monument);
-  return addLog(s, `${m.name} erguido na praça. +${FAITH.monument} de Fé.`, 'success', now);
+  const faith = FAITH.monument + (MONUMENT_QUALITY_FAITH[qualityRank(quality)] ?? 0);
+  const s = addFaith({ ...paid, lobby: { ...paid.lobby, monuments: [...paid.lobby.monuments, id] } }, faith);
+  return addLog(s, `${m.name} erguido na praça (${QUALITY_NAME[quality]}). +${faith} de Fé.`, 'success', now);
 }
 
 // ---------------------------------------------------------------- racionamento

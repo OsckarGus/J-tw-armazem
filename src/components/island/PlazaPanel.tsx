@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import type { MonumentId } from '../../types';
+import { qualityFromStrikes } from '../../game/forgeQuality';
+import { CraftMinigame } from '../minigames/CraftMinigame';
 import { MONUMENTS, MONUMENT_FAITH } from '../../data/monuments';
 import { monumentError, monumentSlots } from '../../game/lobby';
 import { DUELS_PER_DAY, DUEL_ENERGY, duelError, duelsLeft } from '../../game/plaza';
@@ -16,12 +19,26 @@ import { Icon } from '../ui/Icon';
 export function PlazaPanel({ onClose }: { onClose: () => void }) {
   const { state, dispatch } = useGame();
   const [pair, setPair] = useState<string[]>([]);
+  const [raising, setRaising] = useState<MonumentId | null>(null);
   const people = onIsland(state);
   const chosen = pair.filter((id) => people.some((h) => h.id === id));
   const [a, b] = chosen;
   const error = a && b ? duelError(state, a, b) : null;
   const left = duelsLeft(state);
   const toggle = (id: string) => setPair(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen.slice(-1), id]);
+  if (raising) {
+    return (
+      <CraftMinigame
+        title={`Obra: ${MONUMENTS.find((m) => m.id === raising)!.name}`}
+        game="obra"
+        onCancel={() => setRaising(null)}
+        onDone={(strikes) => {
+          dispatch({ type: 'BUILD_MONUMENT', id: raising, quality: qualityFromStrikes(strikes) });
+          setRaising(null);
+        }}
+      />
+    );
+  }
   return (
     <Modal onClose={onClose} className="max-w-2xl p-4">
       <div className="mb-3 flex items-center justify-between">
@@ -59,10 +76,10 @@ export function PlazaPanel({ onClose }: { onClose: () => void }) {
               <div key={m.id} className={`rounded-lg border p-2.5 ${built ? 'border-amber-500/50 bg-amber-950/20' : 'border-ink-700 bg-ink-900'}`}>
                 <div className="text-sm font-semibold">{m.name}</div>
                 <p className="text-xs text-slate-400">{m.desc}</p>
-                {built ? <p className="mt-1.5 text-xs text-amber-300">Erguido · +{MONUMENT_FAITH} de Fé</p> : (
+                {built ? <p className="mt-1.5 text-xs text-amber-300">Erguido</p> : (
                   <>
                     <div className="mt-1.5 flex flex-wrap gap-1 font-mono text-xs"><span className="chip text-amber-300"><Icon name="gold" /> {gold}</span><ItemChips bag={bag as ItemBag} /></div>
-                    <button className="btn mt-1.5 min-h-10 w-full text-xs" disabled={!!err} onClick={() => dispatch({ type: 'BUILD_MONUMENT', id: m.id })}>{err ?? `Erguir (+${MONUMENT_FAITH} de Fé)`}</button>
+                    <button className="btn mt-1.5 min-h-10 w-full text-xs" disabled={!!err} onClick={() => setRaising(m.id)}>{err ?? `Erguir (+${MONUMENT_FAITH} de Fé ou mais)`}</button>
                   </>
                 )}
               </div>

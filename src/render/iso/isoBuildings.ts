@@ -1,5 +1,5 @@
 import type { BuildingId } from '../../types';
-import { ANVIL, BONFIRE, BUILDINGS, CAULDRON, PORTAL } from '../../game/islandMap';
+import { ANVIL, type Point, BONFIRE, BUILDINGS, CAULDRON, PORTAL } from '../../game/islandMap';
 import { px } from '../island/props';
 import { Model, blocks, door, flat, glass, planks, thatch, tiles } from './model';
 import { Pix, blit, grain, lit, rgb, type IsoSprite } from './pix';
@@ -12,6 +12,7 @@ type Ctx = CanvasRenderingContext2D;
 const GREY = ['#7d828c', '#8b909a', '#9a9fa8', '#aaaeb6'];
 const PALE = ['#a9a596', '#b7b3a4', '#c5c1b2', '#d2cebf'];
 const DARK = ['#4a4644', '#57534e', '#656059', '#746e66'];
+const LILAC = ['#85799c', '#9386ab', '#a295b9', '#b2a6c7'];
 const OAK = ['#7d5229', '#8f6032', '#a0703c'];
 const WHITE = ['#d9ceb4', '#e4dac2', '#eee6d2'];
 const RED = ['#8e2f2f', '#a33a3a', '#b84a42'];
@@ -43,7 +44,7 @@ export function buildingArt(id: Exclude<BuildingId, 'training'>, level: number, 
   const key = `${id}|${level}|${on}|${open}`;
   let art = cache.get(key);
   if (!art) {
-    art = id === 'library' ? library(level, on) : id === 'kitchen' ? kitchen(level, on) : forge(on, open);
+    art = id === 'library' ? library(level, on) : id === 'kitchen' ? kitchen(level, on) : id === 'alchemy' ? alchemy(level, on) : forge(on, open);
     cache.set(key, art);
   }
   return art;
@@ -183,6 +184,102 @@ function forge(on: boolean, open: boolean): BuildingArt {
     sprite: m.sprite('#14120f'), height: wall + 9, windows: [{ x: w, y: d / 2, z: 11 }], flags: [],
     chimney: { x: w - 9.5, y: 5.5, z: wall + 24 },
   };
+}
+
+const VIOLET = ['#4c2a85', '#5b34a0', '#6d43bb'];
+const ALE = ['#a3e635', '#e879f9', '#22d3ee', '#fbbf24'];
+
+/** Laboratório: pedra clara, telhado roxo, vitrais de frascos e, mais tarde, o observatório de vidro. */
+function alchemy(level: number, on: boolean): BuildingArt {
+  const { w, h: d } = BUILDINGS.alchemy.rect;
+  const m = new Model(62, 92, 160, 156);
+  const wall = level >= 4 ? 22 : 17;
+  const stone = blocks(level >= 4 ? PALE : GREY, level >= 4 ? '#8b8778' : '#5f646e');
+  const trim = level >= 5 ? GOLD : '#2e1a57';
+  const windows: Spot[] = [];
+  // chaminé torta do destilador, ao fundo
+  m.box(5, 2, wall, 7, 7, 18, blocks(DARK, '#33302d', 7, 4), flat('#1c1917'));
+  m.box(4, 1, wall + 17, 9, 9, 2, flat('#8a5cd6'));
+  m.fill(m.top(6, 3, wall + 19.2, 5, 5), flat(on ? '#c084fc' : '#1c1917'));
+  m.box(0, 0, 0, w, d, wall, stone);
+  const L = m.left(0, d, 0, w, wall);
+  const R = m.right(w, 0, 0, d, wall);
+  for (const f of [L, R]) m.on(f, 0, f.nv - 6, f.nu, 6, blocks(DARK, '#3a3633', 11, 6));
+  // porta em arco com olho de vidro
+  m.on(L, 10, L.nv - 27, 16, 27, (u, v) => (v < 4 && (u < 4 - v || u > 11 + v) ? 0 : rgb('#d2cebf')));
+  m.on(L, 12, L.nv - 24, 12, 24, door(['#3b2a5e', '#4b3578', '#5d4391']));
+  m.on(L, 16, L.nv - 19, 4, 4, flat(on ? '#a3e635' : '#3f6212'), on);
+  // vitrine com frascos coloridos
+  const flasks = (f: ReturnType<Model['left']>, u0: number, cols: number) => {
+    const fw = cols * 6 + 3;
+    m.on(f, u0 - 1, f.nv - 27, fw + 2, 17, flat('#5c3a1e'));
+    m.on(f, u0, f.nv - 26, fw, 15, (u, v) => {
+      const row = v < 7 ? 0 : 1;
+      if (v === 7 || v === 14) return rgb('#8b5a2b');
+      const k = (u - 2) % 6;
+      const i = Math.floor((u - 2) / 6);
+      const vy = v - row * 8;
+      if (u >= 2 && k >= 0 && k < 4 && i < cols && vy > 1) return vy < 3 ? (k === 1 || k === 2 ? rgb('#e0f2fe') : rgb(on ? '#3b2a5e' : '#1e1633')) : rgb(ALE[(i + row * 2) % 4]);
+      return rgb(on ? '#3b2a5e' : '#1e1633');
+    }, on);
+  };
+  flasks(L, L.nu - 23, 3);
+  windows.push({ x: w - 7, y: d, z: 9 });
+  flasks(R, (R.nu >> 1) - 9, level >= 2 ? 3 : 2);
+  windows.push({ x: w, y: d / 2, z: 9 });
+  m.roofX(0, 0, wall, w, d, 14, 3, tiles(VIOLET, '#2e1a57'), stone, trim);
+  // símbolo de frasco na empena
+  const G = m.right(w, 0, wall, d, 14);
+  m.on(G, (G.nu >> 1) - 5, 11, 10, 10, (u, v) => {
+    const r = Math.hypot(u - 4.5, v - 5.5);
+    if (v < 3) return u === 4 || u === 5 ? rgb('#e0f2fe') : 0;
+    return r > 4.6 ? 0 : r > 3.5 ? rgb('#e0f2fe') : rgb(v > 5 ? '#a3e635' : '#4c2a85');
+  });
+  if (level >= 2) m.box(3, d + 2, 0, 7, 5, 6, (u, v) => rgb(v === 2 || v === 9 ? '#4b5563' : u % 3 ? '#6d4ba0' : '#4c2a85'), flat('#a3e635'));
+  if (level >= 3) {
+    // observatório: torre baixa com cúpula de vidro
+    const th = level >= 4 ? 30 : 24;
+    m.box(w - 1, d - 13, 0, 12, 12, th, stone);
+    for (const f of [m.left(w - 1, d - 1, 0, 12, th), m.right(w + 11, d - 13, 0, 12, th)]) {
+      m.on(f, 5, 8, 9, 13, glass(9, 13, on), on);
+      m.on(f, 0, f.nv - 18, f.nu, 2, flat(trim));
+    }
+    m.spire(w - 1, d - 13, th, 12, 12, 12, 1.5, (u, v) => (u % 6 === 0 ? rgb('#e0f2fe') : rgb(['#67e8f9', '#38bdf8', '#7dd3fc'][(u + v) % 3])));
+    windows.push({ x: w + 11, y: d - 7, z: th - 8 });
+  }
+  return {
+    sprite: m.sprite('#170f26'), height: wall + 12, windows,
+    flags: level >= 5 ? [{ x: 3, y: d / 2, z: wall + 14, color: '#a855f7' }] : [],
+    chimney: { x: 8.5, y: 5.5, z: wall + 20 },
+  };
+}
+
+const alembic = (i: number) => prop(`alambique${i}`, () => {
+  const p = new Pix(32, 38);
+  for (let k = 0; k < 4; k++) p.ball(7 + k * 6, 33, 3, 2.4, ['#4b525d', '#68717d', '#8a94a1'], k, 0);
+  p.ball(16, 23, 9, 9, i ? ['#3b1d4a', '#552a69', '#743c8c', '#9a5cb4'] : ['#1f2d1f', '#2e4330', '#466347', '#658a64'], 1, 0.06);
+  p.rect(6, 14, 21, 3, '#a16207');
+  p.rect(6, 14, 21, 1, '#fbbf24');
+  p.rect(25, 20, 5, 2, '#a16207');
+  p.rect(28, 20, 2, 9, '#a16207');
+  return { canvas: p.outline('#0e0a14').canvas(), ax: 16, ay: 34 };
+});
+
+/** Caldeirões do Laboratório: um verde e um magenta, que fervem quando há alquimista. */
+export function drawAlembic(ctx: Ctx, o: Point, i: number, t: number, busy: boolean) {
+  const { sx, sy } = worldToIso(o.x, o.y, 1);
+  isoShadow(ctx, sx, sy, 13, 9);
+  if (busy) for (let k = -4; k <= 4; k++) {
+    const h = 2 + Math.abs(Math.sin(t * 9 + k * 1.3 + i)) * 3;
+    ctx.fillStyle = k % 2 ? '#a855f7' : '#f0abfc';
+    ctx.fillRect(sx + k, sy - h, 1, h + 1);
+  }
+  blit(ctx, alembic(i), sx, sy);
+  ctx.fillStyle = ALE[i];
+  ctx.globalAlpha = busy ? 1 : 0.55;
+  ctx.fillRect(Math.round(sx) - 4, Math.round(sy) - 10, 9, 1);
+  ctx.globalAlpha = 1;
+  if (busy) for (let k = 0; k < 3; k++) if (Math.sin(t * 6 + k * 2 + i) > 0) px(ctx, sx - 3 + k * 3, sy - 11, 1, 1, '#ffffff');
 }
 
 // ---------------------------------------------------------------- Campo de Treino
@@ -455,7 +552,7 @@ export function wallSprite(w: WallPiece): IsoSprite {
       for (const a of posts) box(a, 1.6, 1.6, 0, tall, post, flat(w.kind === 'cerca' ? '#c08a4e' : '#ffffff'));
     } else {
       const h = w.kind === 'muro' ? 10 : 6;
-      const side = blocks(w.kind === 'muro' ? DARK : w.kind === 'vila' ? GREY : PALE, w.kind === 'muro' ? '#33302d' : '#6a6d74', 7, 4, 18);
+      const side = blocks(w.kind === 'muro' ? DARK : w.kind === 'vila' ? GREY : w.kind === 'roxa' ? LILAC : PALE, w.kind === 'muro' ? '#33302d' : '#6a6d74', 7, 4, 18);
       const cap = (u: number, v: number) => (w.kind === 'vila' && grain(u, v, 19) > 0.62 ? rgb('#6fa04a') : rgb(w.kind === 'muro' ? '#8a837a' : '#cfd2d6'));
       const pillar = (a: number) => {
         box(a, 5, 5, 0, h + 4, side, flat('#d8dade'));

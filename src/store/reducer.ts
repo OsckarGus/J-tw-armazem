@@ -1,4 +1,7 @@
 import type { BuildingId, ExpeditionResult, GameState, GiftItem, Hero, BattlePlan, ItemQuality, LimitBreak, MonumentId, Pillar, PowerId, SummonSource, TacticResult } from '../types';
+import { cancelBrew, startBrew } from '../game/alchemy';
+import { evolveBuilding, prepareBanquet, serveBanquet } from '../game/buildings';
+import type { ItemId } from '../data/items';
 import { startTrial } from '../game/promotionTrial';
 import { synthesize, type SynthOp } from '../game/synthesis';
 import { resolveBattle, startDungeon } from '../game/dungeons';
@@ -62,7 +65,11 @@ export type Action =
   | { type: 'MASTERY_INVEST'; id: MasteryId }
   | { type: 'MASTERY_RESPEC' }
   | { type: 'SET_CAPTAIN'; heroId: string | null }
-  | { type: 'BUILD_MONUMENT'; id: MonumentId }
+  | { type: 'BUILD_MONUMENT'; id: MonumentId; quality?: ItemQuality }
+  | { type: 'EVOLVE_BUILDING'; building: BuildingId; strikes: StrikeResult[] }
+  | { type: 'BREW'; id: ItemId; strikes: StrikeResult[] }
+  | { type: 'CANCEL_BREW' | 'SERVE_BANQUET' }
+  | { type: 'PREPARE_BANQUET'; strikes: StrikeResult[] }
   | { type: 'DUEL'; a: string; b: string }
   | { type: 'DELIVER_REQUEST' | 'BUY_OFFER'; id: string }
   | { type: 'BRIBE_FAIRY'; revealId: string | null }
@@ -156,7 +163,17 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
     case 'SET_CAPTAIN':
       return setCaptain(state, action.heroId, now);
     case 'BUILD_MONUMENT':
-      return buildMonument(state, action.id, now);
+      return buildMonument(state, action.id, now, action.quality);
+    case 'EVOLVE_BUILDING':
+      return evolveBuilding(state, action.building, action.strikes, now);
+    case 'BREW':
+      return startBrew(state, action.id, action.strikes, now);
+    case 'CANCEL_BREW':
+      return cancelBrew(state);
+    case 'PREPARE_BANQUET':
+      return prepareBanquet(state, action.strikes, now);
+    case 'SERVE_BANQUET':
+      return serveBanquet(state, now);
     case 'DUEL':
       return duel(state, action.a, action.b, now);
     case 'DELIVER_REQUEST':

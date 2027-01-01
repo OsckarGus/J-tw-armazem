@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import type { BuildingId, Hero } from '../../types';
 import { BUILDING_INFO, TASK_DURATIONS } from '../../game/simulation';
+import { Icon, type IconName } from '../ui/Icon';
 import { useGame } from '../../store/GameProvider';
 import { isAway } from '../../game/availability';
 import { forgeUnlocked } from '../../game/forge';
 
-const ICON: Record<BuildingId, string> = { training: '⚔', library: '▤', kitchen: '♨', forge: '⚒' };
+const ICON: Record<BuildingId, IconName> = { training: 'sword', library: 'book', kitchen: 'ration', forge: 'hammer', alchemy: 'flask' };
 
 /** Botões para designar o herói a um prédio com duração. */
 export function TaskButtons({ hero, compact = false }: { hero: Hero; compact?: boolean }) {
@@ -20,7 +21,7 @@ export function TaskButtons({ hero, compact = false }: { hero: Hero; compact?: b
     return (
       <div className="flex items-center gap-2 text-xs">
         <span className="text-slate-300">
-          {ICON[hero.task.building]} {BUILDING_INFO[hero.task.building].name} · {min >= 60 ? `${Math.floor(min / 60)}h${min % 60}m` : `${min} min`} restantes
+          <Icon name={ICON[hero.task.building]} /> {BUILDING_INFO[hero.task.building].name} · {min >= 60 ? `${Math.floor(min / 60)}h${min % 60}m` : `${min} min`} restantes
         </span>
         <button className="btn ml-auto px-2 py-1 text-xs" onClick={() => dispatch({ type: 'CANCEL_TASK', heroId: hero.id })}>
           Chamar de volta
@@ -40,7 +41,7 @@ export function TaskButtons({ hero, compact = false }: { hero: Hero; compact?: b
           ))}
         </div>
       )}
-      <div className={`grid gap-1 ${open ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
+      <div className={`grid gap-1 ${open ? 'grid-cols-3 sm:grid-cols-5' : 'grid-cols-2 sm:grid-cols-4'}`}>
         {(Object.keys(BUILDING_INFO) as BuildingId[]).filter((b) => b !== 'forge' || open).map((b) => (
           <button
             key={b}
@@ -49,7 +50,7 @@ export function TaskButtons({ hero, compact = false }: { hero: Hero; compact?: b
             title={BUILDING_INFO[b].desc}
             onClick={() => dispatch({ type: 'ASSIGN', heroId: hero.id, building: b, ms: TASK_DURATIONS[dur].ms })}
           >
-            {ICON[b]} {BUILDING_INFO[b].verb}
+            <Icon name={ICON[b]} /> {BUILDING_INFO[b].verb}
           </button>
         ))}
       </div>

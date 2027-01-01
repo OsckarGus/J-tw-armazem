@@ -73,7 +73,7 @@ export function floorRewards(floor: number, first: boolean, difficulty: Difficul
   };
 }
 
-export const upgradeTarget = (floor: number): BuildingId => (['training', 'library', 'kitchen'] as const)[(floor - 1) % 3];
+export const upgradeTarget = (floor: number): 'training' | 'library' | 'kitchen' => (['training', 'library', 'kitchen'] as const)[(floor - 1) % 3];
 
 export function canJoin(hero: Hero, state: GameState): string | null {
   if (!hero.alive) return 'Morto';

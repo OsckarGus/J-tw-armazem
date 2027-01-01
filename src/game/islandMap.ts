@@ -55,6 +55,14 @@ export const BUILDINGS: Record<BuildingId, { rect: Rect; door: Point; slots: Poi
       { x: 313, y: 267 }, { x: 367, y: 275 }, { x: 329, y: 281 },
     ],
   },
+  alchemy: {
+    rect: { x: 346, y: 82, w: 34, h: 26 },
+    door: { x: 357, y: 112 },
+    slots: [
+      { x: 363, y: 118 }, { x: 377, y: 119 }, { x: 356, y: 124 },
+      { x: 384, y: 112 }, { x: 370, y: 128 }, { x: 347, y: 116 },
+    ],
+  },
 };
 
 /** Praça dos duelos, entre a fogueira e a mureta da vila. */
@@ -71,6 +79,8 @@ export const BOAT: Point = { x: 287, y: 367 };
 export const ANVIL: Point = { x: 331, y: 271 };
 /** Ponto de mexer a panela (fora da cabana). */
 export const CAULDRON: Point = { x: 274, y: 288 };
+/** Caldeirões do Laboratório de Alquimia, ao lado da porta. */
+export const ALEMBICS: Point[] = [{ x: 370, y: 117 }, { x: 387, y: 104 }];
 /** Bonecos de treino dentro do campo. */
 export const DUMMIES: Point[] = [{ x: 95, y: 182 }, { x: 115, y: 182 }, { x: 135, y: 182 }, { x: 95, y: 200 }, { x: 115, y: 200 }, { x: 135, y: 200 }];
 
@@ -89,7 +99,7 @@ export const BRIDGES: Rect[] = [
   { x: 152, y: 244, w: 28, h: 12 },
 ];
 
-export type WallKind = 'cerca' | 'cerquinha' | 'mureta' | 'muro' | 'vila';
+export type WallKind = 'cerca' | 'cerquinha' | 'mureta' | 'muro' | 'vila' | 'roxa';
 
 export interface Sector {
   kind: WallKind;
@@ -102,11 +112,12 @@ export interface Sector {
 }
 
 /** Setores murados. Os portões ficam onde os caminhos chegam. */
-export const SECTORS: Record<'training' | 'library' | 'forge' | 'kitchen' | 'vila', Sector> = {
+export const SECTORS: Record<BuildingId | 'vila', Sector> = {
   training: { kind: 'cerca', x0: 74, y0: 164, x1: 142, y1: 210, gates: [['l', 180, 198]] },
   library: { kind: 'mureta', x0: 344, y0: 141, x1: 406, y1: 216, gates: [['o', 190, 214], ['s', 344, 356]] },
   forge: { kind: 'muro', x0: 306, y0: 236, x1: 378, y1: 290, gates: [['o', 244, 274], ['n', 306, 320]] },
   kitchen: { kind: 'cerquinha', x0: 200, y0: 266, x1: 294, y1: 314, gates: [['n', 234, 294]] },
+  alchemy: { kind: 'roxa', x0: 334, y0: 74, x1: 396, y1: 134, gates: [['o', 112, 134], ['s', 334, 352]] },
   vila: { kind: 'vila', x0: 194, y0: 146, x1: 290, y1: 242, gates: [['n', 226, 250], ['s', 228, 254], ['l', 190, 242], ['o', 182, 202]] },
 };
 
@@ -125,6 +136,7 @@ export const PATHS: [number, number][][] = [
   [[BONFIRE.x, BONFIRE.y], [237, 144], [242, 99], [PORTAL.x, PORTAL.y + 12]],
   [[BONFIRE.x, BONFIRE.y], [205, 192], [176, 190], [139, 189]],
   [[BONFIRE.x, BONFIRE.y], [294, 201], [339, 207], [372, 189]],
+  [[294, 201], [303, 172], [318, 146], [340, 127], [357, 115]],
   [[BONFIRE.x, BONFIRE.y], [241, 234], [246, 260], [268, 270], [268, 280]],
   [[BONFIRE.x, BONFIRE.y], [276, 225], [323, 262]],
   [[234, 262], [204, 254], [166, 250], [128, 244], [106, 212]],

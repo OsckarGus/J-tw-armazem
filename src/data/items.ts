@@ -2,7 +2,7 @@ import type { IconName } from '../components/ui/Icon';
 
 export type ItemId =
   | 'pedra_promocao' | 'livro_habilidade' | 'pocao' | 'racao' | 'pergaminho'
-  | 'minerio_ferro' | 'minerio_cristal' | 'elixir_sanidade';
+  | 'minerio_ferro' | 'minerio_cristal' | 'elixir_sanidade' | 'banquete' | 'minerio_mitico';
 export type ItemCategory = 'promocao' | 'habilidade' | 'consumivel' | 'forja';
 
 /** Pilha do inventário (não confundir com `EquipItem`, a peça forjada de um herói). */
@@ -54,6 +54,12 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     uses: '+35 de Sanidade, pela ficha do herói ou como presente numa Operação.',
     sources: 'Barco Mercador e Laboratório de Alquimia.',
   },
+  banquete: {
+    id: 'banquete', name: 'Banquete', category: 'consumivel', icon: 'ration', color: '#fb923c',
+    desc: 'Mesa farta, assados e canecas cheias. Ninguém come sozinho.',
+    uses: 'Servir pela Cozinha: +30 de saciedade e sanidade para todos na ilha.',
+    sources: 'Cozinha, com 4 Rações e o minigame de ritmo.',
+  },
   minerio_ferro: {
     id: 'minerio_ferro', name: 'Minério de Ferro', category: 'forja', icon: 'ore', color: '#cbd5e1',
     desc: 'Pedra pesada com veios escuros de metal.',
@@ -66,10 +72,16 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     uses: 'Forjar peças mágicas e aprimorar itens.',
     sources: 'Minas de Minério, vitórias na Torre a partir do Andar 6 e operações.',
   },
+  minerio_mitico: {
+    id: 'minerio_mitico', name: 'Minério Mítico', category: 'forja', icon: 'ore', color: '#f0abfc',
+    desc: 'Muda de cor conforme quem olha. Vibra como se respirasse.',
+    uses: 'Forja: com três golpes perfeitos, cria uma arma Mítica que você batiza.',
+    sources: 'Portal Vermelho, nas Masmorras de nível III ou maior, e o Barco Mercador na Patente S.',
+  },
 };
 
 /** Ordem de exibição, já agrupada por categoria. */
-export const ITEM_ORDER: ItemId[] = ['pedra_promocao', 'livro_habilidade', 'racao', 'pocao', 'pergaminho', 'elixir_sanidade', 'minerio_ferro', 'minerio_cristal'];
+export const ITEM_ORDER: ItemId[] = ['pedra_promocao', 'livro_habilidade', 'racao', 'pocao', 'pergaminho', 'elixir_sanidade', 'banquete', 'minerio_ferro', 'minerio_cristal', 'minerio_mitico'];
 
 export const CATEGORY_NAME: Record<ItemCategory, string> = {
   promocao: 'Promoção', habilidade: 'Habilidade', consumivel: 'Consumíveis', forja: 'Forja',

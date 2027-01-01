@@ -11,10 +11,19 @@ import { homeWorldOf, potentialKnown, recoverMemory, rollPotential } from './pot
 import { ascend, promoteError, readyToPromote } from './promotion';
 import { hashString, mulberry32 } from './rng';
 import { AWAKEN_BONUS, affectSanity, changeSanity, expireMarks, sanityCrisis, sanityState, useElixir } from './sanity';
-import { advanceTime } from './simulation';
 import type { BattleOptions, Unit } from './battle/engine';
 import { arrange, autoFormation, formationError, moveTo, validPlan } from './formation';
 import { startDungeon } from './dungeons';
+import { ITEM_ORDER, ITEMS } from '../data/items';
+import { ALCHEMY_RECIPES, ALCHEMY_YIELD } from '../data/alchemy';
+import { advanceAlchemy, cancelBrew, startBrew } from './alchemy';
+import { bestBanquet, evolveBuilding, evolveCost, evolveError, prepareBanquet, serveBanquet } from './buildings';
+import { QUALITIES, qualityFromStrikes, type StrikeResult } from './forgeQuality';
+import { AlignRun } from './minigames/align';
+import { NOTES, RhythmRun } from './minigames/rhythm';
+import { TemperRun } from './minigames/temper';
+import { TemperRun as OldTemperRun } from '../render/forgeMinigame';
+import { advanceTime, assignTask, buildingLevel, buildingMult, buildingPower } from './simulation';
 import { FLOOR_MODES } from '../data/floorModes';
 import { bootState } from './boot';
 import { resolveBattle } from './dungeons';
@@ -604,5 +613,114 @@ describe('E: Prova de Promoção e andares com objetivo', () => {
 
     const s = startExpedition(withHeroes(strong, { tower: { unlocked: 13, bestCleared: 12, clears: 0 } }), 13, ['h0'], undefined, NOW);
     expect(resolveExpedition(s, 'victory', [], false, NOW).lastResult!.rewards.items.pedra_promocao).toBe(1);
+  });
+});
+
+describe('F: minigames, obras, alquimia e Banquete', () => {
+  const PERFECT: StrikeResult = { hit: true, perfect: true };
+  const HIT: StrikeResult = { hit: true, perfect: false };
+  const MISS: StrikeResult = { hit: false, perfect: false };
+  const rich = (extra: Partial<GameState> = {}) => withHeroes(party(2, 5, 2), {
+    currency: { gold: 1e6, gems: 0 }, inventory: { ...createInitialState().inventory, racao: 30, minerio_ferro: 500, minerio_cristal: 500, livro_habilidade: 5 }, ...extra,
+  });
+
+  it('a têmpera continua a mesma e a qualidade sai da proporção de acertos', () => {
+    expect(OldTemperRun).toBe(TemperRun);
+    expect(qualityFromStrikes([PERFECT, PERFECT, PERFECT])).toBe('lendaria');
+    const six = (hits: number, perfect = 0) => qualityFromStrikes(Array.from({ length: NOTES }, (_, i) => (i < perfect ? PERFECT : i < hits ? HIT : MISS)), NOTES);
+    expect([six(0), six(3), six(4), six(5), six(6), six(6, 5), six(6, 6)]).toEqual(['comum', 'comum', 'refinada', 'refinada', 'obra_prima', 'obra_prima', 'lendaria']);
+    expect(qualityFromStrikes([], NOTES)).toBe('comum');
+  });
+
+  it('Alinhamento: no prumo é perfeito, longe é erro, e a pausa não aceita toque', () => {
+    const r = new AlignRun(5);
+    expect(r.strike()).toEqual(MISS);
+    expect(r.ready).toBe(false);
+    r.strike();
+    expect(r.strikes).toHaveLength(1);
+    const until = (ok: (o: number) => boolean) => { for (let i = 0; i < 5000 && !(r.ready && ok(Math.abs(r.offset))); i++) r.update(1 / 240); };
+    until((o) => o < 0.02);
+    expect(r.strike()).toEqual(PERFECT);
+    until((o) => o > 0.18 && o < 0.25);
+    expect(r.strike()).toEqual(HIT);
+    expect(r.done).toBe(true);
+    expect(new AlignRun(1).giveUp()).toEqual([MISS, MISS, MISS]);
+  });
+
+  it('Ritmo: no tempo é perfeito, cedo demais estraga, trilha errada não conta, sem toque passa', () => {
+    const r = new RhythmRun(3);
+    expect(r.notes).toHaveLength(NOTES);
+    expect(r.hit(r.notes[0].track)).toBeNull();
+    const to = (at: number) => { while (r.t < at) r.update(1 / 240); };
+    to(r.notes[0].at);
+    expect(r.hit(r.notes[0].track)).toEqual(PERFECT);
+    to(r.notes[1].at - 0.15);
+    expect(r.hit(r.notes[1].track)).toEqual(HIT);
+    to(r.notes[2].at - 0.4);
+    expect(r.hit(r.notes[2].track)).toEqual(MISS);
+    while (!r.done) r.update(1 / 60);
+    expect(r.strikes).toEqual([PERFECT, HIT, MISS, MISS, MISS, MISS]);
+    expect(new RhythmRun(9).notes).toEqual(new RhythmRun(9).notes);
+  });
+
+  it('evoluir prédio cobra, sobe o nível, guarda a melhor obra e para no 5', () => {
+    let s = rich();
+    const cost = evolveCost(1);
+    s = evolveBuilding(s, 'training', [PERFECT, PERFECT, PERFECT], NOW);
+    expect([s.island.buildings.training, s.island.quality?.training]).toEqual([2, 'lendaria']);
+    expect([s.currency.gold, s.inventory.minerio_ferro]).toEqual([1e6 - cost.gold!, 500 - cost.minerio_ferro!]);
+    expect(buildingPower(s, 'training')).toBeCloseTo(buildingMult(2) * 1.15);
+    expect([buildingMult(1), buildingMult(3), buildingMult(1, 'refinada'), buildingMult(1, 'obra_prima')]).toEqual([1, 1.4, 1.05, 1.1]);
+    for (let i = 0; i < 6; i++) s = evolveBuilding(s, 'training', [], NOW);
+    expect([s.island.buildings.training, s.island.quality?.training]).toEqual([5, 'lendaria']);
+    expect(evolveError(s, 'training')).toMatch(/máximo/);
+    const poor = { ...rich(), currency: { gold: 0, gems: 0 } };
+    expect(evolveBuilding(poor, 'library', [], NOW)).toBe(poor);
+    expect(evolveBuilding(rich(), 'alchemy', [HIT, HIT], NOW).island.buildings.alchemy).toBe(2);
+    // a obra acelera o treino de verdade
+    const train = (quality: 'comum' | 'lendaria') => {
+      const base = { ...rich({ lastTick: NOW }), heroes: party(1, 5, 2) };
+      return advanceTime(assignTask({ ...base, island: { ...base.island, quality: { training: quality } } }, 'h0', 'training', 60 * 60_000, NOW), NOW + 30 * 60_000).state.heroes[0].stats.atk - base.heroes[0].stats.atk;
+    };
+    expect(train('lendaria') / train('comum')).toBeCloseTo(1.15);
+  });
+
+  it('alquimia: ingredientes na entrada, trabalho no Laboratório e rendimento pela qualidade', () => {
+    for (const r of ALCHEMY_RECIPES) for (const [strikes, q] of [[[], 'comum'], [Array(NOTES).fill(HIT), 'obra_prima'], [Array(NOTES).fill(PERFECT), 'lendaria']] as [StrikeResult[], 'comum' | 'obra_prima' | 'lendaria'][]) {
+      const s = startBrew(rich(), r.id, strikes, NOW);
+      expect(s.alchemy!.job).toMatchObject({ recipeId: r.id, quality: q });
+      for (const [id, n] of Object.entries(r.cost)) expect(s.inventory[id as 'racao']).toBe(rich().inventory[id as 'racao']! - n);
+      const half = advanceAlchemy(s, r.work / 2, NOW);
+      expect(half.inventory[r.id] ?? 0).toBe(rich().inventory[r.id] ?? 0);
+      const done = advanceAlchemy(half, r.work, NOW);
+      expect(done.inventory[r.id]).toBe((rich().inventory[r.id] ?? 0) + ALCHEMY_YIELD[q]);
+      expect(done.alchemy!.job).toBeNull();
+    }
+    const busy = startBrew(rich(), 'pocao', [], NOW);
+    expect(startBrew(busy, 'pocao', [], NOW)).toBe(busy);
+    expect(cancelBrew(startBrew(rich(), 'elixir_sanidade', [], NOW)).inventory.racao).toBe(29);
+    const worked = advanceTime({ ...assignTask(busy, 'h0', 'alchemy', 3 * 3600_000, NOW), lastTick: NOW }, NOW + 2 * 3600_000).state;
+    expect(worked.inventory.pocao).toBe(1);
+  });
+
+  it('Banquete: 4 Rações, guarda a qualidade e serve primeiro o melhor', () => {
+    let s = rich();
+    s = { ...s, heroes: s.heroes.map((h) => ({ ...h, sanity: 30, satiety: 10 })) };
+    s = prepareBanquet(prepareBanquet(s, [], NOW), Array(NOTES).fill(HIT), NOW);
+    expect([s.inventory.racao, s.inventory.banquete, bestBanquet(s)]).toEqual([22, 2, 'obra_prima']);
+    const fed = serveBanquet(s, NOW);
+    expect(fed.heroes.map((h) => [h.sanity, h.satiety])).toEqual([[59, 40], [59, 40]]);
+    expect([fed.inventory.banquete, bestBanquet(fed)]).toEqual([1, 'comum']);
+    const last = serveBanquet(fed, NOW);
+    expect([last.heroes[0].sanity, bestBanquet(last)]).toEqual([79, null]);
+    expect(serveBanquet(last, NOW)).toBe(last);
+  });
+
+  it('save antigo: Laboratório no nível 1, sem qualidade, e itens novos catalogados', () => {
+    const s = normalizeState(JSON.parse(JSON.stringify({ ...createInitialState(1), version: 7 })), NOW);
+    expect([buildingLevel(s, 'alchemy'), s.island.quality ?? {}, s.alchemy?.job ?? null]).toEqual([1, {}, null]);
+    expect(buildingPower(s, 'alchemy')).toBe(1);
+    expect([...ITEM_ORDER].sort()).toEqual(Object.keys(ITEMS).sort());
+    expect(QUALITIES.slice(0, 4)).toEqual(['comum', 'refinada', 'obra_prima', 'lendaria']);
   });
 });
