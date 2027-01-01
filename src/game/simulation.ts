@@ -1,6 +1,8 @@
+import { dayKey } from './missions';
 import type { BuildingId, GameState, Hero, ItemQuality } from '../types';
 import { clamp } from './rng';
-import { isAway, onIsland } from './availability';
+import { LABOR_TASKS, heldReason, isAway, onIsland } from './availability';
+import { LOYALTY, withLoyalty } from './loyalty';
 import { spend } from './inventory';
 import { addLog } from './jarvis';
 import { gainHeroXp, traitMult, unlockSpells } from './heroes';
@@ -109,9 +111,11 @@ function stepHero(hero: Hero, t0: number, t1: number, ctx: StepCtx): Hero {
     const lvl = buildingPower(ctx.state, task.building);
     const f = workMin * lvl * hungry;
 
+    if (h.laborUntil && workMin > 0 && h.laborDay !== dayKey(t1)) h = { ...withLoyalty(h, LOYALTY.laborDay), laborDay: dayKey(t1) };
     ctx.work.set(h.id, { building: task.building, min: workMin });
     if (lodge) {
       cozy = avail * lvl;
+      h = withLoyalty(h, (LOYALTY.mansionPerHour * avail) / 60);
       h.sanity = clamp(h.sanity + (SANITY.restPerHour * cozy) / 60, 0, sanityMax(h));
     } else if (task.building === 'maze') {
       const m = f * (ctx.state.maze && t0 < ctx.state.maze.until ? 1 + ctx.state.maze.bonus : 1);
@@ -223,6 +227,8 @@ export function advanceTime(state: GameState, now = Date.now(), scale = 1): { st
 export function taskError(state: GameState, hero: Hero, building: BuildingId): string | null {
   if (building === 'forge' && !forgeUnlocked(state)) return 'Forja em ruínas';
   if (buildingLevel(state, building) < 1) return 'Ainda não construído';
+  const held = heldReason(state, hero);
+  if (held && !(hero.laborUntil && LABOR_TASKS.includes(building))) return held;
   return building === 'mansion' && !state.lobby.squad.includes(hero.id) ? 'Só titulares entram' : null;
 }
 

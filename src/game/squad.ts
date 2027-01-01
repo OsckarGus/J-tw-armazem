@@ -1,4 +1,5 @@
 import type { GameState } from '../types';
+import { heldReason } from './availability';
 import { addLog } from './jarvis';
 import { buildingLevel, cancelTask } from './simulation';
 
@@ -13,6 +14,6 @@ export function toggleSquad(state: GameState, heroId: string, now = Date.now()):
     const s = { ...state, lobby: { ...state.lobby, squad: squad.filter((id) => id !== heroId) } };
     return h?.task?.building === 'mansion' ? cancelTask(s, heroId) : s;
   }
-  if (!h || squad.length >= SQUAD_SIZE || buildingLevel(state, 'mansion') < 1) return state;
+  if (!h || heldReason(state, h) || squad.length >= SQUAD_SIZE || buildingLevel(state, 'mansion') < 1) return state;
   return addLog({ ...state, lobby: { ...state.lobby, squad: [...squad, heroId] } }, `${h.name} agora é titular do 1º Esquadrão.`, 'info', now);
 }

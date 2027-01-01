@@ -17,7 +17,7 @@ function party(seed: number, level: number, o: { gear?: boolean; mythic?: boolea
   return CLASSES.map((c, i) => {
     const raw = generateHero(mulberry32(seed + i), 7, new Set(), 0, c);
     let h = gainHeroXp({ ...raw, id: `b${i}`, traits: ['glutao', 'sociavel'], potential: 'D', levelCap: level, energy: 100 }, 1e9).hero;
-    if (o.awakened) h = { ...h, stats: Object.fromEntries(Object.entries(h.stats).map(([k, v]) => [k, v * 1.1])) as unknown as Hero['stats'] };
+    if (o.awakened) h = { ...h, awakened: true };
     if (o.gear) h = { ...h, equipment: { ...h.equipment, weapon: forged(WEAPON[c], o.mythic && i === 1 ? 'mitica' : 'lendaria'), armor: forged(c === 'mago' ? 'manto_cristal' : 'placas', 'lendaria') } };
     return h;
   });

@@ -159,7 +159,7 @@ export function normalizeState(raw: Partial<GameState>, now = Date.now()): GameS
       feats: h.feats ?? featsFromHistory(h),
       // Saves antigos: o teto nunca fica abaixo do nível já alcançado.
       // V3.0: tetos novos por estrela; nunca abaixo do nível atual nem do teto antigo.
-      levelCap: Math.max(heroLevelCap({ rarity: h.rarity, potential: withPotential(h).potential }), h.level, h.levelCap ?? 0),
+      levelCap: Math.max(heroLevelCap({ ...h, ...withPotential(h) }), h.level, h.levelCap ?? 0),
       equipment: { ...h.equipment, weapon: withQuality(h.equipment?.weapon), armor: withQuality(h.equipment?.armor), relic: h.equipment?.relic ?? null },
     })),
     personalMissions: raw.personalMissions ?? [],

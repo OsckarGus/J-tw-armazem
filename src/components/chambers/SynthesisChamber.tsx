@@ -10,22 +10,27 @@ import { HeroAvatar } from '../heroes/HeroAvatar';
 import { Modal } from '../ui/Modal';
 import { Stars } from '../ui/Stars';
 import { RitualCanvas } from './RitualCanvas';
+import { DecomposePanel, SoulStonesPanel } from './SoulPanels';
 import { TransferPicker, type TransferChoice } from './TransferPicker';
 import { Icon } from '../ui/Icon';
 
 type Kind = SynthOp['kind'];
-const OPS: { kind: Kind; label: string; desc: string; color: string }[] = [
+type Tab = Kind | 'decompose' | 'stones';
+const OPS: { kind: Tab; label: string; desc: string; color: string }[] = [
   { kind: 'transfer', label: 'Transferir Habilidade', desc: 'Sacrifica 1 doador para passar uma magia ou traço ao receptor. Pode falhar: a chance aparece antes.', color: '#a855f7' },
   { kind: 'infuse', label: 'Infundir Atributos', desc: `Sacrifica até ${MAX_FODDER} doadores. Cada um passa ${INFUSE_SHARE * 100}% dos atributos base por estrela que tem. Sempre dá certo, até ${MAX_INFUSIONS} doadores por herói.`, color: '#22d3ee' },
+  { kind: 'decompose', label: 'Decompor', desc: 'Desfaz um herói em Pedras de Alma: estrelas ao quadrado, mais 1 a cada 10 níveis. Não há volta, e os Parceiros dele sentem.', color: '#a5b4fc' },
+  { kind: 'stones', label: 'Pedras de Alma', desc: 'O que fazer com o que sobrou de quem se foi.', color: '#fde68a' },
 ];
 const STAT_LABEL = { hp: 'HP', atk: 'ATQ', def: 'DEF', agi: 'AGI', int: 'INT' } as const;
 
-/** Câmara de Síntese: duas operações com sacrifício (transferir e infundir); toca o ritual e aplica. */
+/** Câmara de Síntese: transferir e infundir com ritual, Decompor e os usos das Pedras de Alma. */
 export function SynthesisChamber({ onClose }: { onClose: () => void }) {
   const { state, dispatch } = useGame();
   const alive = useMemo(() => onIsland(state).sort((a, b) => b.rarity - a.rarity || b.level - a.level), [state.heroes, state.operations]); // eslint-disable-line react-hooks/exhaustive-deps
   const [mainId, setMainId] = useState(alive[0]?.id ?? '');
-  const [kind, setKind] = useState<Kind>('transfer');
+  const [tab, setTab] = useState<Tab>('transfer');
+  const kind: Kind = tab === 'infuse' ? 'infuse' : 'transfer';
   const [fodderIds, setFodderIds] = useState<string[]>([]);
   const [choice, setChoice] = useState<TransferChoice>({});
   const [ritual, setRitual] = useState<{ main: Hero; fodder: Hero[] } | null>(null);
@@ -37,7 +42,7 @@ export function SynthesisChamber({ onClose }: { onClose: () => void }) {
   const error = main ? synthError(state, main.id, fodderIds, op) : 'Escolha um herói principal.';
   const cost = main ? opCost(op, main, Math.max(1, fodder.length)) : null;
   const gain = kind === 'infuse' && fodder.length ? infusionGain(fodder) : null;
-  const color = OPS.find((o) => o.kind === kind)!.color;
+  const color = OPS.find((o) => o.kind === tab)!.color;
 
   const toggle = (id: string) => {
     setResult(null);
@@ -81,16 +86,16 @@ export function SynthesisChamber({ onClose }: { onClose: () => void }) {
           <button onClick={onClose} className="text-xl leading-none text-slate-400 hover:text-white" aria-label="Fechar">×</button>
         </div>
 
-        <div className="mb-1 flex gap-1" role="tablist">
+        <div className="mb-1 grid grid-cols-2 gap-1 sm:grid-cols-4" role="tablist">
           {OPS.map((o) => (
-            <button key={o.kind} role="tab" aria-selected={kind === o.kind} onClick={() => { setKind(o.kind); setFodderIds([]); setChoice({}); setResult(null); }} className={`min-h-10 flex-1 rounded-t-lg border-b-2 px-3 text-sm font-semibold transition ${kind === o.kind ? 'bg-ink-800' : 'border-ink-700 text-slate-400'}`} style={kind === o.kind ? { borderColor: o.color, color: o.color } : undefined}>
+            <button key={o.kind} role="tab" aria-selected={tab === o.kind} onClick={() => { setTab(o.kind); setFodderIds([]); setChoice({}); setResult(null); }} className={`min-h-11 rounded-t-lg border-b-2 px-3 text-sm font-semibold transition ${tab === o.kind ? 'bg-ink-800' : 'border-ink-700 text-slate-400'}`} style={tab === o.kind ? { borderColor: o.color, color: o.color } : undefined}>
               {o.label}
             </button>
           ))}
         </div>
-        <p className="mb-3 text-xs text-slate-400">{OPS.find((o) => o.kind === kind)!.desc}</p>
+        <p className="mb-3 text-xs text-slate-400">{OPS.find((o) => o.kind === tab)!.desc}</p>
 
-        <div className="grid gap-4 md:grid-cols-[260px_1fr]">
+        {tab === 'decompose' ? <DecomposePanel /> : tab === 'stones' ? <SoulStonesPanel /> : <div className="grid gap-4 md:grid-cols-[260px_1fr]">
           <div className="space-y-3">
             <div>
               <div className="label mb-1">Herói principal</div>
@@ -150,7 +155,7 @@ export function SynthesisChamber({ onClose }: { onClose: () => void }) {
             {error && fodderIds.length > 0 && <p className="text-xs text-amber-300"><IconText>{error}</IconText></p>}
             {result && <p className="text-sm text-emerald-300"><Icon name="check" /> {result}</p>}
           </div>
-        </div>
+        </div>}
       </div>
     </Modal>
   );

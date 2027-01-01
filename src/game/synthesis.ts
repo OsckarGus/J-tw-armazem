@@ -39,6 +39,7 @@ export function synthError(state: GameState, mainId: string, fodderIds: string[]
   if (!main || !main.alive) return 'Escolha um herói principal vivo.';
   if (isAway(state, mainId)) return awayText(state, main);
   const fodder = fodderIds.map((id) => state.heroes.find((h) => h.id === id));
+  if ([main, ...fodder].some((h) => h && state.lobby.trial?.heroId === h.id)) return 'Quem espera julgamento não entra em ritual.';
   if (fodder.length > MAX_FODDER) return `No máximo ${MAX_FODDER} sacrifícios por ritual.`;
   if (fodder.some((f) => !f || !f.alive || f.id === mainId || isAway(state, f.id))) return 'Sacrifícios precisam estar vivos e na ilha.';
   const list = fodder as Hero[];

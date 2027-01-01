@@ -118,7 +118,7 @@ export interface Scar {
   at: number;
 }
 
-export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda' | 'masmorra' | 'memoria' | 'passiva' | 'despertar' | 'patente' | 'quebra_limite' | 'arma_evoluiu';
+export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda' | 'masmorra' | 'memoria' | 'passiva' | 'despertar' | 'patente' | 'quebra_limite' | 'arma_evoluiu' | 'desperto';
 /** Um momento da história do herói (V5.0). */
 export interface Feat {
   at: number;
@@ -165,6 +165,17 @@ export interface Hero {
   hiddenPassives: string[];
   /** Percepção de nascença mais a treinada, de 0 a 100 (V8.0). Ausente = padrão da classe; ler por `perceptionOf`. */
   perception?: number;
+  /** Lealdade, de 0 a 100 (V8.0). Ausente = 60, o dos veteranos; ler por `loyaltyOf`. */
+  loyalty?: number;
+  /** Lobby a que serve em segredo. Nunca mostrar antes do julgamento. */
+  spy?: string;
+  /** Fim dos Trabalhos Pesados e último dia trabalhado neles. */
+  laborUntil?: number;
+  laborDay?: string;
+  /** Despertar Definitivo: teto 100 e +10% em tudo. */
+  awakened?: boolean;
+  /** Nova tentativa no Mundo Natal só depois desta hora. */
+  homeReturnAt?: number;
   createdAt: number;
   diedAt?: number;
 }
@@ -449,6 +460,8 @@ export interface Operation {
   chapter: number;
   /** Atributos congelados no início (treinar na ilha não muda a operação em andamento). */
   snapshot: OperationSnapshot[];
+  /** Quem volta ao mundo natal nesta missão (V8.0). */
+  homeHeroId?: string;
   /** Presentes do Mestre, na ordem em que foram enviados. */
   gifts: Gift[];
 }
@@ -461,6 +474,8 @@ export interface OperationReport {
   deadIds: string[];
   woundedIds: string[];
   rewards: Rewards;
+  /** Desfecho da Missão de Resgate do Mundo Natal. */
+  home?: { heroId: string; outcome: 'desperto' | 'falhou' | 'caiu' };
   /** O jogador já viu o relatório. */
   seen: boolean;
 }
@@ -495,6 +510,36 @@ export interface LobbyState {
   merchant: { day: string; bought: string[] };
   /** Titulares do 1º Esquadrão (V8.0). */
   squad: string[];
+  /** Julgamento à espera de veredito, os já encerrados e o dia do último sorteio (V8.0). */
+  trial?: Trial;
+  judgments: Judgment[];
+  trialDay?: string;
+  /** Itens do último prêmio da Torre: é daí que sai o loot escondido. */
+  lastLoot?: ItemBag;
+  /** Dia do último Ritual de Recordação. */
+  recallDay?: string;
+}
+
+// ---------------------------------------------------------------- Julgamento (V8.0)
+
+export type Crime = 'loot' | 'sabotagem';
+export type Verdict = 'perdoar' | 'rebaixar' | 'banir' | 'executar';
+export interface Trial {
+  heroId: string;
+  crime: Crime;
+  at: number;
+  /** Tudo o que sumiu, e a parte que dá para recuperar. */
+  taken: ItemBag;
+  stolen: ItemBag;
+}
+export interface Judgment {
+  openedAt: number;
+  at: number;
+  heroId: string;
+  heroName: string;
+  crime: Crime;
+  verdict: Verdict | 'fuga';
+  spy?: string;
 }
 
 // ---------------------------------------------------------------- Tutorial (V8.0)

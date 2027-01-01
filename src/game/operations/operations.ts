@@ -3,7 +3,8 @@ import type { GameState, Gift, GiftItem, Hero, Operation, OperationReport, Opera
 import { DIFFICULTIES } from '../../data/difficulty';
 import { operationById, operationPlace, type OperationBlock, type OperationTemplate } from '../../data/operations';
 import { ITEMS } from '../../data/items';
-import { awayText } from '../availability';
+import { finishHomecoming, homeError, homeOutcome } from '../homecoming';
+import { awayText, heldReason } from '../availability';
 import { killHeroes } from '../death';
 import { addFeat, addScar } from '../feats';
 import { effectiveStats, gainHeroXp } from '../heroes';
@@ -69,6 +70,7 @@ export function draftOperation(state: GameState, templateId: string, heroIds: st
     chapter: chapterIndexOf(Math.min(50, state.tower.unlocked)),
     snapshot: heroes.map(snapshotOf),
     gifts: [],
+    ...(t.home ? { homeHeroId: heroes[0].id } : {}),
   };
 }
 
@@ -77,6 +79,8 @@ export function heroOperationError(state: GameState, hero: Hero): string | null 
   if (!hero.alive) return `${hero.name} não está vivo.`;
   const away = awayText(state, hero);
   if (away) return away;
+  const held = heldReason(state, hero);
+  if (held) return `${hero.name}: ${held}.`;
   if (wounded(hero)) return `${hero.name} se recupera de uma Ferida Grave.`;
   if (hero.task) return `${hero.name} está ocupado com uma tarefa.`;
   if (hero.energy < OPERATION_MIN_ENERGY) return `${hero.name} precisa de energia ≥ ${OPERATION_MIN_ENERGY}.`;
@@ -84,7 +88,7 @@ export function heroOperationError(state: GameState, hero: Hero): string | null 
 }
 
 /** Motivo pelo qual a operação não pode começar, ou null. */
-export function operationError(state: GameState, templateId: string, heroIds: string[]): string | null {
+export function operationError(state: GameState, templateId: string, heroIds: string[], now = Date.now()): string | null {
   const t = operationById(templateId);
   if (!t) return 'Operação desconhecida.';
   if (state.operations.active.length >= MAX_ACTIVE_OPERATIONS) return `No máximo ${MAX_ACTIVE_OPERATIONS} operações ao mesmo tempo.`;
@@ -98,12 +102,16 @@ export function operationError(state: GameState, templateId: string, heroIds: st
     const e = heroOperationError(state, h);
     if (e) return e;
   }
+  if (t.home) {
+    const h = state.heroes.find((x) => x.id === heroIds[0])!;
+    return h.homeWorld === t.home ? homeError(h, now) : 'Este não é o mundo natal de quem lidera o resgate.';
+  }
   return null;
 }
 
 /** Parte sem volta: não existe ação de cancelar nem de recuar. */
 export function startOperation(state: GameState, templateId: string, heroIds: string[], now = Date.now()): GameState {
-  if (operationError(state, templateId, heroIds)) return state;
+  if (operationError(state, templateId, heroIds, now)) return state;
   const op = draftOperation(state, templateId, heroIds, now)!;
   const t = operationById(templateId)!;
   const s: GameState = {
@@ -251,7 +259,7 @@ export function operationPower(snapshot: OperationSnapshot[]): number {
 
 /** Poder que costuma trazer todos de volta: ameaça base, mais o desgaste das horas e a dificuldade. */
 export function recommendedPower(t: OperationTemplate, difficulty: Operation['difficulty']): number {
-  return Math.round(t.power * { 2: 1, 4: 1.2, 8: 1.45 }[t.hours] * { normal: 1, pesadelo: 1.3, inferno: 1.7 }[difficulty] * (t.weights.elite ? 1.2 : 1));
+  return Math.round(t.power * { 2: 1, 4: 1.2, 8: 1.45, 12: 1.5 }[t.hours] * { normal: 1, pesadelo: 1.3, inferno: 1.7 }[difficulty] * (t.weights.elite ? 1.2 : 1));
 }
 
 /** Chance (0 a 1) de todos voltarem vivos: roda a linha do tempo real com 10 sementes, como a previsão da Torre. */
@@ -319,13 +327,15 @@ function resolveOne(state: GameState, op: Operation): GameState {
     const done = addFeat(g.hero, { at, kind: 'operacao', text: `Voltou de ${operationPlace(t)}.` });
     return woundedIds.includes(h.id) ? addScar(done, operationPlace(t), at) : done;
   });
-  const report: OperationReport = { id: op.id, templateId: op.templateId, at, survivorIds, deadIds, woundedIds, rewards: r, seen: false };
+  const home = op.homeHeroId ? { heroId: op.homeHeroId, outcome: homeOutcome(op.homeHeroId, survivorIds, op.heroIds) } : undefined;
+  const report: OperationReport = { id: op.id, templateId: op.templateId, at, survivorIds, deadIds, woundedIds, rewards: r, ...(home ? { home } : {}), seen: false };
   s = {
     ...addRewards(s, r),
     heroes,
     operations: { active, reports: [...state.operations.reports, report].slice(-MAX_REPORTS) },
   };
   s = killHeroes(s, deadIds, { floor: Math.min(50, state.tower.unlocked), name: operationPlace(t), witnessIds: survivorIds }, at);
+  if (home) s = finishHomecoming(s, home, at);
   return survivorIds.length
     ? addLog(s, `${t.name} concluída: ${survivorIds.length} de ${op.heroIds.length} ${survivorIds.length > 1 ? 'voltaram' : 'voltou'}. +${r.gold} Ouro, ${bagText(r.items)}, +${r.xp} XP.`, 'success', at)
     : addLog(s, `${t.name} terminou em silêncio. Ninguém voltou.`, 'danger', at);

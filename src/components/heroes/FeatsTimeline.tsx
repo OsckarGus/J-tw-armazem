@@ -16,6 +16,7 @@ const LOOK: Record<FeatKind, { icon: IconName; color: string }> = {
   masmorra: { icon: 'pick', color: '#fbbf24' },
   memoria: { icon: 'moon', color: '#a5b4fc' },
   passiva: { icon: 'bolt', color: '#fde047' },
+  desperto: { icon: 'crown', color: '#fde047' },
   despertar: { icon: 'fire', color: '#f0abfc' },
   patente: { icon: 'shield', color: '#fbbf24' },
   arma_evoluiu: { icon: 'sword', color: '#f0abfc' },

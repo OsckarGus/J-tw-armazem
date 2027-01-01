@@ -21,7 +21,8 @@ import { applyLimitBreaks } from './limitBreak';
 import { celebrateLobby } from './lobby';
 import { SANITY, affectSanity, calmDown, wounded } from './sanity';
 import { bossOf, fearLeft, manualLevel, markBossSeen } from './bestiary';
-import { awayReason } from './availability';
+import { heldReason, awayReason } from './availability';
+import { LOYALTY, withLoyalty } from './loyalty';
 
 export const MAX_PARTY = 5;
 export const MIN_ENERGY = 25;
@@ -101,6 +102,8 @@ export const upgradeTarget = (floor: number): 'training' | 'library' | 'kitchen'
 export function canJoin(hero: Hero, state: GameState): string | null {
   if (!hero.alive) return 'Morto';
   if (awayReason(state, hero.id) === 'operacao') return 'Em operação';
+  const held = heldReason(state, hero);
+  if (held) return held;
   if (hero.task) return 'Ocupado';
   if (state.expedition) return 'Expedição ativa';
   if (wounded(hero)) return 'Ferida Grave';
@@ -212,6 +215,7 @@ export function resolveExpedition(
     if (victory && !h.floorsSurvived.some((f) => f.victory && f.floor === floor)) hero = addFeat(hero, floorFeat(floor, now));
     if (lowHpIds.includes(h.id)) hero = addScar(hero, floorPlace(floor), now);
     if (victory) {
+      hero = withLoyalty(hero, LOYALTY.win);
       const credit = creditVictory(hero, now);
       hero = credit.hero;
       for (const text of credit.evolved) s = addLog(s, text, 'success', now);
@@ -246,6 +250,7 @@ export function resolveExpedition(
   };
 
   if (victory) s = recordInfinite(s, floor, exp.heroIds.map((id) => state.heroes.find((h) => h.id === id)?.name ?? '?'), now);
+  if (victory) s = { ...s, lobby: { ...s.lobby, lastLoot: rewards.items } };
   s = dreadBoss(s, floor, survivorIds, exp.intel, now);
   s = killHeroes(s, [...dead], { floor, witnessIds: survivorIds }, now);
   if (victory) s = celebrateLobby(s, exp.heroIds, dead.size, first, now);

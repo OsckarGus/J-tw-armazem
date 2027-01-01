@@ -1,11 +1,21 @@
 import type { Hero } from '../../types';
 import { HIDDEN_PASSIVES, HOME_WORLDS, PASSIVE_AT } from '../../data/memories';
 
+import { HOME_NEEDS, homeError } from '../../game/homecoming';
+import { loyaltyOf } from '../../game/loyalty';
+import { Icon } from '../ui/Icon';
+import { IconText } from '../ui/IconText';
+
 /** Mundo natal: fragmentos recuperados a cada promoção e as passivas que eles despertam. */
 export function HomeWorldSection({ hero }: { hero: Hero }) {
   const world = HOME_WORLDS[hero.homeWorld];
   const total = world.fragments.length;
   const next = PASSIVE_AT.find((n) => n > hero.memories);
+  const needs: [boolean, string][] = [
+    [hero.rarity >= HOME_NEEDS.rarity, `${HOME_NEEDS.rarity}★ ou mais`],
+    [loyaltyOf(hero) >= HOME_NEEDS.loyalty, `Lealdade ${HOME_NEEDS.loyalty}`],
+    [hero.memories >= HOME_NEEDS.memories, `${HOME_NEEDS.memories} memórias`],
+  ];
   return (
     <section>
       <div className="label mb-1">Mundo natal</div>
@@ -21,6 +31,17 @@ export function HomeWorldSection({ hero }: { hero: Hero }) {
             <div key={p.id} className="rounded-md border border-amber-600/40 bg-amber-950/20 px-2 py-1"><span className="font-semibold text-amber-200">{p.name}</span> <span className="text-slate-400">{p.desc}</span></div>
           ))}
           {next && <p className="text-slate-500">Passiva oculta no {next}º fragmento.</p>}
+        </div>
+      )}
+      {hero.alive && hero.awakened ? (
+        <p className="mt-2 text-xs text-amber-200"><Icon name="crown" /> Mundo salvo. Despertar Definitivo.</p>
+      ) : hero.alive && hero.rarity >= 5 && (
+        <div className="mt-2 rounded-md border border-ink-700 p-2 text-xs">
+          <div className="font-semibold text-slate-200">Missão de Resgate</div>
+          <ul className="mt-1 space-y-0.5">
+            {needs.map(([ok, text]) => <li key={text} className={ok ? 'text-emerald-300' : 'text-slate-400'}><Icon name={ok ? 'boxOn' : 'box'} /> <IconText>{text}</IconText></li>)}
+          </ul>
+          <p className="mt-1 text-slate-400">{homeError(hero) === null ? 'Pronto: a missão está em Operações, na aba Torre.' : hero.homeReturnAt && hero.homeReturnAt > Date.now() ? homeError(hero) : ''}</p>
         </div>
       )}
     </section>

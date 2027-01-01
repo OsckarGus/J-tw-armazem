@@ -1,3 +1,6 @@
+import type { Verdict } from '../types';
+import { judge } from '../game/judgment';
+import { craftPromotionStone, decompose, recall } from '../game/soulStones';
 import { advanceTutorial, gridSeen, replayTutorial, skipTutorial, tutorialTick } from '../game/tutorial';
 import type { HeroTitleId, MasterTitleId } from '../data/titles';
 import { checkTitles, equipHeroTitle, equipMasterTitle } from '../game/titles';
@@ -89,6 +92,10 @@ export type Action =
   | { type: 'CARPENTRY_CANCEL' | 'MANUAL_CANCEL' }
   | { type: 'MANUAL_START'; boss: ChapterBossKind }
   | { type: 'MAZE_SESSION'; strikes: StrikeResult[] }
+  | { type: 'DECOMPOSE'; heroId: string }
+  | { type: 'CRAFT_PROMOTION_STONE' }
+  | { type: 'RECALL'; heroId: string }
+  | { type: 'JUDGE'; verdict: Verdict }
   | { type: 'TOGGLE_SQUAD'; heroId: string }
   | { type: 'DUEL'; a: string; b: string }
   | { type: 'DELIVER_REQUEST' | 'BUY_OFFER'; id: string }
@@ -214,6 +221,14 @@ function apply(state: GameState, action: Exclude<Action, { type: 'LOAD' }>): Gam
       return startManual(state, action.boss, now);
     case 'MANUAL_CANCEL':
       return cancelManual(state);
+    case 'DECOMPOSE':
+      return decompose(state, action.heroId, now);
+    case 'CRAFT_PROMOTION_STONE':
+      return craftPromotionStone(state, now);
+    case 'RECALL':
+      return recall(state, action.heroId, now);
+    case 'JUDGE':
+      return judge(state, action.verdict, now);
     case 'MAZE_SESSION':
       return startSession(state, action.strikes, now);
     case 'TOGGLE_SQUAD':

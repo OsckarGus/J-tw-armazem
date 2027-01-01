@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { TrialDialog } from './TrialDialog';
 import { LOBBY_RANKS, RANK_ORDER } from '../../data/monuments';
 import { dayKey } from '../../game/missions';
 import { CAPTAIN_WINS, dailyRations } from '../../game/lobby';
@@ -18,8 +20,16 @@ export function LobbyCard({ onOpen }: { onOpen: (s: IslandSpot) => void }) {
   const next = RANK_ORDER[RANK_ORDER.indexOf(rank) + 1];
   const cap = state.heroes.find((h) => h.id === captain.heroId);
   const boat = boatIsIn(dayKey());
+  const accused = state.heroes.find((h) => h.id === state.lobby.trial?.heroId);
+  const [judging, setJudging] = useState(false);
   return (
     <section className="panel space-y-2 p-3">
+      {accused && (
+        <button className="btn btn-danger min-h-12 w-full justify-start text-left text-sm" onClick={() => setJudging(true)}>
+          <Icon name="eye" /> <span>Traição: {accused.name} espera o seu veredito</span>
+        </button>
+      )}
+      {judging && accused && <TrialDialog onClose={() => setJudging(false)} />}
       <div className="flex items-center gap-3">
         <div className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border-2 bg-ink-950 font-mono text-2xl font-bold" style={{ color: LOBBY_RANKS[rank].color, borderColor: LOBBY_RANKS[rank].color }}>{rank}</div>
         <div className="min-w-0 flex-1">

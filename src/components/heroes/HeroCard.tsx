@@ -7,7 +7,8 @@ import { useGame } from '../../store/GameProvider';
 import { CLASS_INFO, RARITY_INFO, TRAITS } from '../../data/heroData';
 import { SKILLS } from '../../data/skills';
 import { effectiveStats, heroLevelCap, heroStatus, heroXpToNext, nextSpell } from '../../game/heroes';
-import { awayReason } from '../../game/availability';
+import { LOYALTY, loyaltyOf } from '../../game/loyalty';
+import { awayReason, heldReason } from '../../game/availability';
 import { Modal } from '../ui/Modal';
 import { Bar } from '../ui/Bar';
 import { Stars } from '../ui/Stars';
@@ -17,7 +18,7 @@ import { PotentialBadge } from './PotentialBadge';
 import { SanityBar } from './SanityBar';
 import { CAPTAIN_WINS } from '../../game/lobby';
 import { elixirError } from '../../game/sanity';
-import { HERO_TITLES, heroTitle } from '../../data/titles';
+import { HERO_TITLES, heroTitle, heroTitles } from '../../data/titles';
 import { TitlePicker } from '../ui/TitlePicker';
 import { HeroBody } from './HeroBody';
 import { HeroPortrait } from './HeroPortrait';
@@ -31,6 +32,8 @@ import { ItemIcon } from '../inventory/ItemChips';
 
 const STAT_LABEL: Record<keyof Stats, string> = { hp: 'HP', atk: 'ATQ', def: 'DEF', agi: 'AGI', int: 'INT' };
 
+const LOYALTY_HELP = `Sobe: pedido atendido (+${LOYALTY.request}), dia com Ração (+${LOYALTY.meal}), sobreviver a uma vitória na Torre (+${LOYALTY.win}) e descanso na Mansão (+${LOYALTY.mansionPerHour} por hora no Lobby).\nDesce: dia com fome (${LOYALTY.hungry}), pedido esquecido (${LOYALTY.forgotten}) e injustiça no tribunal.\nAbaixo de 25, pode trair. Com 80, pode voltar ao mundo natal.`;
+
 export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => void }) {
   const { state, dispatch } = useGame();
   const hero = state.heroes.find((h) => h.id === heroId);
@@ -42,6 +45,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
   const cls = CLASS_INFO[hero.heroClass];
   const st = effectiveStats(hero);
   const away = awayReason(state, hero.id);
+  const held = hero.alive ? heldReason(state, hero) : null;
   const spell = nextSpell(hero);
   const captain = state.lobby.captain.heroId === hero.id;
   const memorial = state.memorial.find((m) => m.heroId === hero.id);
@@ -71,7 +75,9 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
             <h2 className="mt-2 text-center text-xl font-bold">{hero.name}</h2>
             {heroTitle(hero) && <div className="text-xs font-semibold text-amber-300">{heroTitle(hero)!.name}</div>}
             <div className="flex items-center gap-2"><Stars rarity={hero.rarity} size={16} className="justify-center" /><PotentialBadge hero={hero} long /></div>
-            <div className="mt-1 flex gap-1.5 text-xs">
+            <div className="mt-1 flex flex-wrap justify-center gap-1.5 text-xs">
+              {held && <span className="chip text-red-300">{held}</span>}
+              {hero.awakened && <span className="chip text-amber-200" title="Despertar Definitivo: teto 100 e +10% em todos os atributos"><Icon name="crown" /> Desperto</span>}
               {captain && <span className="chip text-amber-300" title={state.lobby.captain.proven ? 'Capitão provado' : `Capitão em prova: ${state.lobby.captain.wins}/${CAPTAIN_WINS} vitórias`}><Icon name="shield" /> Capitão</span>}
               <span className="chip"><Icon name={CLASS_ICON[hero.heroClass]} /> {cls.name}</span>
               <span className={`chip ${hero.alive ? 'text-emerald-300' : 'text-red-300'}`}>{heroStatus(hero, away)}</span>
@@ -88,6 +94,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
               <Bar label="Energia" value={hero.energy} max={100} color="#facc15" />
               <Bar label="Saciedade" value={hero.satiety} max={100} color="#fb923c" />
               <SanityBar hero={hero} />
+              <div title={LOYALTY_HELP}><Bar label="Lealdade" value={loyaltyOf(hero)} max={100} color="#f472b6" /></div>
             </div>
 
             <div className="grid grid-cols-5 gap-1 text-center font-mono">
@@ -152,7 +159,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
             {hero.alive && (
               <details className="rounded-lg border border-ink-700 p-2" open={!!hero.titles?.unlocked.length}>
                 <summary className="label cursor-pointer">Títulos ({hero.titles?.unlocked.length ?? 0}/{Object.keys(HERO_TITLES).length})</summary>
-                <div className="mt-2"><TitlePicker titles={Object.values(HERO_TITLES)} book={hero.titles} disabled={!!away} onEquip={(id) => dispatch({ type: 'HERO_TITLE', heroId: hero.id, id })} /></div>
+                <div className="mt-2"><TitlePicker titles={heroTitles(hero)} book={hero.titles} disabled={!!away} onEquip={(id) => dispatch({ type: 'HERO_TITLE', heroId: hero.id, id })} /></div>
               </details>
             )}
 

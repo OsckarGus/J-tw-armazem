@@ -314,7 +314,7 @@ function drawBlade(g: Grid, hx: number, hy: number, deg: number, len: number, u:
 function drawSpear(g: Grid, hx: number, hy: number, deg: number, u: number, l: ReturnType<typeof letters>) {
   const a = (deg * Math.PI) / 180;
   const at = (d: number) => [hx + Math.cos(a) * d, hy + Math.sin(a) * d] as const;
-  const up = deg === -90 ? Math.min(14 * u, hy - 2) : 12 * u;
+  const up = Math.min(deg === -90 ? 14 * u : 12 * u, deg === -90 ? hy - 2 : deg === 0 ? g[0].length - 3 - hx : Infinity);
   stroke(g, ...at(-6 * u), ...at(up - 3 * u), u > 1 ? 2 : 1, l.k);
   stroke(g, ...at(up - 4 * u), ...at(up - 3 * u), u > 1 ? 3 : 1, l.g);
   stroke(g, ...at(up - 3 * u), ...at(up - u), u > 1 ? 2 : 1, l.w);

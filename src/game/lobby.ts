@@ -1,11 +1,12 @@
 import type { GameState, Hero, ItemQuality, LobbyRank, LobbyState, MemorialEntry, MonumentId } from '../types';
 import { LOBBY_RANKS, MONUMENTS, MONUMENT_FAITH, RANK_ORDER, monumentById } from '../data/monuments';
-import { onIsland } from './availability';
+import { heldReason, onIsland } from './availability';
 import { addFeatTo } from './feats';
 import { QUALITY_NAME, qualityRank } from './forgeQuality';
 import { canSpend, itemCount, spend } from './inventory';
 import { masterTitleMod } from '../data/titles';
 import { addLog } from './jarvis';
+import { LOYALTY, addLoyalty } from './loyalty';
 import { dayKey } from './missions';
 import { clamp, hashString, mulberry32 } from './rng';
 import { SANITY, affectSanity } from './sanity';
@@ -29,6 +30,7 @@ export const initialLobby = (): LobbyState => ({
   fairy: { day: '', hintsUsed: [] },
   merchant: { day: '', bought: [] },
   squad: [],
+  judgments: [],
 });
 
 export const rankOf = (points: number): LobbyRank => [...RANK_ORDER].reverse().find((r) => points >= LOBBY_RANKS[r].min) ?? 'F';
@@ -84,7 +86,7 @@ export function celebrateLobby(state: GameState, heroIds: string[], deaths: numb
 export function setCaptain(state: GameState, heroId: string | null, now = Date.now()): GameState {
   if (state.expedition || heroId === state.lobby.captain.heroId) return state;
   const h = state.heroes.find((x) => x.id === heroId && x.alive);
-  if (heroId && !h) return state;
+  if ((heroId && !h) || (h && heldReason(state, h))) return state;
   const s = { ...state, lobby: { ...state.lobby, captain: { heroId, proven: false, wins: 0 } } };
   return addLog(s, h ? `${h.name} é o novo Capitão de Campo.` : 'O posto de Capitão ficou vago.', 'info', now);
 }
@@ -146,8 +148,15 @@ const noon = (day: string) => {
   return new Date(y, m - 1, d, 12).getTime();
 };
 
+/** Lealdade do dia: comer Ração junto aproxima; quem fecha o dia faminto (saciedade abaixo de 20) se afasta. */
+export function loyaltyDay(state: GameState, fed: boolean): GameState {
+  const home = onIsland(state);
+  const s = fed ? addLoyalty(state, home.map((h) => h.id), LOYALTY.meal) : state;
+  return addLoyalty(s, home.filter((h) => h.satiety < 20).map((h) => h.id), LOYALTY.hungry);
+}
+
 /** Virada do dia: a ilha come. Faltar Ração maltrata, mas nunca mata. */
-export function dailyUpkeep(state: GameState, now: number): GameState {
+export function dailyUpkeep(state: GameState, now: number, onDay: (s: GameState, fed: boolean) => GameState = (s) => s): GameState {
   const today = dayKey(now);
   const last = state.lobby.lastUpkeepDay;
   if (last === today) return state;
@@ -160,11 +169,13 @@ export function dailyUpkeep(state: GameState, now: number): GameState {
     const have = itemCount(s, 'racao');
     s = spend(s, { racao: Math.min(need, have) })!;
     if (have >= need) {
+      s = onDay(s, true);
       s = addLog(s, `Racionamento: a ilha comeu ${need} ${need > 1 ? 'Rações' : 'Ração'}.`, 'info', now);
       continue;
     }
     const ids = onIsland(s).map((h) => h.id);
     s = addFaith({ ...s, heroes: s.heroes.map((h) => (ids.includes(h.id) ? { ...h, satiety: clamp(h.satiety + HUNGRY_DAY_SATIETY, 0, 100) } : h)) }, FAITH.upkeep);
+    s = onDay(s, false);
     for (const id of ids) s = affectSanity(s, id, SANITY.missingRation, now);
     s = addLog(s, `Faltaram ${need - have} ${need - have > 1 ? 'Rações' : 'Ração'} hoje. Todos dormiram com fome: −25 de saciedade, −5 de sanidade, −3 de Fé.`, 'danger', now);
   }

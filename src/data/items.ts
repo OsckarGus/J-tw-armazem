@@ -87,8 +87,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   pedra_alma: {
     id: 'pedra_alma', name: 'Pedra de Alma', category: 'promocao', icon: 'soul', color: '#a5b4fc',
     desc: 'Um brilho azul preso no vidro. Às vezes parece dizer um nome.',
-    uses: 'Guardada para a Câmara de Síntese.',
-    sources: 'Apostas dos Administradores vencidas, a partir do Andar 51.',
+    uses: 'Câmara de Síntese: 6 viram 1 Pedra de Promoção, e 10 devolvem uma memória a um herói de 5 estrelas ou mais.',
+    sources: 'Decompor heróis na Câmara de Síntese, Apostas dos Administradores vencidas e Resgates do Mundo Natal.',
   },
 };
 

@@ -12,8 +12,13 @@ import { pick, randRange, type Rng } from './rng';
 /** Teto de nível da estrela (1★ 10 … 7★ 80). Para subir, promova a estrela na Síntese. */
 export const baseLevelCap = (rarity: number) => LEVEL_CAP_BY_RARITY[Math.max(1, Math.min(7, rarity)) as Rarity];
 /** Teto do herói: o da estrela mais o bônus do Potencial. */
-export const heroLevelCap = (h: Pick<Hero, 'rarity' | 'potential'>) => baseLevelCap(h.rarity) + POTENTIAL[h.potential].capBonus;
-export const MAX_LEVEL_CAP = 80;
+export const heroLevelCap = (h: Pick<Hero, 'rarity' | 'potential' | 'awakened'>) => (h.awakened ? maxLevelCap(h) : promoteLevel(h));
+/** Nível que libera a promoção: o teto da estrela, mesmo para quem despertou. */
+export const promoteLevel = (h: Pick<Hero, 'rarity' | 'potential'>) => baseLevelCap(h.rarity) + POTENTIAL[h.potential].capBonus;
+/** Teto absoluto: 100 para Despertos, 80 para os outros (o Potencial ainda soma ao teto da estrela). */
+export const maxLevelCap = (h: Pick<Hero, 'awakened'>) => (h.awakened ? 100 : 80);
+/** Parte que o Despertar Definitivo soma a todos os atributos. */
+export const AWAKENED_BONUS = 0.1;
 
 export const HAIR_STYLES = 6;
 export const SKIN_TONES = 5;
@@ -169,6 +174,7 @@ export function effectiveStats(hero: Hero): Stats {
   s.hp = Math.round(s.hp * traitMult(hero, 'hp'));
   s.atk *= traitMult(hero, 'atk');
   s.def *= traitMult(hero, 'def');
+  if (hero.awakened) for (const k of Object.keys(s) as (keyof Stats)[]) s[k] *= 1 + AWAKENED_BONUS;
   return s;
 }
 
@@ -189,7 +195,7 @@ export function gainHeroXp(hero: Hero, xp: number): { hero: Hero; levels: number
   const rMult = (1 + (hero.rarity - 1) * 0.2) * POTENTIAL[hero.potential ?? 'D'].growth;
   let levels = 0;
   cur += xp;
-  const cap = hero.levelCap ?? MAX_LEVEL_CAP;
+  const cap = hero.levelCap ?? maxLevelCap(hero);
   while (cur >= heroXpToNext(level) && level < cap) {
     cur -= heroXpToNext(level);
     level++;

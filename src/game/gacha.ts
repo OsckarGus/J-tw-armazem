@@ -1,6 +1,9 @@
 import type { GameState, Hero, Rarity, SummonSource } from '../types';
 import { addFeat } from './feats';
 import { generateHero, heroLevelCap, lookKey } from './heroes';
+import { spyOf } from './judgment';
+import { rankAtLeast } from './lobby';
+import { START_LOYALTY } from './loyalty';
 import { addLog, jarvis } from './jarvis';
 import { rollPotential } from './potential';
 import type { Rng } from './rng';
@@ -45,7 +48,8 @@ export function prepareSummon(state: GameState, source: SummonSource, rng: Rng, 
   const looks = new Set([...state.heroes, ...state.memorial].map((h) => lookKey(h.appearance, h.heroClass)));
   const hero = generateHero(rng, rarity, names, now, undefined, looks);
   const potential = rollPotential(hero.id);
-  return { ...hero, potential, levelCap: heroLevelCap({ rarity, potential }) };
+  const spy = rankAtLeast(state.lobby.rank, 'D') ? spyOf(hero.id) : undefined;
+  return { ...hero, potential, levelCap: heroLevelCap({ rarity, potential }), loyalty: START_LOYALTY, ...(spy ? { spy } : {}) };
 }
 
 export function summon(state: GameState, source: SummonSource, rng: Rng, now = Date.now()): { state: GameState; hero: Hero | null } {
