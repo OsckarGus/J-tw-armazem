@@ -65,6 +65,7 @@ export const ICONS = {
   flag: ['XXXXXX..', 'XXXXXXX.', 'XXXXXX..', 'X.......', 'X.......', 'X.......', 'X.......', 'XX......'],
   eye: ['........', '..XXXX..', '.X....X.', 'X..YY..X', 'X..YY..X', '.X....X.', '..XXXX..', '........'],
   trap: ['X......X', 'XX....XX', 'X.X..X.X', 'XX.XX.XX', '.XX..XX.', '..XXXX..', 'XXXXXXXX', '........'],
+  soul: ['...XX...', '..X..X..', '.X.XX.X.', 'X.XXXX.X', 'X.XXXX.X', '.X.XX.X.', '..X..X..', '...XX...'],
   door: ['.XXXXXX.', '.X....X.', '.X....X.', '.X....X.', '.X..Y.X.', '.X....X.', '.X....X.', 'XXXXXXXX'],
 } as const;
 

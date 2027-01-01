@@ -1,5 +1,5 @@
 import type { CodexEntry, GameState, Hero, TraitId } from '../types';
-import { CONNECTIONS, LORE_MAX_FLOOR, chapterIndexOf, isBossFloor, loreFor } from './towerLore';
+import { ALL_CONNECTIONS, LORE_MAX_FLOOR, chapterIndexOf, isBossFloor, loreFor } from './towerLore';
 import { addLog } from './jarvis';
 
 const TONE: Partial<Record<TraitId, string>> = {
@@ -41,8 +41,14 @@ export function pickSpeaker(heroes: Hero[], floor: number): Hero | null {
 
 /** Arquiva o fragmento do andar (primeira vitória) com a fala de um sobrevivente. */
 export function recordFloor(state: GameState, floor: number, survivorIds: string[], now = Date.now()): GameState {
+  if (state.codex.entries[floor]) return state;
   const lore = loreFor(floor);
-  if (!lore || state.codex.entries[floor]) return state;
+  // Torre Infinita: sem história nova, só o registro de quem passou
+  if (!lore) {
+    const by = pickSpeaker(state.heroes.filter((h) => survivorIds.includes(h.id)), floor);
+    const s: GameState = { ...state, codex: { ...state.codex, entries: { ...state.codex.entries, [floor]: { floor, at: now, by: by?.name, heroId: by?.id } } } };
+    return addLog(s, `Registro do Andar ${floor} arquivado no Códice.`, 'system', now);
+  }
   const survivors = state.heroes.filter((h) => survivorIds.includes(h.id));
   const speaker = pickSpeaker(survivors, floor);
   const q = speaker ? heroQuote(speaker, floor) : null;
@@ -57,7 +63,7 @@ export function recordFloor(state: GameState, floor: number, survivorIds: string
   };
   let s: GameState = { ...state, codex: { ...state.codex, entries: { ...state.codex.entries, [floor]: entry } } };
   s = addLog(s, `${isBossFloor(floor) ? 'Revelação' : 'Fragmento de Registro'} arquivado no Códice: "${lore.title}".`, 'system', now);
-  for (const c of CONNECTIONS.filter((x) => x.unlockAt === floor)) {
+  for (const c of ALL_CONNECTIONS.filter((x) => x.unlockAt === floor)) {
     s = addLog(s, `Conexão desvendada: ${c.title}. Consulte o Códice.`, 'success', now);
   }
   return s;

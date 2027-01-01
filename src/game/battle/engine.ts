@@ -1,3 +1,4 @@
+import { BET_RULES, type BetId } from '../../data/bets';
 import { AMBUSHED } from '../tactics/investigation';
 import { CLUTCH_HP } from '../titles';
 import type { BattleRules, DoctrineId, Formation, Hero, LimitBreak, TacticResult } from '../../types';
@@ -5,7 +6,7 @@ import { CLASS_INFO } from '../../data/heroData';
 import { BOSSES, CHAPTER_BOSS_MULT, ELITE_MULT, MONSTERS, type BossKind, type MonsterKind } from '../../data/monsters';
 import { SKILLS, type SkillDef } from '../../data/skills';
 import { critBonus, effectiveStats, hasTrait } from '../heroes';
-import { floorConfig, type FloorConfig } from '../tower';
+import { bossTitle, floorConfig, type FloorConfig } from '../tower';
 import { mulberry32, randRange, type Rng } from '../rng';
 import { HESITATE_CHANCE, PANIC_FLEE_HP } from '../sanity';
 import { CAPTAIN_BONUS } from '../lobby';
@@ -60,7 +61,7 @@ export interface Unit {
   slamCd: number;
   elite: boolean;
   summoned: boolean;
-  phase: 1 | 2;
+  phase: 1 | 2 | 3;
   baseDef: number;
   buffT: number;
   /** Recargas das habilidades de chefe. */
@@ -91,6 +92,7 @@ export type BattleEvent =
   | { type: 'wave'; index: number; total: number; boss: boolean; elite?: boolean }
   | { type: 'bossSkill'; unit: Unit; name: string; color: string }
   | { type: 'phase'; unit: Unit }
+  | { type: 'bet'; bets: BetId[] }
   | { type: 'hesitate'; unit: Unit }
   | { type: 'artifact'; x: number; y: number }
   | { type: 'collapse' }
@@ -142,6 +144,8 @@ export interface BattleOptions {
   ambush?: boolean;
   /** Dossiê do chefe. */
   intel?: { bossHpMult: number; dmgVsBoss: number; firstStrike: boolean };
+  /** Aposta dos Administradores que vale nesta luta. */
+  bet?: BetId;
   /** Vieram de uma crise de pânico: recuam já na metade da vida. */
   panicked?: string[];
 }
@@ -171,6 +175,8 @@ export const ESCORT = { chance: 0.25, x: 108, y: 134 };
 export const EXTRACTION = { time: 30, afterWave: 1, every: 3, dmg: 0.04, exitX: 40, load: 0.55 };
 /** Cerco: intervalo entre as ondas, vida da Barricada (em vidas médias do grupo) e até onde um herói segura um inimigo. */
 export const SIEGE = { every: 12, hp: 1.5, x: 22, y: 134, hold: 30 };
+/** Dano extra em quem o Vigia marcou. */
+export const MARKED = 1.5;
 const ORDER_TIME = { advance: 6, protect: 6 };
 const ADVANCE_DIST = 150;
 const MAX_TIME = 600;
@@ -206,6 +212,9 @@ export class BattleEngine {
   /** Há uma grade montada pelo jogador: valem a proteção por faixa e o escudo. */
   private grid: boolean;
   private nextId = 0;
+  /** Apostas em vigor; alguns chefes escrevem novas no meio da luta. */
+  bets: BetId[] = [];
+  readonly seed: number;
 
   private opts: BattleOptions;
 
@@ -213,6 +222,8 @@ export class BattleEngine {
     this.opts = opts;
     this.cfg = opts.config ?? floorConfig(floor);
     this.rng = mulberry32(seed);
+    this.seed = seed;
+    if (opts.bet) this.bets = [opts.bet];
     this.grid = !!opts.formation && !isAutoFormation(opts.formation, heroes);
     this.cells = this.grid ? opts.formation! : autoFormation(heroes);
     const front = heroes.filter((h) => CLASS_INFO[h.heroClass].front);
@@ -240,7 +251,30 @@ export class BattleEngine {
     return this.units.filter((u) => u.side === 'enemy');
   }
   get boss() {
-    return this.units.find((u) => u.boss && !u.summoned);
+    const list = this.units.filter((u) => u.boss && !u.summoned);
+    return list.find((u) => !u.dead) ?? list[0];
+  }
+  /** A Aposta Silêncio do Mestre corta as Ordens. */
+  get silenced() {
+    return this.bets.includes('silencio');
+  }
+  /** Quanto vale cada cura agora. */
+  get healMult() {
+    return (this.rulesRewritten ? 0.5 : 1) * this.betHeal;
+  }
+  private get betHeal() {
+    return this.bets.includes('cura') ? BET_RULES.heal : 1;
+  }
+  private get heavy() {
+    return this.bets.includes('gravidade');
+  }
+  /** Alcance que vale agora: a Névoa encurta o de quem ataca de longe. */
+  reach(u: Unit) {
+    return u.range > 30 && this.bets.includes('nevoa') ? u.range * BET_RULES.range : u.range;
+  }
+  writeBets(bets: BetId[]) {
+    this.bets = bets;
+    this.events.push({ type: 'bet', bets });
   }
   get done() {
     return this.phase === 'victory' || this.phase === 'defeat' || this.phase === 'fled';
@@ -303,7 +337,7 @@ export class BattleEngine {
     const diff = DIFFICULTIES[this.opts.difficulty ?? 'normal'];
     const hp = d.hp * sc * diff.hp * ENEMY_BASE.hp * (this.cfg.hpMult ?? 1);
     return {
-      id: `u${this.nextId++}`, side: 'enemy', name: d.name, monster: kind, boss,
+      id: `u${this.nextId++}`, side: 'enemy', name: boss ? bossTitle(d.name, this.cfg.floor) : d.name, monster: kind, boss,
       x, y, formX: 0, laneOff: boss ? 0 : randRange(this.rng, -8, 8),
       hp, maxHp: hp, atk: d.atk * sc * diff.atk * ENEMY_BASE.atk * (this.opts.ambush ? AMBUSHED.atk : 1), def: d.def * Math.sqrt(sc), agi: d.agi + diff.agi, int: 0,
       range: d.range, speed: d.speed, size: d.size, cd: randRange(this.rng, 0.5, 1.5), skills: [],
@@ -321,7 +355,7 @@ export class BattleEngine {
 
   /** Ordem do Mestre (paga com Energia do Mestre na UI). */
   order(kind: OrderKind, targetId?: string): boolean {
-    if (this.done || this.opts.sealed || this.orderCd > 0) return false;
+    if (this.done || this.opts.sealed || this.silenced || this.orderCd > 0) return false;
     const guard = kind === 'protect' ? this.guardFor(targetId) : null;
     if (kind === 'protect' && !guard) return false;
     this.orderCd = this.opts.orderCooldown ?? ORDER_COOLDOWN;
@@ -332,7 +366,7 @@ export class BattleEngine {
     else
       for (const h of [...this.heroes, ...(this.ally && this.opts.mode !== 'cerco' ? [this.ally] : [])]) {
         if (h.dead || !this.obeys(h)) continue;
-        const amount = h.maxHp * 0.3 * (this.rulesRewritten ? 0.5 : 1);
+        const amount = h.maxHp * 0.3 * this.healMult;
         h.hp = Math.min(h.maxHp, h.hp + amount);
         h.poison = null;
         this.events.push({ type: 'heal', x: h.x, y: h.y - 12, amount: Math.round(amount) });
@@ -437,7 +471,7 @@ export class BattleEngine {
     if (!aliveHeroes.length || this.ally?.dead) return this.end('defeat');
 
     if (this.phase === 'advance') {
-      const step = this.siege ? 0 : 40 * (this.opts.doctrine === 'falange' ? PHALANX.speed : 1) * dt;
+      const step = this.siege ? 0 : 40 * (this.opts.doctrine === 'falange' ? PHALANX.speed : 1) * (this.heavy ? BET_RULES.speed : 1) * dt;
       this.camX += step;
       this.advanced += step;
       for (const u of this.ally ? [...aliveHeroes, this.ally] : aliveHeroes) {
@@ -519,7 +553,7 @@ export class BattleEngine {
     for (const u of this.units) {
       if (u.dead || u === carrier) continue;
       const foe = u.hero && this.collapseT !== null ? this.nearest(u, 'enemy') : undefined;
-      if (u.side === 'enemy' || (foe && Math.abs(foe.x - u.x) < u.range + 40)) this.updateUnit(u, dt);
+      if (u.side === 'enemy' || (foe && Math.abs(foe.x - u.x) < this.reach(u) + 40)) this.updateUnit(u, dt);
       else if (Math.abs(carrier.x - u.x) > 24) this.walk(u, carrier.x + (u.x > carrier.x ? 20 : -20), u.y, this.speedOf(u), dt);
     }
     this.updateProjectiles(dt);
@@ -607,7 +641,7 @@ export class BattleEngine {
       if (f) return f;
     }
     if (side === 'enemy' && this.opts.rules?.focusCasters) {
-      const casters = this.enemies.filter((e) => !e.dead && e.range > 30 && Math.abs(e.x - u.x) <= u.range + 90);
+      const casters = this.enemies.filter((e) => !e.dead && e.range > 30 && Math.abs(e.x - u.x) <= this.reach(u) + 90);
       if (casters.length) return casters.reduce((a, b) => (Math.abs(b.x - u.x) < Math.abs(a.x - u.x) ? b : a));
     }
     let best: Unit | undefined;
@@ -636,6 +670,8 @@ export class BattleEngine {
       if (u.dead) return;
     }
 
+    // Raiz Primordial: preso no lugar
+    if (u.timers.rooted > this.time) return;
     const foeSide: Side = u.side === 'hero' ? 'enemy' : 'hero';
     const target = u.side === 'enemy' ? this.enemyTarget(u) : this.nearest(u, foeSide);
     if (!target) {
@@ -649,7 +685,7 @@ export class BattleEngine {
     if (u.fleeing) {
       const safe = this.camX + 20;
       if (u.x > safe) {
-        u.x -= u.speed * dt;
+        u.x -= u.speed * (this.heavy ? BET_RULES.speed : 1) * dt;
         u.walkT += dt;
       }
       return;
@@ -660,8 +696,8 @@ export class BattleEngine {
     this.separate(u, dt);
     const dx = target.x - u.x;
     const dist = Math.abs(dx);
-    if (u.boss && !u.summoned && bossAct(this, u, dt, dist <= u.range + 20)) return;
-    if (u.echo && dist <= u.range) {
+    if (u.boss && !u.summoned && bossAct(this, u, dt, dist <= this.reach(u) + 20)) return;
+    if (u.echo && dist <= this.reach(u)) {
       u.timers.echo = (u.timers.echo ?? 3) - dt;
       if (u.timers.echo <= 0) {
         u.timers.echo = 6;
@@ -671,7 +707,7 @@ export class BattleEngine {
         return;
       }
     }
-    if (dist > u.range) {
+    if (dist > this.reach(u)) {
       u.x += Math.sign(dx) * this.speedOf(u) * dt;
       // Corpo a corpo aproxima-se do alvo, mas mantém um desvio de faixa para não empilhar.
       if (u.range < 30) u.y += (target.y + u.laneOff - u.y) * Math.min(1, dt * 2);
@@ -681,14 +717,14 @@ export class BattleEngine {
 
 
     if (u.cd > 0) return;
-    u.cd = 1.4 * (12 / (12 + u.agi));
+    u.cd = 1.4 * (12 / (12 + u.agi)) * (this.heavy ? BET_RULES.attack : 1);
     if (u.hero && (this.opts.sanity?.[u.hero.id] ?? 100) < 25 && this.rng() < HESITATE_CHANCE) {
       this.events.push({ type: 'hesitate', unit: u });
       return;
     }
     u.attackT = 0.25;
 
-    if (u.side === 'hero' && this.tryCast(u, target)) return;
+    if (u.side === 'hero' && !this.bets.includes('sem_magia') && this.tryCast(u, target)) return;
     const ranged = u.range > 30;
     const { dmg, crit } = this.roll(u, u.atk, 1, target, false);
     if (ranged) this.shoot(u, target, dmg, crit, u.hero?.heroClass === 'mago' ? '#c084fc' : u.side === 'hero' ? '#fef08a' : '#f87171', false);
@@ -697,6 +733,7 @@ export class BattleEngine {
 
   private speedOf(u: Unit) {
     let v = u.speed;
+    if (this.heavy) v *= BET_RULES.speed;
     if (this.follows(u, 'falange')) v *= PHALANX.speed;
     if (this.advanceT > 0 && u.hero && this.obeys(u)) v *= 1.2;
     return v;
@@ -714,7 +751,7 @@ export class BattleEngine {
       u.walkT += dt;
       return true;
     }
-    return Math.abs(target.x - u.x) > u.range;
+    return Math.abs(target.x - u.x) > this.reach(u);
   }
 
   /** Empurra aliados sobrepostos para que cada boneco fique visível. */
@@ -760,7 +797,7 @@ export class BattleEngine {
 
   private atkValue(u: Unit) {
     let atk = u.berserk && u.hp < u.maxHp * 0.35 ? u.atk * 1.4 : u.atk;
-    if (!u.hero) return atk;
+    if (!u.hero) return u.timers.rush > this.time ? atk * 1.25 : atk;
     if (u.timers.limit > this.time) atk *= LIMIT.atk;
     if (this.advanceT > 0 && this.obeys(u)) atk *= 1.2;
     if (this.follows(u, 'pinca') && u.range <= 30 && u.cell && u.cell.lane !== 1) atk *= PINCER.atk;
@@ -812,6 +849,8 @@ export class BattleEngine {
       this.applyDamage(src, raw * target.reflect, false, false);
     }
     if (target.side === 'hero' && this.defendT > 0 && this.obeys(target)) dmg *= 0.5;
+    if (target.timers.marked > this.time) dmg *= MARKED;
+    if (target.side === 'enemy' && target.timers.guarded > this.time) dmg *= 0.5;
     if (this.follows(target, 'conjuradores') && target.range > 30) dmg *= CASTER_GUARD.taken;
     if (target.shield > 0) {
       const absorbed = Math.min(target.shield, dmg);
@@ -839,7 +878,7 @@ export class BattleEngine {
     u.limitTried = true;
     if (this.rng() >= 0.08 + (faith - LIMIT_FAITH) / 300) return;
     const skillId = limitSkill(u.hero);
-    u.hp = Math.min(u.maxHp, u.hp + u.maxHp * LIMIT.heal);
+    u.hp = Math.min(u.maxHp, u.hp + u.maxHp * LIMIT.heal * this.betHeal);
     u.timers.limit = this.time + LIMIT.time;
     u.castT = 0.6;
     this.limitBreaks.push({ heroId: u.hero.id, skillId });
@@ -885,7 +924,7 @@ export class BattleEngine {
       if (def.kind === 'heal') {
         const hurt = allies.filter((a) => a.hp < a.maxHp * 0.65).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
         if (!hurt) continue;
-        const amount = (base * def.power + 10) * (this.rulesRewritten ? 0.5 : 1);
+        const amount = (base * def.power + 10) * this.healMult;
         hurt.hp = Math.min(hurt.maxHp, hurt.hp + amount);
         this.events.push({ type: 'heal', x: hurt.x, y: hurt.y - 12, amount: Math.round(amount) });
       } else if (def.kind === 'shield') {

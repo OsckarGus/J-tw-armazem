@@ -1,3 +1,6 @@
+import { recordInfinite } from './infinite';
+import { betRewards, expeditionBet } from './bets';
+import { BETS } from '../data/bets';
 import { INVESTIGATION, intelOf, intelText, investigate, startInvestigation } from './tactics/investigation';
 import { creditVictory } from './mythic';
 import { withTitleGold } from './titles';
@@ -5,7 +8,7 @@ import type { BattlePlan, BuildingId, ExpeditionResult, GameState, Hero, LimitBr
 import { killHeroes } from './death';
 import { DIFFICULTIES, type Difficulty } from '../data/difficulty';
 import { BOSSES, CHAPTER_ELITE, CHAPTER_MONSTERS, MONSTERS, type BossKind, type MonsterKind } from '../data/monsters';
-import { CHAPTERS, chapterIndexOf, isBossFloor } from './towerLore';
+import { ALL_CHAPTERS, LORE_MAX_FLOOR, chapterIndexOf, isBossFloor } from './towerLore';
 import { clamp, mulberry32, pick, randInt } from './rng';
 import { addRewards, bagText } from './inventory';
 import { addLog } from './jarvis';
@@ -23,8 +26,16 @@ export const MAX_PARTY = 5;
 export const MIN_ENERGY = 25;
 export const MAX_BUILDING_LEVEL = 5;
 
-/** Curva da Torre: +12% por andar até o 10, +9,5% até o 25 e +3,5% no Arco 2 (26–50). */
-export const floorScale = (floor: number) =>
+/** Crescimento por andar depois do 50; calibrado por simulação (`v80.balance.test.ts`). */
+const LATE_GROWTH = { salt: 1.05, arc3: 1.021, arc4: 1.0146, infinite: 1.04 };
+/**
+ * Curva da Torre: +12% por andar até o 10, +9,5% até o 25 e +3,5% no Arco 2 (26–50).
+ * Até o Andar 50 ela é fixa: há resultados gravados que dependem dela.
+ */
+export const floorScale = (floor: number) => (floor <= 50 ? earlyScale(floor) : lateScale(floor));
+const lateScale = (floor: number) =>
+  earlyScale(50) * Math.pow(LATE_GROWTH.salt, Math.min(floor, 60) - 50) * Math.pow(LATE_GROWTH.arc3, Math.max(0, Math.min(floor, 75) - 60)) * Math.pow(LATE_GROWTH.arc4, Math.max(0, Math.min(floor, 100) - 75)) * Math.pow(LATE_GROWTH.infinite, Math.max(0, floor - 100));
+const earlyScale = (floor: number) =>
   Math.pow(1.12, Math.min(floor, 10) - 1) * Math.pow(1.095, Math.max(0, Math.min(floor, 25) - 10)) * Math.pow(1.035, Math.max(0, floor - 25));
 export interface FloorConfig {
   floor: number;
@@ -48,14 +59,20 @@ export function floorConfig(floor: number): FloorConfig {
     const size = Math.min(5, randInt(rng, 2, 3) + Math.floor(floor / 4));
     waves.push(Array.from({ length: size }, () => pick(rng, pool)));
   }
-  const final = boss ? { kind: CHAPTERS[chapter].boss, boss: true } : { kind: CHAPTER_ELITE[chapter], boss: false };
-  return { floor, waves, final, scale: floorScale(floor), chapter };
+  const final = boss ? { kind: ALL_CHAPTERS[chapter].boss, boss: true } : { kind: CHAPTER_ELITE[chapter], boss: false };
+  return { floor, waves, final: final.kind === 'gemeos' ? { ...final, twins: true } : final, scale: floorScale(floor), chapter };
 }
+
+/** Chefes da Torre Infinita são ecos dos que já caíram. */
+export const bossTitle = (name: string, floor: number) => (floor > LORE_MAX_FLOOR ? `Eco de ${name}` : name);
+/** Nome do chefe ou do elite que fecha o andar. */
+export const finalName = ({ floor, final }: FloorConfig) =>
+  final.boss ? bossTitle(BOSSES[final.kind as BossKind].name, floor) : MONSTERS[final.kind as MonsterKind].name;
 
 export function floorThreat(floor: number): string {
   const c = floorConfig(floor);
   const names = [...new Set(c.waves.flat())].map((k) => MONSTERS[k].name);
-  const last = c.final.boss ? `Chefe: ${BOSSES[c.final.kind as BossKind].name}` : `Elite: ${MONSTERS[c.final.kind as MonsterKind].name}`;
+  const last = `${c.final.boss ? 'Chefe' : 'Elite'}: ${finalName(c)}`;
   return `${c.waves.length} ondas (${names.join(', ')}) + ${last}`;
 }
 
@@ -159,7 +176,9 @@ export function resolveExpedition(
   const dead = new Set(deadIds);
   const victory = outcome === 'victory';
   const first = victory && floor > state.tower.bestCleared;
-  const rewards: Rewards = victory ? withTitleGold(state, floorRewards(floor, first, state.settings.difficulty)) : { gold: 0, gems: 0, items: {}, xp: outcome === 'defeat' ? 0 : 5 * floor };
+  const bet = expeditionBet(exp);
+  const base = floorRewards(floor, first, state.settings.difficulty);
+  const rewards: Rewards = victory ? withTitleGold(state, bet ? betRewards(base, floor) : base) : { gold: 0, gems: 0, items: {}, xp: outcome === 'defeat' ? 0 : 5 * floor };
   if (intel) rewards.gold = Math.round(rewards.gold * INVESTIGATION.gold);
   if (victory && floorMode(floor) === 'extracao') rewards.items = { ...rewards.items, pedra_promocao: (rewards.items.pedra_promocao ?? 0) + 1 };
   const survivorIds: string[] = [];
@@ -198,7 +217,7 @@ export function resolveExpedition(
     }
   }
 
-  const result: ExpeditionResult = { floor, outcome, deadIds: [...dead], survivorIds, rewards, firstClear: first, upgraded, auto, at: now, relicIds: [], ...(intel ? { intel } : {}) };
+  const result: ExpeditionResult = { floor, outcome, deadIds: [...dead], survivorIds, rewards, firstClear: first, upgraded, auto, at: now, relicIds: [], ...(intel ? { intel } : {}), ...(bet ? { bet } : {}) };
   s = {
     ...addRewards(s, rewards),
     heroes,
@@ -213,6 +232,7 @@ export function resolveExpedition(
     lastResult: result,
   };
 
+  if (victory) s = recordInfinite(s, floor, exp.heroIds.map((id) => state.heroes.find((h) => h.id === id)?.name ?? '?'), now);
   s = killHeroes(s, [...dead], { floor, witnessIds: survivorIds }, now);
   if (victory) s = celebrateLobby(s, exp.heroIds, dead.size, first, now);
   s = { ...s, lastResult: { ...result, relicIds: s.relics.slice(state.relics.length).filter((r) => dead.has(r.heroId)).map((r) => r.id) } };
@@ -220,7 +240,9 @@ export function resolveExpedition(
   if (auto) s = addLog(s, 'Conexão com a Torre perdida durante a batalha. O combate foi decidido sem você.', 'warn', now);
   if (victory) {
     s = addLog(s, `Andar ${floor} conquistado! +${rewards.gold} Ouro${rewards.gems ? `, +${rewards.gems} Gemas` : ''}, ${bagText(rewards.items)}.`, 'success', now);
+    if (bet) s = addLog(s, `Aposta "${BETS[bet].name}" vencida. Os Administradores pagaram o combinado.`, 'success', now);
     if (first) s = addLog(s, `Andar ${floor + 1} desbloqueado.`, 'system', now);
+    if (first && floor === LORE_MAX_FLOOR) s = addLog(s, 'A Torre se abriu sem fim. A Torre Infinita começa no Andar 101, e as Crônicas dos Sobreviventes estão no Códice.', 'success', now);
   } else if (outcome === 'fled') {
     s = addLog(s, `O grupo recuou do Andar ${floor}.`, 'warn', now);
   } else {

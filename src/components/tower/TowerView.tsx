@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { InfinitePanel } from './InfinitePanel';
+import { infiniteOpen } from '../../game/infinite';
+import { BET_FLOOR } from '../../data/bets';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
 import { KIND_INFO, floorKind, floorMode, type FloorKind } from '../../data/floorModes';
 import { INTEL, intelText } from '../../game/tactics/investigation';
@@ -53,6 +56,14 @@ export function TowerView() {
   const toggle = (id: string) =>
     setParty((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < MAX_PARTY ? [...p, id] : p));
 
+  // a lista passa de 100 andares: abre já no andar escolhido
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = listRef.current;
+    const row = box?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (box && row) box.scrollTop += row.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 2 + row.clientHeight / 2;
+  }, []);
+
   const onGrid = state.tutorial.active && state.tutorial.step === 'grade' && partyHeroes.length > 0;
   useEffect(() => {
     if (onGrid) dispatch({ type: 'TUTORIAL', step: 'grid' });
@@ -65,18 +76,21 @@ export function TowerView() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
-      <section className="panel p-3">
+      <section className="space-y-3">
+       {infiniteOpen(state) && <InfinitePanel />}
+       <div className="panel p-3">
         <div className="label mb-2">Andares</div>
-        <div className="flex max-h-[420px] flex-col-reverse gap-1 overflow-y-auto">
+        <div ref={listRef} className="relative flex max-h-[420px] flex-col-reverse gap-1 overflow-y-auto">
           {Array.from({ length: unlocked + 1 }, (_, i) => i + 1).map((f) => {
             const locked = f > unlocked;
             const cleared = f <= bestCleared;
             return (
               <button
                 key={f}
+                aria-current={floor === f}
                 disabled={locked}
                 onClick={() => setFloor(f)}
-                className={`flex items-center justify-between rounded-md border px-3 py-2 text-left text-sm transition ${
+                className={`flex shrink-0 items-center justify-between rounded-md border px-3 py-2 text-left text-sm transition ${
                   floor === f ? 'border-fuchsia-500 bg-fuchsia-500/10' : 'border-ink-700 bg-ink-900 hover:border-ink-600'
                 } disabled:opacity-40`}
               >
@@ -90,6 +104,7 @@ export function TowerView() {
             );
           })}
         </div>
+       </div>
       </section>
 
       <section className="space-y-3">
@@ -97,9 +112,9 @@ export function TowerView() {
         <div className="panel p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              {floor <= LORE_MAX_FLOOR && (
+              {(
                 <div className="font-mono text-[11px] tracking-widest" style={{ color: BIOMES[chapterOf(floor).biome].accent }}>
-                  CAPÍTULO {chapterOf(floor).index + 1} · {chapterOf(floor).title.toUpperCase()}
+                  {floor > LORE_MAX_FLOOR ? 'TORRE INFINITA' : `CAPÍTULO ${chapterOf(floor).index + 1}`} · {chapterOf(floor).title.toUpperCase()}
                 </div>
               )}
               <h1 className="text-xl font-bold text-fuchsia-200">
@@ -109,7 +124,8 @@ export function TowerView() {
               <p className="text-sm text-slate-400">{floorThreat(floor)}</p>
               <p className={`mt-1 max-w-xl text-xs ${KIND_LOOK[kind].color}`}><Icon name={KIND_LOOK[kind].icon} size={11} /> <b>{KIND_INFO[kind].name}.</b> {KIND_INFO[kind].desc}</p>
               {intel && <p className="mt-1 text-xs text-emerald-300"><Icon name="scroll" size={11} /> Dossiê {intel} pronto: {intelText(intel)}. Vale para a próxima tentativa.</p>}
-              {isBossFloor(floor) && floor <= LORE_MAX_FLOOR && <p className="mt-1 text-xs text-red-300"><Icon name="skull" size={11} /> {chapterOf(floor).bossDesc}</p>}
+              {floor >= BET_FLOOR && <p className="mt-1 max-w-xl text-xs text-emerald-300"><Icon name="crown" size={11} /> <b>Aposta dos Administradores</b> {isBossFloor(floor) ? 'certa' : mode === 'investigacao' ? 'possível, só se houver emboscada' : 'possível (40%)'}: uma regra revelada no início da luta. Vencer paga Ouro ×1,5, Gemas e Pedras de Alma.</p>}
+              {isBossFloor(floor) && <p className="mt-1 text-xs text-red-300"><Icon name="skull" size={11} /> {chapterOf(floor).bossDesc}</p>}
             </div>
             <div className="text-right font-mono text-xs">
               <div className="text-slate-400">Força do andar <span className="text-red-300">×{floorScale(floor).toFixed(2)}</span></div>

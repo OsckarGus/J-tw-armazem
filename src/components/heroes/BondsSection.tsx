@@ -2,7 +2,7 @@ import type { Hero, HeroMark } from '../../types';
 import { useGame } from '../../store/GameProvider';
 import { useUI } from '../../store/UIContext';
 import { BOND_LEVELS, PARTNER_MIN, bondLevel, bondsOf, inMourning } from '../../game/bonds';
-import { CHAPTERS } from '../../game/towerLore';
+import { ALL_CHAPTERS } from '../../game/towerLore';
 import { Icon } from '../ui/Icon';
 
 /** Laços de afinidade e marcas de luto/vontade. */
@@ -20,7 +20,7 @@ export function BondsSection({ hero }: { hero: Hero }) {
       {marks.map((m, i) => (
         <div key={i} className={`mb-1 rounded-md border px-2 py-1 text-xs ${m.kind === 'vontade' ? 'border-amber-600/50 bg-amber-950/30 text-amber-200' : 'border-indigo-700/50 bg-indigo-950/40 text-indigo-200'}`}>
           {m.kind === 'vontade'
-            ? <><Icon name="fire" /> {`Vontade Herdada (${m.from}): +15% crítico em "${CHAPTERS[m.chapter]?.title ?? 'Além do selo'}".`}</>
+            ? <><Icon name="fire" /> {`Vontade Herdada (${m.from}): +15% crítico em "${ALL_CHAPTERS[m.chapter]?.title ?? 'Além do selo'}".`}</>
             : <><Icon name="umbrella" /> {`Luto por ${m.from}: treina 50% mais devagar até ${new Date(m.until).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`}</>}
         </div>
       ))}

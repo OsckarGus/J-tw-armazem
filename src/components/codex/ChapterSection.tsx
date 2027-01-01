@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { BossKind } from '../../data/monsters';
-import { FLOOR_LORE, type Chapter } from '../../game/towerLore';
+import { ALL_LORE, type Chapter } from '../../game/towerLore';
 import { BIOMES } from '../../render/biomes';
 import { useGame } from '../../store/GameProvider';
 import { BossPortrait } from '../lore/BossPortrait';
@@ -11,7 +11,7 @@ export function ChapterSection({ ch }: { ch: Chapter }) {
   const { state } = useGame();
   const [replay, setReplay] = useState<number | null>(null);
   const accent = BIOMES[ch.biome].accent;
-  const floors = FLOOR_LORE.filter((l) => l.chapter === ch.index);
+  const floors = ALL_LORE.filter((l) => l.chapter === ch.index);
   const found = floors.filter((l) => state.codex.entries[l.floor]);
   const reached = state.tower.unlocked >= ch.floors[0];
   const bossDown = !!state.codex.entries[ch.floors[1]];

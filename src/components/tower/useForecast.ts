@@ -1,3 +1,4 @@
+import { betFor } from '../../game/bets';
 import { useMemo } from 'react';
 import type { Hero } from '../../types';
 import { simulateBattle, type BattleOptions } from '../../game/battle/engine';
@@ -11,7 +12,7 @@ export function useForecast(heroes: Hero[], floor: number, opts: BattleOptions) 
     let wins = 0;
     let deaths = 0;
     for (let s = 1; s <= 10; s++) {
-      const r = simulateBattle(heroes, floor, s * 9973, opts);
+      const r = simulateBattle(heroes, floor, s * 9973, opts.config ? opts : { ...opts, bet: betFor(floor, s * 9973) });
       if (r.phase === 'victory') wins++;
       deaths += r.deadIds.length;
     }

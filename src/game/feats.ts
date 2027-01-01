@@ -1,7 +1,6 @@
 import type { Feat, GameState, Hero, Scar, ScarKind } from '../types';
-import { BOSSES, type BossKind } from '../data/monsters';
 import { hashString, mulberry32, pick } from './rng';
-import { floorConfig } from './tower';
+import { finalName, floorConfig } from './tower';
 
 export const MAX_FEATS = 40;
 export const MAX_SCARS = 5;
@@ -32,8 +31,8 @@ export function addScar(hero: Hero, from: string, at: number): Hero {
 
 /** Nome do chefe do andar, ou null. */
 export function floorBoss(floor: number): string | null {
-  const { final } = floorConfig(floor);
-  return final.boss ? BOSSES[final.kind as BossKind].name : null;
+  const c = floorConfig(floor);
+  return c.final.boss ? finalName(c) : null;
 }
 export const floorPlace = (floor: number) => {
   const boss = floorBoss(floor);

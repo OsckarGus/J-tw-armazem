@@ -1,3 +1,4 @@
+import { BETS } from '../data/bets';
 import { drawIcon, type IconName } from './icons';
 import type { HeroClass } from '../types';
 import { EXTRACTION, type BattleEngine, type BattleEvent, type Unit } from '../game/battle/engine';
@@ -6,7 +7,7 @@ import { drawAura } from './aura';
 import { monsterAttackFrame, monsterSprite } from './monsterSprite';
 import { Particles } from './particles';
 import { ARENA_H, ARENA_W, BiomeScenery } from './biomes';
-import { CHAPTERS } from '../game/towerLore';
+import { ALL_CHAPTERS } from '../game/towerLore';
 import { shade } from './palette';
 import { artifactSprite, exitSprite, barricadeSprite, survivorSprite } from './floorModeProps';
 import { depthScale, snapScale } from './projection';
@@ -82,13 +83,20 @@ export class DungeonRenderer {
   t = 0;
 
   constructor(private eng: BattleEngine, quality: GraphicsQuality = 'alto', private title?: string, private trial = false, private red = false) {
-    const ch = CHAPTERS[eng.cfg.chapter];
+    const ch = ALL_CHAPTERS[eng.cfg.chapter];
     this.scenery = new BiomeScenery(ch.biome, quality);
     this.lights = quality === 'alto' ? new LightLayer(ARENA_W, ARENA_H) : null;
     this.vignette = makeVignette(quality === 'alto' ? 0.35 : 0.6);
     this.particles.density = quality === 'alto' ? 1 : 0.5;
     this.accent = this.scenery.def.accent;
     this.banner = { text: title?.toUpperCase() ?? `ANDAR ${eng.cfg.floor}`, sub: red ? 'O chefe espera no fim' : ch.title, color: red ? '#ef4444' : this.accent, t: 0 };
+    if (eng.bets.length) this.betBanner();
+  }
+
+  /** Revela a Aposta dos Administradores em vigor. */
+  private betBanner() {
+    const bets = this.eng.bets.map((b) => BETS[b]);
+    this.banner = { text: `APOSTA: ${bets.map((b) => b.name.toUpperCase()).join(' + ')}`, sub: bets.length > 1 ? 'Os Administradores dobraram a mesa' : bets[0].desc, color: '#34d399', t: 0 };
   }
 
   private addTrauma(v: number) {
@@ -211,8 +219,12 @@ export class DungeonRenderer {
           this.banner = { text: e.name.toUpperCase(), sub: 'Ordem do Mestre', color: '#fde047', t: 0 };
           for (const h of this.eng.heroes) if (!h.dead) this.particles.emit(h.x, h.y - 10, 8, ['#fde047', '#ffffff'], { speed: 40, life: 0.5 });
           break;
+        case 'bet':
+          this.betBanner();
+          this.addTrauma(0.3);
+          break;
         case 'phase':
-          this.banner = { text: 'O SELO SE ROMPE', sub: 'Segunda fase', color: '#ef4444', t: 0 };
+          this.banner = { text: e.unit.monster === 'primeiro' ? 'O CONSELHO SE LEVANTA' : 'O SELO SE ROMPE', sub: e.unit.phase === 3 ? 'Última fase' : 'Segunda fase', color: '#ef4444', t: 0 };
           this.addTrauma(0.8);
           this.redFlash = 0.8;
           this.particles.emit(e.unit.x, e.unit.y - 20, 80, ['#ef4444', '#fbbf24', '#ffffff'], { speed: 120, life: 1 });

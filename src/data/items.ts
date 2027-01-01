@@ -2,7 +2,7 @@ import type { IconName } from '../components/ui/Icon';
 
 export type ItemId =
   | 'pedra_promocao' | 'livro_habilidade' | 'pocao' | 'racao' | 'pergaminho'
-  | 'minerio_ferro' | 'minerio_cristal' | 'elixir_sanidade' | 'banquete' | 'minerio_mitico';
+  | 'minerio_ferro' | 'minerio_cristal' | 'elixir_sanidade' | 'banquete' | 'minerio_mitico' | 'pedra_alma';
 export type ItemCategory = 'promocao' | 'habilidade' | 'consumivel' | 'forja';
 
 /** Pilha do inventário (não confundir com `EquipItem`, a peça forjada de um herói). */
@@ -76,12 +76,18 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     id: 'minerio_mitico', name: 'Minério Mítico', category: 'forja', icon: 'ore', color: '#f0abfc',
     desc: 'Muda de cor conforme quem olha. Vibra como se respirasse.',
     uses: 'Forja: com três golpes perfeitos, cria uma arma Mítica que você batiza.',
-    sources: 'Portal Vermelho, nas Masmorras de nível III ou maior, e o Barco Mercador na Patente S.',
+    sources: 'Portal Vermelho, nas Masmorras de nível III ou maior, o Barco Mercador na Patente S e as Apostas vencidas contra chefes.',
+  },
+  pedra_alma: {
+    id: 'pedra_alma', name: 'Pedra de Alma', category: 'promocao', icon: 'soul', color: '#a5b4fc',
+    desc: 'Um brilho azul preso no vidro. Às vezes parece dizer um nome.',
+    uses: 'Guardada para a Câmara de Síntese.',
+    sources: 'Apostas dos Administradores vencidas, a partir do Andar 51.',
   },
 };
 
 /** Ordem de exibição, já agrupada por categoria. */
-export const ITEM_ORDER: ItemId[] = ['pedra_promocao', 'livro_habilidade', 'racao', 'pocao', 'pergaminho', 'elixir_sanidade', 'banquete', 'minerio_ferro', 'minerio_cristal', 'minerio_mitico'];
+export const ITEM_ORDER: ItemId[] = ['pedra_promocao', 'livro_habilidade', 'racao', 'pocao', 'pergaminho', 'elixir_sanidade', 'banquete', 'minerio_ferro', 'minerio_cristal', 'minerio_mitico', 'pedra_alma'];
 
 export const CATEGORY_NAME: Record<ItemCategory, string> = {
   promocao: 'Promoção', habilidade: 'Habilidade', consumivel: 'Consumíveis', forja: 'Forja',

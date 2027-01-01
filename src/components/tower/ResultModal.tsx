@@ -1,3 +1,5 @@
+import { loreFor } from '../../game/towerLore';
+import { BETS } from '../../data/bets';
 import { intelText } from '../../game/tactics/investigation';
 import { StarCount } from '../ui/IconText';
 import { useState } from 'react';
@@ -32,7 +34,7 @@ export function ResultModal() {
   // Prova vencida: o ritual da estrela nova vem antes do resumo
   const risen = r.trial && r.outcome === 'victory' && !r.auto ? byId.get(r.trial.heroId) : undefined;
   const [ritual, setRitual] = useState(!!risen);
-  const [story, setStory] = useState(!!entry && entry.at === r.at);
+  const [story, setStory] = useState(!!entry && entry.at === r.at && !!loreFor(r.floor));
 
   if (ritual && risen) {
     return (
@@ -77,6 +79,7 @@ export function ResultModal() {
           </div>
         )}
         {r.intel && <p className="mt-1 text-sm text-indigo-200">Ninguém viu o grupo. Dossiê {r.intel}: {intelText(r.intel)}.</p>}
+        {r.bet && <p className="mt-1 text-sm text-emerald-200">Aposta dos Administradores: {BETS[r.bet].name}. {r.outcome === 'victory' ? 'O prêmio já está somado.' : 'Desta vez, a mesa ganhou.'}</p>}
         {r.firstClear && <p className="mt-2 text-sm text-emerald-300">Primeira conquista! Andar {r.floor + 1} desbloqueado.</p>}
         {r.upgraded && <p className="text-sm text-amber-200">{BUILDING_INFO[r.upgraded].name} subiu para o nível {state.island.buildings[r.upgraded]}.</p>}
 

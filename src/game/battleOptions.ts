@@ -1,3 +1,4 @@
+import { expeditionBet } from './bets';
 import { INTEL } from './tactics/investigation';
 import type { BattlePlan, GameState, TacticResult } from '../types';
 import type { BattleOptions } from './battle/engine';
@@ -14,6 +15,7 @@ export function battleOptionsFor(state: GameState, heroIds: string[], tactic: Ta
   const party = state.heroes.filter((h) => heroIds.includes(h.id));
   const { dungeon, trial, floor, redPortal, ambush, intel } = state.expedition ?? {};
   const mode = floor && !dungeon && !trial ? floorMode(floor) : undefined;
+  const bet = state.expedition && expeditionBet(state.expedition);
   const contender = trial && party[0];
   return {
     partnered: partneredInParty(state, heroIds),
@@ -32,6 +34,7 @@ export function battleOptionsFor(state: GameState, heroIds: string[], tactic: Ta
     ...(mode ? { mode } : {}),
     ...(contender ? { config: trialConfig(contender) } : {}),
     ...(ambush ? { ambush: true } : {}),
+    ...(bet ? { bet } : {}),
     ...(intel ? { intel: INTEL[intel] } : {}),
     ...(redPortal ? { sealed: true } : {}),
     ...(dungeon ? { config: dungeonConfig(dungeon.id, dungeon.tier, redPortal) } : {}),

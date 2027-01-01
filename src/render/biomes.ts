@@ -1,3 +1,4 @@
+import { ARC_BIOMES, arcLook, type ArcBiome } from './biomesArcs';
 import { GROUND_TOP } from '../game/battle/engine';
 import type { BiomeId } from '../game/towerLore';
 import { mulberry32 } from '../game/rng';
@@ -23,6 +24,7 @@ export interface BiomeDef {
 }
 
 export const BIOMES: Record<BiomeId, BiomeDef> = {
+  ...(Object.fromEntries(Object.entries(ARC_BIOMES).map(([id, l]) => [id, l.def])) as Record<ArcBiome, BiomeDef>),
   porto: { wall: '#4a4038', floor: '#6b5440', accent: '#f97316', pillar: '#5c4a3a', light: { ambient: '#120a08', darkness: 0.45, torch: '#f97316' } },
   minas: { wall: '#28303c', floor: '#3a3f4a', accent: '#67e8f9', pillar: '#4a3a2a', light: { ambient: '#05101c', darkness: 0.6, torch: '#67e8f9' } },
   muralha: { wall: '#6b6257', floor: '#5c5348', accent: '#f59e0b', pillar: '#7a7064', sky: ['#1e1b4b', '#f97316'], light: { ambient: '#120c18', darkness: 0.3, torch: '#fb923c' } },
@@ -101,6 +103,11 @@ export function makeWall(id: BiomeId): HTMLCanvasElement {
     // linha de umidade
     px(ctx, 0, GROUND_TOP - 30, 64, 2, 'rgba(56,189,248,0.25)');
   }
+  const arc = arcLook(id);
+  if (arc) {
+    arc.wall((x, y, w, h, color) => px(ctx, x, y, w, h, color), rng, GROUND_TOP);
+    if (arc.open) ctx.clearRect(0, 0, 64, arc.open);
+  }
   for (let i = 0; i < 10; i++) {
     px(ctx, Math.floor(rng() * 64), Math.floor(rng() * GROUND_TOP), 1, 2 + Math.floor(rng() * 3), rng() < 0.5 ? 'rgba(0,0,0,0.35)' : 'rgba(60,120,60,0.3)');
   }
@@ -144,6 +151,7 @@ export function makeFloor(id: BiomeId): HTMLCanvasElement {
       y += h;
     });
   }
+  arcLook(id)?.floor((x, y, w, h, color) => px(ctx, x, y, w, h, color), rng, c.height);
   if (id === 'trono') {
     px(ctx, 0, 18, 32, 26, '#7f1d1d');
     px(ctx, 0, 18, 32, 1, '#fbbf24');
@@ -180,6 +188,9 @@ export function makeFloor(id: BiomeId): HTMLCanvasElement {
 /** Desenha céu, decoração de parede e efeitos do bioma (com parallax). */
 export class BiomeScenery {
   readonly def: BiomeDef;
+  /** Cenário dos andares 51–100; `base` é o bioma de quem ele herda os detalhes. */
+  private arc: ReturnType<typeof arcLook>;
+  private base: BiomeId;
   private wall: HTMLCanvasElement;
   private floor: HTMLCanvasElement;
   private ambient = new Particles();
@@ -188,6 +199,8 @@ export class BiomeScenery {
 
   constructor(readonly id: BiomeId, readonly quality: GraphicsQuality = 'alto') {
     this.def = BIOMES[id];
+    this.arc = arcLook(id);
+    this.base = this.arc?.like ?? id;
     this.wall = makeWall(id);
     this.floor = makeFloor(id);
   }
@@ -247,7 +260,7 @@ export class BiomeScenery {
 
     const fo = -Math.floor(cam % 32);
     for (let x = fo - 32; x < ARENA_W + 32; x += 32) ctx.drawImage(this.floor, x, GROUND_TOP);
-    if (this.id === 'catedral') this.water(ctx, cam, t);
+    if (this.base === 'catedral') this.water(ctx, cam, t);
 
     // runas, cristais e brasas no chão (fixos no mundo, posição sorteada pelo índice)
     const f0 = Math.floor(cam / 74);
@@ -263,7 +276,7 @@ export class BiomeScenery {
     const c = this.def.light.torch;
     const pulse = 0.5 + 0.5 * Math.sin(t * 2 + i * 1.7);
     const dots = (list: [number, number, number, number][], color: string) => list.forEach(([dx, dy, w, h]) => px(ctx, x + dx, y + dy, w, h, color));
-    switch (this.id) {
+    switch (this.base) {
       case 'trono':
       case 'nucleo':
       case 'invertida':
@@ -336,6 +349,7 @@ export class BiomeScenery {
   }
 
   private decor(ctx: Ctx, x: number, t: number, i: number) {
+    this.arc?.decor((a, b, w, h, c) => px(ctx, a, b, w, h, c), x, t, i, GROUND_TOP, (...l) => this.light(...l));
     switch (this.id) {
       case 'porto': {
         if (i % 2) this.torch(ctx, x, t, i);
@@ -492,7 +506,7 @@ export class BiomeScenery {
     const p = shade(this.def.pillar, -0.5);
     const edge = shade(this.def.pillar, -0.2);
     const B = ARENA_H;
-    switch (this.id) {
+    switch (this.base) {
       case 'minas':
       case 'nucleo': {
         // estalactites (rocha ou cabos)
@@ -511,8 +525,8 @@ export class BiomeScenery {
       case 'altar':
       case 'catedral': {
         // estandarte pendurado no alto, balançando
-        const col = this.id === 'trono' ? '#5f1016' : this.id === 'altar' ? '#8a7a4a' : '#1e3a5f';
-        const trim = this.id === 'catedral' ? '#7dd3fc' : '#fbbf24';
+        const col = this.arc ? shade(this.def.accent, -0.6) : this.id === 'trono' ? '#5f1016' : this.id === 'altar' ? '#8a7a4a' : '#1e3a5f';
+        const trim = this.arc ? this.def.accent : this.id === 'catedral' ? '#7dd3fc' : '#fbbf24';
         px(ctx, x - 12, 0, 24, 3, shade(trim, -0.4));
         for (let y = 3; y < 42; y += 3) {
           const off = Math.round(Math.sin(t * 1.6 + y * 0.09 + i) * (y / 26));
@@ -534,7 +548,7 @@ export class BiomeScenery {
           const h = 16 + ((v * 13 + Math.abs(i) * 7) % 26);
           const off = Math.round(Math.sin(t * 1.2 + v + i) * 1.5);
           px(ctx, x - 17 + v * 8, 5, 2, h - 6, p);
-          px(ctx, x - 17 + v * 8 + off, h - 2, 3, 4, this.id === 'pantano' ? '#3f6212' : '#4c1d95');
+          px(ctx, x - 17 + v * 8 + off, h - 2, 3, 4, this.base === 'pantano' ? '#3f6212' : '#4c1d95');
         }
         break;
       }
@@ -569,6 +583,11 @@ export class BiomeScenery {
     // mais densas na qualidade alta, metade na baixa
     const dt = real * (this.quality === 'alto' ? 1.8 : 0.5);
     const r = Math.random;
+    if (this.arc) {
+      const m = this.arc.motes;
+      const y = m.from === 'top' ? -2 : m.from === 'bottom' ? ARENA_H : r() * ARENA_H;
+      if (r() < dt * m.rate) a.emit(r() * ARENA_W, y, 1, m.colors, { speed: m.speed, life: m.life, angle: m.angle, spread: m.spread });
+    }
     switch (this.id) {
       case 'porto':
         if (r() < dt * 12) a.emit(r() * ARENA_W, -2, 1, ['#9ca3af', '#d1d5db', '#6b7280'], { speed: 12, life: 6, angle: Math.PI / 2 + 0.3, spread: 0.4 });

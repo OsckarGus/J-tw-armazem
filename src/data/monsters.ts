@@ -40,6 +40,17 @@ export const BOSSES: Record<BossKind, MonsterDef> = {
   comandante: { name: 'O Comandante Renegado', hp: 620, atk: 17, def: 11, agi: 7, range: 24, speed: 20, size: 24 },
   valquiria: { name: 'A Valquíria Esquecida', hp: 480, atk: 15, def: 9, agi: 11, range: 24, speed: 30, size: 24 },
   arquiteto: { name: 'O Arquiteto do Abismo', hp: 300, atk: 11, def: 11, agi: 8, range: 95, speed: 16, size: 24 },
+  // Arcos 3 e 4
+  crupie: { name: 'O Crupiê de Mil Mãos', hp: 700, atk: 20, def: 9, agi: 8, range: 90, speed: 16, size: 24 },
+  vigia: { name: 'O Vigia Sem Pálpebras', hp: 1000, atk: 31, def: 8, agi: 7, range: 95, speed: 14, size: 24 },
+  tecela: { name: 'A Tecelã de Almas', hp: 480, atk: 14, def: 9, agi: 8, range: 90, speed: 16, size: 24 },
+  mestre_caido: { name: 'O Mestre Que Desistiu', hp: 560, atk: 16, def: 10, agi: 8, range: 24, speed: 20, size: 24 },
+  juiz: { name: 'O Juiz das Balanças', hp: 580, atk: 15, def: 11, agi: 6, range: 24, speed: 16, size: 24 },
+  raiz: { name: 'A Raiz Primordial', hp: 760, atk: 20, def: 11, agi: 5, range: 24, speed: 14, size: 24 },
+  leviata: { name: 'O Leviatã das Rotas', hp: 560, atk: 15, def: 9, agi: 7, range: 90, speed: 16, size: 24 },
+  escriba: { name: 'O Escriba Administrador', hp: 520, atk: 15, def: 9, agi: 8, range: 95, speed: 14, size: 24 },
+  gemeos: { name: 'Os Administradores Gêmeos', hp: 310, atk: 12, def: 9, agi: 8, range: 24, speed: 22, size: 24 },
+  primeiro: { name: 'O Primeiro Administrador', hp: 560, atk: 14, def: 11, agi: 9, range: 95, speed: 16, size: 24 },
 };
 
 /** Monstros de cada capítulo (Porto, Minas, Muralha, Catedral, Trono). */
@@ -55,10 +66,23 @@ export const CHAPTER_MONSTERS: MonsterKind[][] = [
   ['goblin', 'skeleton', 'spider'],
   ['ghost', 'skeleton', 'bat'],
   ['ghost', 'spider', 'skeleton', 'goblin'],
+  // Arco 3
+  ['skeleton', 'goblin', 'bat'],
+  ['bat', 'ghost', 'spider'],
+  ['goblin', 'spider', 'skeleton'],
+  ['ghost', 'skeleton', 'goblin'],
+  ['skeleton', 'ghost', 'goblin', 'bat'],
+  // Arco 4
+  ['spider', 'slime', 'goblin'],
+  ['slime', 'ghost', 'bat'],
+  ['goblin', 'skeleton', 'ghost'],
+  ['ghost', 'skeleton', 'spider', 'goblin'],
+  ['ghost', 'skeleton', 'spider', 'goblin', 'bat'],
 ];
 
 /** Elite que fecha os andares sem chefe (1–4 de cada capítulo). */
-export const CHAPTER_ELITE: MonsterKind[] = ['goblin', 'spider', 'skeleton', 'ghost', 'ghost', 'skeleton', 'spider', 'goblin', 'ghost', 'ghost'];
+export const CHAPTER_ELITE: MonsterKind[] = ['goblin', 'spider', 'skeleton', 'ghost', 'ghost', 'skeleton', 'spider', 'goblin', 'ghost', 'ghost',
+  'skeleton', 'ghost', 'goblin', 'skeleton', 'ghost', 'spider', 'slime', 'goblin', 'skeleton', 'ghost'];
 export const ELITE_MULT = { hp: 4, atk: 1.6 };
 /** Chefes de capítulo são o desafio de cada bloco de 5 andares. */
 export const CHAPTER_BOSS_MULT = { hp: 1.7, atk: 1.2 };

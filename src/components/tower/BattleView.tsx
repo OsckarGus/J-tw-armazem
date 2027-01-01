@@ -1,3 +1,4 @@
+import { BETS, type BetId } from '../../data/bets';
 import { useEffect, useRef, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
 import { BattleEngine, ORDERS, type OrderKind } from '../../game/battle/engine';
@@ -33,6 +34,7 @@ export function BattleView() {
   const [phase, setPhase] = useState('advance');
   const [confirmFlee, setConfirmFlee] = useState(false);
   const [trapped, setTrapped] = useState(!!exp.ambush);
+  const [bets, setBets] = useState<BetId[]>([]);
   const [orderCd, setOrderCd] = useState(0);
   /** Escolhendo quem a ordem Proteger vai cobrir. */
   const [choosing, setChoosing] = useState(false);
@@ -73,6 +75,7 @@ export function BattleView() {
         setPhase(eng.phase);
         setOrderCd(eng.orderCd);
         setTrapped(eng.trapped);
+        setBets(eng.bets);
       }
       if (eng.done) {
         endT += real;
@@ -109,6 +112,7 @@ export function BattleView() {
   };
 
   const heroes = new Map(state.heroes.map((h) => [h.id, h]));
+  const silenced = bets.includes('silencio');
   const done = phase === 'victory' || phase === 'defeat' || phase === 'fled';
 
   return (
@@ -133,6 +137,12 @@ export function BattleView() {
         <canvas ref={canvasRef} width={ARENA_W * ARENA_SCALE} height={ARENA_H * ARENA_SCALE} className="pixel max-h-full w-full max-w-[1100px] rounded-lg border border-ink-700 object-contain" style={{ aspectRatio: `${ARENA_W}/${ARENA_H}` }} />
       </div>
 
+      {bets.length > 0 && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-emerald-900 bg-emerald-950/40 px-3 py-1.5 text-xs text-emerald-200">
+          <b>Aposta dos Administradores</b>
+          {bets.map((b) => <span key={b}><Icon name={BETS[b].icon} size={11} /> <b>{BETS[b].name}:</b> {BETS[b].desc}</span>)}
+        </p>
+      )}
       {exp.redPortal ? <p className="border-t border-red-900 bg-red-950/40 px-3 py-2 text-xs text-red-200">A voz do Mestre não atravessa o Portal Vermelho. O grupo luta sozinho.</p> : <div className="flex flex-wrap items-center gap-2 border-t border-ink-700 bg-ink-900 px-3 py-2">
         <span className="font-mono text-xs text-yellow-300" title="Ganhe Energia do Mestre cumprindo missões pessoais e o quadro do Jarvis"><Icon name="bolt" /> {state.master.energy} · Ordem do Mestre</span>
         {(Object.keys(ORDERS) as OrderKind[]).filter((k) => k !== 'protect' || exp.heroIds.length > 1).map((k) => (
@@ -140,7 +150,7 @@ export function BattleView() {
             key={k}
             className="btn min-h-10 px-2 py-1 text-xs"
             style={{ borderColor: ORDERS[k].color + '99', color: ORDERS[k].color }}
-            disabled={done || state.master.energy < 1 || orderCd > 0}
+            disabled={done || state.master.energy < 1 || orderCd > 0 || silenced}
             title={ORDERS[k].desc}
             aria-pressed={k === 'protect' ? choosing : undefined}
             onClick={() => giveOrder(k)}

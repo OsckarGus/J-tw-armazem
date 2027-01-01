@@ -1,12 +1,16 @@
+import { NEW_CHAPTERS, NEW_CONNECTIONS, NEW_LORE } from './towerLoreArcs';
+
 /**
- * História conectada dos andares 1–25 (5 capítulos).
+ * História conectada dos andares 1–50 (10 capítulos). Os andares 51–100 estão em `towerLoreArcs.ts`.
  * Andares 1–4 de cada capítulo revelam um Fragmento de Registro; o 5º traz o chefe e uma cena de revelação.
  */
 
-export type BiomeId = 'porto' | 'minas' | 'muralha' | 'catedral' | 'trono' | 'arquivo' | 'pantano' | 'invertida' | 'altar' | 'nucleo';
+export type BiomeId = 'porto' | 'minas' | 'muralha' | 'catedral' | 'trono' | 'arquivo' | 'pantano' | 'invertida' | 'altar' | 'nucleo'
+  | 'salao_apostas' | 'observatorio' | 'fabrica' | 'cemiterio_ilhas' | 'tribunal' | 'raizes' | 'mar_estelar' | 'forja_regras' | 'conselho' | 'trono_vazio';
 export type ChapterBossKind =
   | 'sentinela' | 'capataz' | 'vane' | 'arcebispo' | 'soberano'
-  | 'arquivista' | 'reflexo' | 'comandante' | 'valquiria' | 'arquiteto';
+  | 'arquivista' | 'reflexo' | 'comandante' | 'valquiria' | 'arquiteto'
+  | 'crupie' | 'vigia' | 'tecela' | 'mestre_caido' | 'juiz' | 'raiz' | 'leviata' | 'escriba' | 'gemeos' | 'primeiro';
 
 export interface Chapter {
   index: number;
@@ -474,10 +478,19 @@ export const CONNECTIONS: Connection[] = [
   },
 ];
 
-export const LORE_MAX_FLOOR = 50;
+/** Os quatro arcos juntos: é o que o jogo usa. */
+export const ALL_CHAPTERS: Chapter[] = [...CHAPTERS, ...NEW_CHAPTERS];
+export const ALL_LORE: FloorLore[] = [...FLOOR_LORE, ...NEW_LORE];
+export const ALL_CONNECTIONS: Connection[] = [...CONNECTIONS, ...NEW_CONNECTIONS];
+
+export const LORE_MAX_FLOOR = 100;
 export const ARC_BREAK = 25;
 
-export const chapterIndexOf = (floor: number) => Math.floor((Math.max(1, floor) - 1) / 5) % CHAPTERS.length;
-export const chapterOf = (floor: number): Chapter => CHAPTERS[chapterIndexOf(floor)];
+/** Capítulo do andar (0–19). Na Torre Infinita, os capítulos 10–19 se repetem. */
+export function chapterIndexOf(floor: number): number {
+  const i = Math.floor((Math.max(1, floor) - 1) / 5);
+  return i < ALL_CHAPTERS.length ? i : 10 + (i % 10);
+}
+export const chapterOf = (floor: number): Chapter => ALL_CHAPTERS[chapterIndexOf(floor)];
 export const isBossFloor = (floor: number) => floor % 5 === 0;
-export const loreFor = (floor: number): FloorLore | undefined => FLOOR_LORE.find((l) => l.floor === floor);
+export const loreFor = (floor: number): FloorLore | undefined => ALL_LORE.find((l) => l.floor === floor);

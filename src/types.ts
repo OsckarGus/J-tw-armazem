@@ -1,3 +1,4 @@
+import type { BetId } from './data/bets';
 import type { MythicPassiveId } from './data/mythic';
 import type { HeroTitleId, MasterTitleId } from './data/titles';
 import type { Difficulty } from './data/difficulty';
@@ -333,6 +334,8 @@ export interface ExpeditionResult {
   rewards: Rewards;
   relicIds: string[];
   firstClear: boolean;
+  /** Aposta dos Administradores vencida ou perdida nesta luta. */
+  bet?: BetId;
   /** Andar de Investigação vencido sem luta: o Dossiê conquistado. */
   intel?: IntelKind;
   upgraded: BuildingId | null;
@@ -502,7 +505,17 @@ export interface TutorialState {
   replay: boolean;
 }
 
+/** Acontecimento que só fica registrado nas Crônicas (V8.0). */
+export interface ChronicleEvent {
+  at: number;
+  kind: 'julgamento' | 'fuga' | 'decomposto' | 'desperto';
+  text: string;
+}
+
 export interface GameState {
+  /** Torre Infinita: maior andar e os dez melhores registros (V8.0). */
+  infinite: { best: number; records: { floor: number; at: number; heroNames: string[] }[] };
+  chronicle: ChronicleEvent[];
   /** Dossiê guardado para o próximo chefe (V8.0). */
   intel: { floor: number; kind: IntelKind } | null;
   /** Tutorial da Isel (V8.0). */

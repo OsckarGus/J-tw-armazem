@@ -1,3 +1,4 @@
+import { LORE_MAX_FLOOR } from './towerLore';
 import { freshTutorial, veteranTutorial } from './tutorial';
 import { dayKey } from './missions';
 import type { EquipItem, GameState, Hero, Operation, OperationReport, Pillar } from '../types';
@@ -61,6 +62,8 @@ export function createInitialState(now = Date.now()): GameState {
     lobby: initialLobby(),
     tutorial: freshTutorial(),
     intel: null,
+    infinite: { best: 0, records: [] },
+    chronicle: [],
     dungeons: { day: '', runs: {}, best: {} },
     penalty: null,
     discipline: { log: {}, names: {}, lastClosedDay: null, monthsClosed: [] },
@@ -169,6 +172,8 @@ export function normalizeState(raw: Partial<GameState>, now = Date.now()): GameS
     discipline: { ...base.discipline, ...raw.discipline, ...(raw.discipline?.lastClosedDay ? { penaltySince: raw.discipline.penaltySince ?? dayKey(now) } : {}) },
     tutorial: raw.tutorial ?? (raw.master?.diagnosedAt ? veteranTutorial() : freshTutorial()),
     intel: raw.intel ?? null,
+    infinite: raw.infinite ?? { best: (raw.tower?.bestCleared ?? 0) > LORE_MAX_FLOOR ? raw.tower!.bestCleared : 0, records: [] },
+    chronicle: raw.chronicle ?? [],
     penalty: raw.penalty ?? null,
     tactic: raw.tactic ?? null,
     operations: { active: (raw.operations?.active ?? []).map(withGifts), reports: (raw.operations?.reports ?? []).map(withItems) },
