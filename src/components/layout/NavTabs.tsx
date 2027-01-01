@@ -22,7 +22,7 @@ export function NavTabs() {
   const locked = !!state.expedition;
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-ink-700 bg-ink-900/95 backdrop-blur sm:sticky sm:top-[53px] sm:bottom-auto sm:border-t-0 sm:border-b">
+    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-ink-700 bg-ink-900/95 backdrop-blur sm:sticky sm:top-[var(--header-h)] sm:bottom-auto sm:border-t-0 sm:border-b">
       <div className="mx-auto flex max-w-6xl overflow-x-auto px-1 pb-[env(safe-area-inset-bottom)]">
         {TABS.map((t) => {
           const active = tab === t.id;
@@ -32,7 +32,7 @@ export function NavTabs() {
               key={t.id}
               disabled={disabled}
               onClick={() => setTab(t.id)}
-              className={`relative flex min-w-[64px] flex-1 flex-col items-center gap-0.5 px-2 py-2 text-[11px] transition sm:flex-row sm:justify-center sm:gap-1.5 sm:text-sm ${
+              className={`relative flex min-w-[64px] flex-1 sm:min-w-fit flex-col items-center gap-0.5 px-2 py-2 text-[11px] transition sm:flex-row sm:justify-center sm:gap-1.5 sm:text-sm ${
                 active ? 'text-cyan-300' : 'text-slate-400 hover:text-slate-200'
               } disabled:opacity-30`}
             >

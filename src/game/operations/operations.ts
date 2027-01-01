@@ -1,3 +1,4 @@
+import { withTitleGold } from '../titles';
 import type { GameState, Gift, GiftItem, Hero, Operation, OperationReport, OperationSnapshot } from '../../types';
 import { DIFFICULTIES } from '../../data/difficulty';
 import { operationById, operationPlace, type OperationBlock, type OperationTemplate } from '../../data/operations';
@@ -10,6 +11,7 @@ import { addLog } from '../jarvis';
 import { clamp, hashString, mulberry32, pick, randRange, type Rng } from '../rng';
 import { chapterIndexOf } from '../towerLore';
 import { COMBAT_TEXT, ELITE_TEXT, FIND_TEXT, REST_TEXT, TRAVEL_TEXT } from './texts';
+import { SANITY, affectSanity, wounded } from '../sanity';
 import { addRewards, bagText, itemCount, scaleRewards, spend } from '../inventory';
 
 export const MAX_ACTIVE_OPERATIONS = 2;
@@ -75,6 +77,7 @@ export function heroOperationError(state: GameState, hero: Hero): string | null 
   if (!hero.alive) return `${hero.name} não está vivo.`;
   const away = awayText(state, hero);
   if (away) return away;
+  if (wounded(hero)) return `${hero.name} se recupera de uma Ferida Grave.`;
   if (hero.task) return `${hero.name} está ocupado com uma tarefa.`;
   if (hero.energy < OPERATION_MIN_ENERGY) return `${hero.name} precisa de energia ≥ ${OPERATION_MIN_ENERGY}.`;
   return null;
@@ -161,6 +164,11 @@ export function operationTimeline(op: Operation, until: number): OpEvent[] {
       const g = gifts[next];
       const up = alive();
       if (!up.length || g.at > end) continue;
+      if (g.item === 'elixir_sanidade') {
+        const calm = up.find((h) => h.heroId === g.targetId);
+        if (calm) push(g.at, 'suprimento', `Um frasco violeta desce até ${calm.name}, que respira fundo (+${SANITY.elixir} de sanidade).`, calm.heroId, g.item);
+        continue;
+      }
       if (g.item === 'pergaminho') {
         guardUntil = g.at + SCROLL_BLOCKS * BLOCK_MS;
         push(g.at, 'suprimento', 'Um pergaminho se abre no ar e cobre o grupo com um escudo azul (−40% de dano por 1 hora).', undefined, g.item);
@@ -268,6 +276,11 @@ export function giftError(state: GameState, opId: string, item: GiftItem, target
   const up = op.heroIds.filter((id) => hp[id] > 0);
   if (!up.length) return 'Não há mais ninguém para receber.';
   if (item === 'pergaminho') return null;
+  if (item === 'elixir_sanidade') {
+    const sane = (id: string) => (state.heroes.find((h) => h.id === id)?.sanity ?? 100) >= 100;
+    if (up.every(sane)) return 'Todos estão com a mente em paz.';
+    return targetId && up.includes(targetId) && !sane(targetId) ? null : 'Escolha um herói abalado.';
+  }
   if (up.every((id) => hp[id] >= 1)) return 'Ninguém está ferido agora.';
   if (item === 'pocao' && !(targetId && up.includes(targetId) && hp[targetId] < 1)) return 'Escolha um herói ferido.';
   return null;
@@ -276,11 +289,12 @@ export function giftError(state: GameState, opId: string, item: GiftItem, target
 /** Envia 1 item do inventário para a operação. */
 export function sendGift(state: GameState, opId: string, item: GiftItem, targetId: string | null = null, now = Date.now()): GameState {
   if (giftError(state, opId, item, targetId, now)) return state;
-  const gift: Gift = { at: now, item, targetId: item === 'pocao' ? targetId : null };
-  const s: GameState = {
+  const gift: Gift = { at: now, item, targetId: item === 'pocao' || item === 'elixir_sanidade' ? targetId : null };
+  let s: GameState = {
     ...spend(state, { [item]: 1 })!,
     operations: { ...state.operations, active: state.operations.active.map((o) => (o.id === opId ? { ...o, gifts: [...o.gifts, gift] } : o)) },
   };
+  if (item === 'elixir_sanidade') s = affectSanity(s, targetId!, SANITY.elixir, now);
   return addLog(s, `${ITEMS[item].name}: presente enviado para a operação.`, 'success', now);
 }
 
@@ -296,7 +310,7 @@ function resolveOne(state: GameState, op: Operation): GameState {
   const survivorIds = op.heroIds.filter((id) => hp[id] > 0);
   const woundedIds = survivorIds.filter((id) => hp[id] < WOUNDED_AT);
   const k = (survivorIds.length / op.heroIds.length) * DIFFICULTIES[op.difficulty].reward;
-  const r = scaleRewards(t.rewards, k);
+  const r = withTitleGold(state, scaleRewards(t.rewards, k));
   let s: GameState = state;
   const heroes = state.heroes.map((h) => {
     if (!survivorIds.includes(h.id)) return h;

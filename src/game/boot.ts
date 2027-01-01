@@ -17,7 +17,7 @@ function formatAway(min: number) {
 
 /** Prepara um save carregado: progresso offline, missões do dia e batalhas interrompidas. */
 export function bootState(raw: Partial<GameState> | null, now = Date.now()): GameState {
-  let s = raw ? normalizeState(raw) : createInitialState(now);
+  let s = raw ? normalizeState(raw, now) : createInitialState(now);
   if (raw && (raw.version ?? 1) < 4) {
     s = addLog(
       s,
@@ -49,6 +49,10 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
     s = addLog(s, 'Atualização 6.0 instalada: a ilha, agora em vista isométrica, virou um Santuário, e as hordas foram para as Masmorras Diárias (aba Torre). Seus recursos estão na aba Inventário. A Câmara de Promoção sobe estrelas com Pedras e Ouro; a de Síntese transfere e infunde. Nas Operações, envie Rações, Poções e Pergaminhos ao vivo. Heróis e monstros ganharam sprites novos. Se o celular travar, mude a Qualidade gráfica na aba Save.', 'system', now);
   }
 
+  if (raw && (raw.version ?? 1) < 8) {
+    s = addLog(s, 'Atualização 7.0 instalada: cada herói agora tem Potencial Oculto, mundo natal e Sanidade; o Lobby tem Patente, Fé, Capitão e uma praça com Fada e Barco Mercador. Na Torre há grade 3×3, doutrinas e andares com objetivo. Nas Masmorras III ou maiores pode surgir um Portal Vermelho. Há um Laboratório de Alquimia na ilha, armas Míticas com nome próprio e títulos. Um dia sem nenhuma missão real ativa a Zona de Penalidade. ATENÇÃO: subir de estrela agora exige vencer uma Prova Solitária, e quem perde morre.', 'system', now);
+  }
+
   // Quem voltou de uma Operação no meio da ausência descansa na ilha pelo resto do tempo.
   const summary = { minutes: 0, meals: 0, levelUps: 0, spells: 0, finished: 0 };
   const stops = s.operations.active.map((o) => o.endsAt).filter((t) => t <= now).sort((a, b) => a - b);
@@ -71,7 +75,7 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
     const party = s.heroes.filter((h) => awayReason(s, h.id) === 'torre');
     const r = simulateBattle(party, s.expedition.floor, s.expedition.seed, battleOptionsFor(s, s.expedition.heroIds));
     const outcome = r.phase === 'victory' ? 'victory' : r.phase === 'defeat' ? 'defeat' : 'fled';
-    s = resolveBattle(s, outcome, r.deadIds, true, now, r.lowHpIds);
+    s = resolveBattle(s, outcome, r.deadIds, true, now, r.lowHpIds, r.limitBreaks, r.clutchIds);
   }
 
   return worldTick(s, now);

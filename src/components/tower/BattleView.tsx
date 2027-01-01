@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
 import { BattleEngine, ORDERS, type OrderKind } from '../../game/battle/engine';
 import { SCAR_HP } from '../../game/feats';
-import { dungeonName } from '../../data/dungeons';
+import { battleTitle } from '../../game/promotionTrial';
 import { battleOptionsFor } from '../../game/battleOptions';
 import { ARENA_H, ARENA_SCALE, ARENA_W, DungeonRenderer } from '../../render/dungeon';
 import { RARITY_INFO } from '../../data/heroData';
@@ -33,16 +33,22 @@ export function BattleView() {
   const [phase, setPhase] = useState('advance');
   const [confirmFlee, setConfirmFlee] = useState(false);
   const [orderCd, setOrderCd] = useState(0);
+  /** Escolhendo quem a ordem Proteger vai cobrir. */
+  const [choosing, setChoosing] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const rebels = useRef<string[]>([]);
 
   if (!engineRef.current) {
     const party = exp.heroIds.map((id) => state.heroes.find((h) => h.id === id)!).filter(Boolean);
-    engineRef.current = new BattleEngine(party, exp.floor, exp.seed, battleOptionsFor(state, exp.heroIds));
+    const opts = battleOptionsFor(state, exp.heroIds);
+    rebels.current = opts.disobey ?? [];
+    engineRef.current = new BattleEngine(party, exp.floor, exp.seed, opts);
   }
 
   useEffect(() => {
     const eng = engineRef.current!;
     const ctx = canvasRef.current!.getContext('2d')!;
-    const renderer = new DungeonRenderer(eng, stateRef.current.settings.graphics, exp.dungeon && dungeonName(exp.dungeon));
+    const renderer = new DungeonRenderer(eng, stateRef.current.settings.graphics, exp.redPortal ? 'PORTAL VERMELHO: NÃO HÁ SAÍDA' : battleTitle(exp), !!exp.trial, !!exp.redPortal);
     let raf = 0;
     let last = performance.now();
     let endT = 0;
@@ -71,7 +77,7 @@ export function BattleView() {
         if (endT > (eng.phase === 'fled' ? 1.2 : END_DELAY) && !resolved.current) {
           resolved.current = true;
           const outcome = eng.phase === 'victory' ? 'victory' : eng.phase === 'defeat' ? 'defeat' : 'fled';
-          dispatch({ type: 'RESOLVE_EXPEDITION', outcome, deadIds: eng.deadHeroIds, lowHpIds: eng.lowHpHeroIds(SCAR_HP) });
+          dispatch({ type: 'RESOLVE_EXPEDITION', outcome, deadIds: eng.deadHeroIds, lowHpIds: eng.lowHpHeroIds(SCAR_HP), limitBreaks: eng.limitBreaks, clutchIds: eng.clutchHeroIds });
           return;
         }
       }
@@ -87,11 +93,16 @@ export function BattleView() {
     setSpeed(s);
   };
 
-  const giveOrder = (k: OrderKind) => {
+  const giveOrder = (k: OrderKind, targetId?: string) => {
     if (state.master.energy < 1) return;
-    if (engineRef.current?.order(k)) {
+    setRefused(false);
+    if (k === 'protect' && !targetId) return setChoosing(!choosing);
+    setChoosing(false);
+    const ok = engineRef.current?.order(k, targetId);
+    if (k === 'protect' && !ok) setRefused(true);
+    if (ok) {
       dispatch({ type: 'SPEND_MASTER_ENERGY' });
-      setOrderCd(engineRef.current.orderCd);
+      setOrderCd(engineRef.current!.orderCd);
     }
   };
 
@@ -101,11 +112,11 @@ export function BattleView() {
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-black">
       <div className="flex items-center gap-2 border-b border-ink-700 bg-ink-950 px-3 py-2">
-        <span className="font-mono text-sm text-fuchsia-300">♜ {exp.dungeon ? dungeonName(exp.dungeon) : `Torre · Andar ${exp.floor}`}</span>
-        <span className="hidden text-xs text-slate-500 sm:inline">{exp.dungeon ? 'Sem morte permanente' : 'Morte permanente ativa'}</span>
+        <span className={`font-mono text-sm ${exp.redPortal ? 'text-red-400' : 'text-fuchsia-300'}`}>♜ {exp.redPortal ? 'Portal Vermelho · ' : ''}{battleTitle(exp) ?? `Torre · Andar ${exp.floor}`}</span>
+        <span className="hidden text-xs text-slate-500 sm:inline">{exp.redPortal ? 'Sem volta, mas sem morte permanente' : exp.dungeon ? 'Sem morte permanente' : 'Morte permanente ativa'}</span>
         <div className="ml-auto flex gap-2">
           <button className="btn px-2 py-1 font-mono text-xs" onClick={toggleSpeed} disabled={done}>{speed}x</button>
-          {confirmFlee ? (
+          {exp.redPortal ? <span className="chip border-red-500/50 text-red-300">Saída selada</span> : confirmFlee ? (
             <>
               <button className="btn btn-danger px-2 py-1 text-xs" onClick={() => engineRef.current?.flee()}>Confirmar recuo</button>
               <button className="btn px-2 py-1 text-xs" onClick={() => setConfirmFlee(false)}>Continuar</button>
@@ -120,22 +131,25 @@ export function BattleView() {
         <canvas ref={canvasRef} width={ARENA_W * ARENA_SCALE} height={ARENA_H * ARENA_SCALE} className="pixel max-h-full w-full max-w-[1100px] rounded-lg border border-ink-700 object-contain" style={{ aspectRatio: `${ARENA_W}/${ARENA_H}` }} />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-ink-700 bg-ink-900 px-3 py-2">
+      {exp.redPortal ? <p className="border-t border-red-900 bg-red-950/40 px-3 py-2 text-xs text-red-200">A voz do Mestre não atravessa o Portal Vermelho. O grupo luta sozinho.</p> : <div className="flex flex-wrap items-center gap-2 border-t border-ink-700 bg-ink-900 px-3 py-2">
         <span className="font-mono text-xs text-yellow-300" title="Ganhe Energia do Mestre cumprindo missões pessoais e o quadro do Jarvis"><Icon name="bolt" /> {state.master.energy} · Ordem do Mestre</span>
-        {(Object.keys(ORDERS) as OrderKind[]).map((k) => (
+        {(Object.keys(ORDERS) as OrderKind[]).filter((k) => k !== 'protect' || exp.heroIds.length > 1).map((k) => (
           <button
             key={k}
-            className="btn px-2 py-1 text-xs"
+            className="btn min-h-10 px-2 py-1 text-xs"
             style={{ borderColor: ORDERS[k].color + '99', color: ORDERS[k].color }}
             disabled={done || state.master.energy < 1 || orderCd > 0}
             title={ORDERS[k].desc}
+            aria-pressed={k === 'protect' ? choosing : undefined}
             onClick={() => giveOrder(k)}
           >
             {ORDERS[k].name}
           </button>
         ))}
+        {choosing && !done && <span className="text-xs text-cyan-200">Toque em quem deve ser protegido.</span>}
+        {refused && !done && <span className="text-xs text-amber-300">Não há outro herói de frente para cobrir.</span>}
         {orderCd > 0 && !done && <span className="font-mono text-[11px] text-slate-500">recarga {orderCd.toFixed(1)}s</span>}
-      </div>
+      </div>}
 
       <div className="flex gap-2 overflow-x-auto border-t border-ink-700 bg-ink-950 px-3 py-2">
         {hud.map((u) => {
@@ -143,7 +157,7 @@ export function BattleView() {
           if (!h) return null;
           const pct = (u.hp / u.max) * 100;
           return (
-            <div key={u.id} className={`flex min-w-[140px] flex-1 items-center gap-2 rounded-lg border bg-ink-900 px-2 py-1 ${u.dead ? 'border-red-900 opacity-60' : 'border-ink-700'}`}>
+            <button key={u.id} disabled={!choosing || u.dead || done} onClick={() => giveOrder('protect', u.id)} className={`flex min-w-[140px] flex-1 items-center gap-2 rounded-lg border bg-ink-900 px-2 py-1 text-left ${u.dead ? 'border-red-900 opacity-60' : choosing ? 'border-cyan-400' : 'border-ink-700'}`}>
               <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} scale={1} gray={u.dead} />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-xs" style={{ color: u.dead ? '#f87171' : RARITY_INFO[h.rarity].color }}>
@@ -152,9 +166,9 @@ export function BattleView() {
                 <div className="h-1.5 overflow-hidden rounded bg-ink-950">
                   <div className="h-full transition-[width]" style={{ width: `${pct}%`, background: pct > 50 ? '#22c55e' : pct > 25 ? '#facc15' : '#ef4444' }} />
                 </div>
-                <div className="font-mono text-[10px] text-slate-500">{Math.ceil(u.hp)}/{Math.round(u.max)}</div>
+                <div className="font-mono text-[10px] text-slate-500">{Math.ceil(u.hp)}/{Math.round(u.max)}{rebels.current.includes(u.id) && <span className="text-rose-300" title="Não aceita este Capitão: ignora doutrina e ordens nesta batalha"> · desobedece</span>}</div>
               </div>
-            </div>
+            </button>
           );
         })}
       </div>

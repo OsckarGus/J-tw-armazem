@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Hero } from '../../types';
+import type { BattlePlan, Hero } from '../../types';
 import { DUNGEONS, DUNGEON_RUNS_PER_DAY, TIER_NAME, type DungeonDef, type DungeonId } from '../../data/dungeons';
 import { MONSTERS, type MonsterKind } from '../../data/monsters';
 import { battleOptionsFor } from '../../game/battleOptions';
-import { dungeonConfig, dungeonError, dungeonRewards, dungeonRuns, tierUnlocked } from '../../game/dungeons';
+import { RED_PORTAL, dungeonConfig, dungeonError, dungeonRewards, dungeonRuns, tierUnlocked } from '../../game/dungeons';
 import { MAX_PARTY } from '../../game/tower';
 import { CHAPTERS } from '../../game/towerLore';
 import { ARENA_H, ARENA_W, BIOMES, BiomeScenery } from '../../render/biomes';
@@ -48,7 +48,7 @@ function DungeonCard({ d, active, onPick }: { d: DungeonDef; active: boolean; on
 }
 
 /** Masmorras Diárias: três entradas por dia em cada uma, sem morte permanente. */
-export function DungeonsPanel({ heroes, party, onToggle }: { heroes: Hero[]; party: string[]; onToggle: (id: string) => void }) {
+export function DungeonsPanel({ heroes, party, plan, onToggle }: { heroes: Hero[]; party: string[]; plan: BattlePlan; onToggle: (id: string) => void }) {
   const { state, dispatch } = useGame();
   const [id, setId] = useState<DungeonId>('minas_minerio');
   const [tier, setTier] = useState(1);
@@ -57,7 +57,7 @@ export function DungeonsPanel({ heroes, party, onToggle }: { heroes: Hero[]; par
   const config = dungeonConfig(id, tier);
   const rewards = dungeonRewards(state, id, tier);
   const members = party.map((hid) => state.heroes.find((h) => h.id === hid)).filter((h): h is Hero => !!h);
-  const forecast = useForecast(members, config.floor, { ...battleOptionsFor(state, party, undefined), config });
+  const forecast = useForecast(members, config.floor, { ...battleOptionsFor(state, party, undefined, plan), config });
   const error = dungeonError(state, id, tier, party);
   const names = [...new Set(config.waves.flat())].map((k) => MONSTERS[k].name).join(', ');
 
@@ -115,11 +115,14 @@ export function DungeonsPanel({ heroes, party, onToggle }: { heroes: Hero[]; par
           <button
             className="btn btn-gold ml-auto min-h-10"
             disabled={!!error}
-            onClick={() => dispatch({ type: 'START_DUNGEON', id, tier, heroIds: party })}
+            onClick={() => dispatch({ type: 'START_DUNGEON', id, tier, heroIds: party, plan })}
           >
             Entrar na masmorra
           </button>
         </div>
+        {tier >= RED_PORTAL.minTier && (
+          <p className="mt-2 text-xs text-red-300">{Math.round(RED_PORTAL.chance * 100)}% de chance de Portal Vermelho: sem recuo, sem Ordens e com o chefe do capítulo no fim, mas com itens ×{String(RED_PORTAL.drops).replace('.', ',')} e 1 Minério Mítico. Quem cai fica 24 h fora.</p>
+        )}
         {error && party.length > 0 && <p className="mt-1.5 text-right text-xs text-amber-300">{error}</p>}
         {picking && <div className="mt-3"><PartyPicker heroes={heroes} party={party} onToggle={onToggle} /></div>}
       </div>

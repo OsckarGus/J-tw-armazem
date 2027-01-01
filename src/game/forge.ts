@@ -4,6 +4,7 @@ import { FORGE_UNLOCK_FLOOR, RECIPES, recipeById, type Recipe } from '../data/fo
 import { addRewards, canSpend, spend } from './inventory';
 import { addLog } from './jarvis';
 import { awayText } from './availability';
+import { itemName, validateWeaponName } from './mythic';
 import { uid } from './rng';
 import { QUALITIES, QUALITY_NAME, applyQuality, qualityFromStrikes, qualityRank, stripQuality, type StrikeResult } from './forgeQuality';
 
@@ -17,33 +18,36 @@ export const canUse = (hero: Hero, item: { classes?: string[] }) => !item.classe
  * Encomenda um item: paga os materiais agora; o ferreiro trabalha na Forja até concluir.
  * A qualidade vem pronta do minigame (UI), como o `roll` da Síntese: aqui nada é sorteado.
  */
-export function startForgeJob(state: GameState, recipeId: string, forHeroId: string | null = null, quality: ItemQuality = 'comum', now = Date.now()): GameState {
+export function startForgeJob(state: GameState, recipeId: string, forHeroId: string | null = null, quality: ItemQuality = 'comum', now = Date.now(), mythicName?: string): GameState {
   const r = recipeById(recipeId);
-  const paid = r && spend(state, r.cost);
+  // Mítica só nasce de uma Lendária (3 perfeitos) com 1 Minério Mítico e um nome válido
+  const mythic = mythicName !== undefined;
+  if (mythic ? quality !== 'lendaria' || !!validateWeaponName(mythicName) : quality === 'mitica') return state;
+  const paid = r && spend(state, mythic ? { ...r.cost, minerio_mitico: 1 } : r.cost);
   if (!paid || state.forge.job || !forgeUnlocked(state)) return state;
   const s: GameState = {
     ...paid,
-    forge: { ...state.forge, job: { recipeId, progress: 0, forHeroId, quality } },
+    forge: { ...state.forge, job: { recipeId, progress: 0, forHeroId, quality: mythic ? 'mitica' : quality, ...(mythic ? { customName: mythicName.trim() } : {}) } },
   };
   const hasSmith = state.heroes.some((h) => h.alive && h.task?.building === 'forge');
-  return addLog(s, `Encomenda na Forja: ${r.name} (${QUALITY_NAME[quality]}).${hasSmith ? '' : ' Designe um herói para a Forja para começar.'}`, 'info', now);
+  return addLog(s, `Encomenda na Forja: ${mythic ? `${mythicName.trim()}, ` : ''}${r.name} (${QUALITY_NAME[mythic ? 'mitica' : quality]}).${hasSmith ? '' : ' Designe um herói para a Forja para começar.'}`, 'info', now);
 }
 
-/** Cancela devolvendo metade dos materiais (o resto se perdeu na fornalha). */
+/** Cancela devolvendo metade dos materiais (o resto se perdeu na fornalha). O Minério Mítico volta inteiro. */
 export function cancelForgeJob(state: GameState): GameState {
   const job = state.forge.job;
   const r = job && recipeById(job.recipeId);
   if (!r) return state;
   const { gold, minerio_ferro, minerio_cristal } = r.cost;
-  const half = { gold: Math.floor(gold / 2), items: { minerio_ferro: Math.floor(minerio_ferro / 2), minerio_cristal: Math.floor(minerio_cristal / 2) } };
+  const half = { gold: Math.floor(gold / 2), items: { minerio_ferro: Math.floor(minerio_ferro / 2), minerio_cristal: Math.floor(minerio_cristal / 2), ...(job.quality === 'mitica' ? { minerio_mitico: 1 } : {}) } };
   return {
     ...addRewards(state, half),
     forge: { ...state.forge, job: null },
   };
 }
 
-export function makeItem(r: Recipe, quality: ItemQuality = 'comum'): EquipItem {
-  return { id: uid('it'), name: r.name, bonus: applyQuality(r.bonus, quality), style: r.style, slot: r.slot, classes: r.classes, quality, upgrades: 0 };
+export function makeItem(r: Recipe, quality: ItemQuality = 'comum', customName?: string): EquipItem {
+  return { id: uid('it'), name: r.name, bonus: applyQuality(r.bonus, quality), style: r.style, slot: r.slot, classes: r.classes, quality, upgrades: 0, ...(customName ? { customName, victories: 0, passives: [] } : {}) };
 }
 
 /** Chamado pela simulação com os minutos de trabalho do(s) ferreiro(s). */
@@ -55,9 +59,9 @@ export function advanceForge(state: GameState, work: number, now: number): GameS
   const progress = job.progress + work;
   if (progress < r.work) return { ...state, forge: { ...state.forge, job: { ...job, progress } } };
 
-  const item = makeItem(r, job.quality);
+  const item = makeItem(r, job.quality, job.customName);
   let s: GameState = { ...state, forge: { job: null, crafted: state.forge.crafted + 1 }, items: [...state.items, item] };
-  s = addLog(s, `A Forja terminou: ${r.name} (${QUALITY_NAME[item.quality!]})!`, 'success', now);
+  s = addLog(s, `A Forja terminou: ${itemName(item)} (${QUALITY_NAME[item.quality!]})!`, 'success', now);
   const target = s.heroes.find((h) => h.id === job.forHeroId && h.alive);
   if (target && canUse(target, item)) s = equipItem(s, target.id, item.id!, now);
   return s;
@@ -73,14 +77,14 @@ export function equipItem(state: GameState, heroId: string, itemId: string, now 
   if (old.id) items.push(old);
   const next = { ...hero, equipment: { ...hero.equipment, [item.slot]: item } };
   // trocar e recolocar o mesmo item não repete o feito
-  const feat = { at: now, kind: 'lendaria' as const, text: `Recebeu ${item.name}, obra Lendária da Forja.` };
-  const isNew = item.quality === 'lendaria' && !hero.feats.some((f) => f.kind === feat.kind && f.text === feat.text);
+  const feat = { at: now, kind: 'lendaria' as const, text: `Recebeu ${itemName(item)}, obra ${item.quality === 'mitica' ? 'Mítica' : 'Lendária'} da Forja.` };
+  const isNew = (item.quality === 'lendaria' || item.quality === 'mitica') && !hero.feats.some((f) => f.kind === feat.kind && f.text === feat.text);
   const s = {
     ...state,
     items,
     heroes: state.heroes.map((h) => (h.id === heroId ? (isNew ? addFeat(next, feat) : next) : h)),
   };
-  return addLog(s, `${hero.name} equipou ${item.name}.`, 'info', now);
+  return addLog(s, `${hero.name} equipou ${itemName(item)}.`, 'info', now);
 }
 
 export const MAX_UPGRADES = 3;
@@ -103,7 +107,7 @@ export function upgradeError(state: GameState, itemId: string): string | null {
   const found = forgedItems(state).find((f) => f.item.id === itemId);
   if (!found) return 'Item não encontrado.';
   const { item, hero } = found;
-  if (item.quality === 'lendaria') return 'Já é Lendária.';
+  if (item.quality === 'lendaria' || item.quality === 'mitica') return `Já é ${QUALITY_NAME[item.quality]}.`;
   if ((item.upgrades ?? 0) >= MAX_UPGRADES) return `Limite de ${MAX_UPGRADES} aprimoramentos.`;
   const away = hero && awayText(state, hero);
   if (away) return away;

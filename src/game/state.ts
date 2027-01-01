@@ -1,17 +1,22 @@
-import type { EquipItem, GameState, Operation, OperationReport, Pillar } from '../types';
+import { dayKey } from './missions';
+import type { EquipItem, GameState, Hero, Operation, OperationReport, Pillar } from '../types';
 import { PILLARS } from '../data/pillars';
 import { migrateCodex } from './codex';
 import { featsFromHistory } from './feats';
-import { baseLevelCap } from './heroes';
+import { initialLobby, lobbyFromHistory } from './lobby';
+import { heroLevelCap } from './heroes';
+import { homeWorldOf, rollPotential } from './potential';
 import { addItems, emptyInventory, legacyRewardsToItems } from './inventory';
+import { REVEAL_LEVEL } from '../data/potential';
 import { DEFAULT_DIFFICULTY } from '../data/difficulty';
 
 /**
  * v1 = 1.1–1.4; v2 = V2.1 (Códice); v3 = V2.2 (Síntese, Forja, Laços); v4 = V3.0 (7★, dificuldade, Arco 2, invasões, Disciplina, Maestria);
  * v5 = V4.0 (sprites HD, iluminação, ilha 480×360, Mão do Mestre, forja com qualidade);
  * v6 = V5.0 (operações longas, táticas antes do chefe, cicatrizes e feitos);
- * v7 = V6.0 (inventário, masmorras diárias, câmaras separadas, presentes, ilha isométrica). */
-export const SAVE_VERSION = 7;
+ * v7 = V6.0 (inventário, masmorras diárias, câmaras separadas, presentes, ilha isométrica);
+ * v8 = V7.0 (potencial, sanidade, lobby, formação, provas, ofícios, portal vermelho, penalidade, míticos, títulos). */
+export const SAVE_VERSION = 8;
 
 const zeroAttrs = (): Record<Pillar, number> =>
   Object.fromEntries(PILLARS.map((p) => [p, 0])) as Record<Pillar, number>;
@@ -52,7 +57,9 @@ export function createInitialState(now = Date.now()): GameState {
     bonds: {},
     settings: { difficulty: DEFAULT_DIFFICULTY, graphics: 'alto' },
     powers: { lastUsed: {} },
+    lobby: initialLobby(),
     dungeons: { day: '', runs: {}, best: {} },
+    penalty: null,
     discipline: { log: {}, names: {}, lastClosedDay: null, monthsClosed: [] },
     tactic: null,
     operations: { active: [], reports: [] },
@@ -82,6 +89,18 @@ export function validateSave(data: unknown): string | null {
 /** Itens forjados antes da V4.0 viram Comuns; itens iniciais (sem `id`) ficam como estão. */
 const withQuality = (i: EquipItem): EquipItem => (i?.id ? { ...i, quality: i.quality ?? 'comum', upgrades: i.upgrades ?? 0 } : i);
 
+/** Heróis de antes da V7.0 recebem Potencial e mundo natal pelo próprio id. */
+function withPotential(h: Hero): Pick<Hero, 'potential' | 'potentialRevealed' | 'homeWorld' | 'memories' | 'hiddenPassives'> {
+  const promotedOnce = (h.feats ?? []).some((f) => f.kind === 'promovido');
+  return {
+    potential: h.potential ?? rollPotential(h.id),
+    potentialRevealed: h.potentialRevealed ?? (promotedOnce || h.level >= REVEAL_LEVEL),
+    homeWorld: h.homeWorld ?? homeWorldOf(h.id),
+    memories: h.memories ?? 0,
+    hiddenPassives: h.hiddenPassives ?? [],
+  };
+}
+
 /** Relatórios até a v6 guardavam cada recurso solto na recompensa. */
 const withItems = (r: OperationReport): OperationReport =>
   r.rewards.items ? r : { ...r, rewards: { gold: r.rewards.gold, gems: 0, xp: r.rewards.xp, items: legacyRewardsToItems(r.rewards as unknown as Record<string, unknown>) } };
@@ -93,7 +112,7 @@ function withGifts(op: Operation & { supplies?: { at: number }[] }): Operation {
 }
 
 /** Mescla o save carregado com os padrões, preenchendo campos que faltarem (saves antigos). */
-export function normalizeState(raw: Partial<GameState>): GameState {
+export function normalizeState(raw: Partial<GameState>, now = Date.now()): GameState {
   const base = createInitialState(raw.createdAt ?? Date.now());
   const s: GameState = {
     ...base,
@@ -119,26 +138,33 @@ export function normalizeState(raw: Partial<GameState>): GameState {
     log: raw.log ?? [],
     heroes: (raw.heroes ?? []).map((h) => ({
       ...h,
+      ...withPotential(h),
       floorsSurvived: h.floorsSurvived ?? [],
       skills: h.skills ?? [],
       marks: h.marks ?? [],
       infusions: h.infusions ?? 0,
+      sanity: h.sanity ?? 80,
+      titles: h.titles ?? { unlocked: [], equipped: null },
       scars: h.scars ?? [],
       feats: h.feats ?? featsFromHistory(h),
       // Saves antigos: o teto nunca fica abaixo do nível já alcançado.
       // V3.0: tetos novos por estrela; nunca abaixo do nível atual nem do teto antigo.
-      levelCap: Math.max(baseLevelCap(h.rarity), h.level, h.levelCap ?? 0),
+      levelCap: Math.max(heroLevelCap({ rarity: h.rarity, potential: withPotential(h).potential }), h.level, h.levelCap ?? 0),
       equipment: { ...h.equipment, weapon: withQuality(h.equipment?.weapon), armor: withQuality(h.equipment?.armor), relic: h.equipment?.relic ?? null },
     })),
     personalMissions: raw.personalMissions ?? [],
     relics: raw.relics ?? [],
     items: (raw.items ?? []).map(withQuality),
     forge: { ...base.forge, ...raw.forge, job: raw.forge?.job ? { ...raw.forge.job, quality: raw.forge.job.quality ?? 'comum' } : null },
+    ...(raw.alchemy ? { alchemy: raw.alchemy } : {}),
     bonds: raw.bonds ?? {},
     settings: { ...base.settings, ...raw.settings },
     powers: { ...base.powers, ...raw.powers, lastUsed: { ...raw.powers?.lastUsed } },
+    lobby: raw.lobby ? { ...base.lobby, ...raw.lobby } : lobbyFromHistory(raw.tower?.bestCleared ?? 0, raw.memorial ?? [], now),
     dungeons: { ...base.dungeons, ...raw.dungeons },
-    discipline: { ...base.discipline, ...raw.discipline },
+    // Quem já jogava começa a contar os dias sem penalidade a partir de agora
+    discipline: { ...base.discipline, ...raw.discipline, ...(raw.discipline?.lastClosedDay ? { penaltySince: raw.discipline.penaltySince ?? dayKey(now) } : {}) },
+    penalty: raw.penalty ?? null,
     tactic: raw.tactic ?? null,
     operations: { active: (raw.operations?.active ?? []).map(withGifts), reports: (raw.operations?.reports ?? []).map(withItems) },
     memorial: raw.memorial ?? [],

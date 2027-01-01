@@ -1,14 +1,19 @@
 import { useMemo, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
+import { FLOOR_MODES, MODE_INFO } from '../../data/floorModes';
 import { DungeonsPanel } from '../dungeons/DungeonsPanel';
-import { PartyPicker, power } from './PartyPicker';
+import { PartyPicker } from './PartyPicker';
+import { heroPower as power } from '../../game/heroes';
 import { forecastColor, useForecast } from './useForecast';
+import { withTitleGold } from '../../game/titles';
 import { MAX_PARTY, MIN_ENERGY, canJoin, floorRewards, floorScale, floorThreat, upgradeTarget } from '../../game/tower';
 import { BUILDING_INFO } from '../../game/simulation';
 import { battleOptionsFor } from '../../game/battleOptions';
 import { LORE_MAX_FLOOR, chapterOf, isBossFloor, loreFor } from '../../game/towerLore';
 import { BIOMES } from '../../render/biomes';
-import type { Hero } from '../../types';
+import type { BattlePlan, Hero } from '../../types';
+import { arrange } from '../../game/formation';
+import { FormationGrid } from './FormationGrid';
 import { OperationsPanel } from '../operations/OperationsPanel';
 import { tacticFor } from '../../game/tactics/tactics';
 import { TacticPanel } from '../tactics/TacticPanel';
@@ -21,18 +26,22 @@ export function TowerView() {
   const { unlocked, bestCleared } = state.tower;
   const [floor, setFloor] = useState(Math.min(unlocked, bestCleared + 1));
   const [party, setParty] = useState<string[]>([]);
+  const [draft, setDraft] = useState<BattlePlan>({ ...state.lastOrders, formation: state.lastFormation });
 
   const alive = useMemo(() => state.heroes.filter((h) => h.alive).sort((a, b) => power(b) - power(a)), [state.heroes]);
   const first = floor > bestCleared;
-  const rewards = floorRewards(floor, first, state.settings.difficulty);
+  const rewards = withTitleGold(state, floorRewards(floor, first, state.settings.difficulty));
   const partyHeroes = party.map((id) => state.heroes.find((h) => h.id === id)).filter((h): h is Hero => !!h);
-  const forecast = useForecast(partyHeroes, floor, battleOptionsFor(state, party, tacticFor(state, floor, party)));
+  // a grade guarda a casa de quem já passou por ela; para a batalha vai só o grupo atual
+  const plan: BattlePlan = { ...draft, formation: draft.formation && arrange(partyHeroes, draft.formation) };
+  const mode = FLOOR_MODES[floor];
+  const forecast = useForecast(partyHeroes, floor, { ...battleOptionsFor(state, party, tacticFor(state, floor, party), plan), ...(mode ? { mode } : {}) });
 
   const toggle = (id: string) =>
     setParty((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < MAX_PARTY ? [...p, id] : p));
 
   const start = () => {
-    dispatch({ type: 'START_EXPEDITION', floor, heroIds: party });
+    dispatch({ type: 'START_EXPEDITION', floor, heroIds: party, plan });
     setParty([]);
   };
 
@@ -55,6 +64,7 @@ export function TowerView() {
               >
                 <span className="min-w-0">
                   <span className="font-mono">{isBossFloor(f) ? '☠' : '♜'} Andar {f}</span>
+                  {FLOOR_MODES[f] && <span className="ml-1.5 text-[11px] text-cyan-300">{MODE_INFO[FLOOR_MODES[f]].name}</span>}
                   {f % 5 === 1 && f <= LORE_MAX_FLOOR && <span className="block truncate text-[10px] text-slate-500">{chapterOf(f).title}</span>}
                 </span>
                 <span className="text-xs">{locked ? '🔒' : cleared ? <span className="text-emerald-400">✓</span> : <span className="text-amber-300">novo</span>}</span>
@@ -79,6 +89,7 @@ export function TowerView() {
                 {state.codex.entries[floor] && loreFor(floor) && <span className="text-slate-400">: {loreFor(floor)!.title}</span>}
               </h1>
               <p className="text-sm text-slate-400">{floorThreat(floor)}</p>
+              {mode && <p className="mt-1 max-w-xl text-xs text-cyan-200"><b>{MODE_INFO[mode].name}.</b> {MODE_INFO[mode].desc}</p>}
               {isBossFloor(floor) && floor <= LORE_MAX_FLOOR && <p className="mt-1 text-xs text-red-300">☠ {chapterOf(floor).bossDesc}</p>}
             </div>
             <div className="text-right font-mono text-xs">
@@ -96,7 +107,7 @@ export function TowerView() {
           <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-xs">
             <span className="chip py-1 text-amber-300"><Icon name="gold" /> {rewards.gold}</span>
             {rewards.gems > 0 && <span className="chip py-1 text-fuchsia-300"><Icon name="gem" /> {rewards.gems}</span>}
-            <ItemChips bag={rewards.items} />
+            <ItemChips bag={mode === 'extracao' ? { ...rewards.items, pedra_promocao: 1 } : rewards.items} />
             <span className="chip py-1 text-cyan-300">XP {rewards.xp}</span>
             {first && <span className="chip py-1 text-emerald-300">1ª vitória: {BUILDING_INFO[upgradeTarget(floor)].name} +1 nível</span>}
           </div>
@@ -113,11 +124,12 @@ export function TowerView() {
             </button>
           </div>
           {alive.length === 0 && <p className="text-sm text-slate-500">Nenhum herói vivo. Invoque heróis no Altar.</p>}
+          {partyHeroes.length > 0 && <div className="mb-3"><FormationGrid heroes={partyHeroes} plan={draft} onChange={setDraft} onRemove={toggle} /></div>}
           <PartyPicker heroes={alive} party={party} onToggle={toggle} />
           <p className="mt-2 text-[11px] text-slate-500">Requisitos: vivo, livre (sem tarefa) e energia ≥ {MIN_ENERGY}.</p>
         </div>
         {isBossFloor(floor) && <TacticPanel floor={floor} heroes={partyHeroes} onRestore={(f, ids) => { setFloor(f); setParty(ids.filter((id) => alive.some((h) => h.id === id && !canJoin(h, state)))); }} />}
-        <DungeonsPanel heroes={alive} party={party} onToggle={toggle} />
+        <DungeonsPanel heroes={alive} party={party} plan={plan} onToggle={toggle} />
         <OperationsPanel />
       </section>
     </div>

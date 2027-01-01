@@ -1,10 +1,16 @@
-import type { Hero, TacticResult } from '../../types';
+import { CLUTCH_HP } from '../titles';
+import type { BattleRules, DoctrineId, Formation, Hero, LimitBreak, TacticResult } from '../../types';
 import { CLASS_INFO } from '../../data/heroData';
 import { BOSSES, CHAPTER_BOSS_MULT, ELITE_MULT, MONSTERS, type BossKind, type MonsterKind } from '../../data/monsters';
 import { SKILLS, type SkillDef } from '../../data/skills';
-import { effectiveStats, hasTrait, traitAdd } from '../heroes';
+import { critBonus, effectiveStats, hasTrait } from '../heroes';
 import { floorConfig, type FloorConfig } from '../tower';
 import { mulberry32, randRange, type Rng } from '../rng';
+import { HESITATE_CHANCE, PANIC_FLEE_HP } from '../sanity';
+import { CAPTAIN_BONUS } from '../lobby';
+import type { FloorMode } from '../../data/floorModes';
+import { AMBUSH, CASTER_GUARD, LANE_Y, PHALANX, PINCER, ROW_X, SHIELD_DEF, autoFormation, isAutoFormation } from '../formation';
+import { limitSkill } from '../limitBreak';
 import { bossAct } from './bossAi';
 import { SCAR_HP } from '../feats';
 import { DIFFICULTIES, ENEMY_BASE, type Difficulty } from '../../data/difficulty';
@@ -64,6 +70,14 @@ export interface Unit {
   reflect: number;
   /** Menor fração de vida na batalha (cicatrizes). */
   minHpRatio: number;
+  /** Protegido da Escolta: luta do lado do grupo, mas não é um herói. */
+  ally?: boolean;
+  /** Casa na grade tática (heróis). */
+  cell?: Formation[string];
+  /** Regra de recuo ativa: fica na Retaguarda até se recuperar. */
+  retreating?: boolean;
+  /** Já tentou a Quebra de Limite nesta batalha. */
+  limitTried?: boolean;
 }
 
 export type BattleEvent =
@@ -76,14 +90,21 @@ export type BattleEvent =
   | { type: 'wave'; index: number; total: number; boss: boolean; elite?: boolean }
   | { type: 'bossSkill'; unit: Unit; name: string; color: string }
   | { type: 'phase'; unit: Unit }
+  | { type: 'hesitate'; unit: Unit }
+  | { type: 'artifact'; x: number; y: number }
+  | { type: 'collapse' }
+  | { type: 'rockfall'; x: number; y: number }
+  | { type: 'limitBreak'; unit: Unit; skill: SkillDef | null }
   | { type: 'order'; kind: OrderKind; name: string }
   | { type: 'end'; phase: Phase };
 
-export type OrderKind = 'focus' | 'defend' | 'heal';
+export type OrderKind = 'focus' | 'defend' | 'heal' | 'advance' | 'protect';
 export const ORDERS: Record<OrderKind, { name: string; desc: string; color: string }> = {
   focus: { name: 'Focar no Chefe', desc: 'Todos atacam o inimigo mais forte por 8 s (+20% de dano nele).', color: '#f97316' },
   defend: { name: 'Postura Defensiva Total', desc: 'Grupo recebe metade do dano por 6 s.', color: '#60a5fa' },
   heal: { name: 'Pulso de Cura', desc: 'Cura 30% da vida de todos e remove venenos.', color: '#4ade80' },
+  advance: { name: 'Avançar!', desc: 'Todos com +20% de ATQ e de velocidade por 6 s.', color: '#facc15' },
+  protect: { name: 'Proteger', desc: 'Escolha um herói: o tanque mais próximo atrai os inimigos por 6 s.', color: '#22d3ee' },
 };
 export const ORDER_COOLDOWN = 4;
 
@@ -100,6 +121,24 @@ export interface BattleOptions {
   tactic?: TacticResult;
   /** Andar pronto (Masmorras Diárias); sem ele, vale o `floorConfig` do andar. */
   config?: FloorConfig;
+  /** Sanidade de cada herói: abaixo de 25, ele pode hesitar na hora de atacar. */
+  sanity?: Record<string, number>;
+  /** Capitão de Campo no grupo: +5% ATQ e DEF para todos. */
+  captain?: boolean;
+  /** Heróis que ignoram doutrina e Ordens de Voz nesta batalha. */
+  disobey?: string[];
+  /** Grade 3×3. Ausente (ou igual à automática) = posição clássica. */
+  formation?: Formation;
+  doctrine?: DoctrineId;
+  rules?: BattleRules;
+  /** Quebra de Limite: a Fé no Mestre decide a chance. */
+  limitBreak?: { faith: number };
+  /** Portal Vermelho: sem Recuar, sem Ordens do Mestre e sem fuga. */
+  sealed?: boolean;
+  /** Objetivo próprio do andar (Escolta ou Extração). */
+  mode?: FloorMode;
+  /** Vieram de uma crise de pânico: recuam já na metade da vida. */
+  panicked?: string[];
 }
 
 export interface Projectile {
@@ -118,6 +157,14 @@ export interface Projectile {
 export const GROUND_TOP = 104;
 export const GROUND_BOTTOM = 164;
 const LANES = [122, 146, 134, 114, 156];
+/** Fé mínima para alguém quebrar o próprio limite. */
+export const LIMIT_FAITH = 70;
+const LIMIT = { hp: 0.15, heal: 0.4, atk: 1.3, time: 8 };
+/** Escolta: chance de cada inimigo caçar o protegido, e onde ele anda. */
+export const ESCORT = { chance: 0.25, x: 108, y: 134 };
+/** Extração: segundos até o teto ceder, pancada do teto e peso do Artefato. */
+export const EXTRACTION = { time: 30, afterWave: 1, every: 3, dmg: 0.04, exitX: 40, load: 0.55 };
+const ORDER_TIME = { advance: 6, protect: 6 };
 const ADVANCE_DIST = 150;
 const MAX_TIME = 600;
 
@@ -138,6 +185,17 @@ export class BattleEngine {
   rulesRewritten = false;
   defendT = 0;
   orderCd = 0;
+  advanceT = 0;
+  /** Segundos de combate, sem contar a caminhada. */
+  fightT = 0;
+  limitBreaks: LimitBreak[] = [];
+  /** Extração: o Artefato no chão ou nas mãos de alguém, e o tempo até o desabamento. */
+  artifact: { x: number; y: number; carrier: string | null } | null = null;
+  collapseT: number | null = null;
+  /** Casas dos heróis, mesmo na posição clássica (as doutrinas usam). */
+  private cells: Formation;
+  /** Há uma grade montada pelo jogador: valem a proteção por faixa e o escudo. */
+  private grid: boolean;
   private nextId = 0;
 
   private opts: BattleOptions;
@@ -146,14 +204,21 @@ export class BattleEngine {
     this.opts = opts;
     this.cfg = opts.config ?? floorConfig(floor);
     this.rng = mulberry32(seed);
+    this.grid = !!opts.formation && !isAutoFormation(opts.formation, heroes);
+    this.cells = this.grid ? opts.formation! : autoFormation(heroes);
     const front = heroes.filter((h) => CLASS_INFO[h.heroClass].front);
     const back = heroes.filter((h) => !CLASS_INFO[h.heroClass].front);
     front.forEach((h, i) => this.units.push(this.makeHero(h, i, 128 - i * 15)));
     back.forEach((h, i) => this.units.push(this.makeHero(h, front.length + i, 68 - i * 15)));
+    if (opts.mode === 'escolta' && heroes.length) this.units.push(this.makeAlly());
   }
 
   get heroes() {
-    return this.units.filter((u) => u.side === 'hero');
+    return this.units.filter((u) => u.side === 'hero' && !u.ally);
+  }
+  /** Protegido da Escolta. */
+  get ally() {
+    return this.units.find((u) => u.ally);
   }
   get enemies() {
     return this.units.filter((u) => u.side === 'enemy');
@@ -173,37 +238,56 @@ export class BattleEngine {
     return this.heroes.filter((u) => !u.dead && u.minHpRatio < threshold).map((u) => u.hero!.id);
   }
 
+  /** Quem está de pé e chegou a 1% da vida ou menos (título Desafiante da Morte). */
+  get clutchHeroIds() {
+    return this.heroes.filter((u) => !u.dead && u.minHpRatio <= CLUTCH_HP).map((u) => u.hero!.id);
+  }
+
   private makeHero(h: Hero, i: number, formX: number): Unit {
     const st = effectiveStats(h);
     if (this.opts.partnered?.has(h.id)) {
       st.atk *= 1 + PARTNER_BONUS;
       st.def *= 1 + PARTNER_BONUS;
     }
+    if (this.opts.captain) {
+      st.atk *= 1 + CAPTAIN_BONUS;
+      st.def *= 1 + CAPTAIN_BONUS;
+    }
     const info = CLASS_INFO[h.heroClass];
     const start = st.hp * (0.6 + 0.4 * (h.energy / 100)) * (this.opts.tactic?.startHp?.[h.id] ?? 1);
+    const cell = this.cells[h.id];
+    const x = this.grid && cell ? ROW_X[cell.row] : formX;
     return {
-      id: `u${this.nextId++}`, side: 'hero', name: h.name, hero: h, boss: false,
-      x: formX, y: LANES[i % LANES.length],
-      formX,
+      id: `u${this.nextId++}`, side: 'hero', name: h.name, hero: h, boss: false, cell,
+      x, y: this.grid && cell ? LANE_Y[cell.lane] : LANES[i % LANES.length],
+      formX: x,
       laneOff: ((i % 3) - 1) * 9,
       hp: start, maxHp: st.hp, atk: st.atk, def: st.def, agi: st.agi, int: st.int,
       range: info.range, speed: 42, size: 12, cd: randRange(this.rng, 0.2, 0.8),
       skills: h.skills.filter((s) => SKILLS[s]).map((s) => ({ def: SKILLS[s], cd: randRange(this.rng, 1, 3) })),
-      crit: 0.05 + st.agi * 0.004 + traitAdd(h, 'crit') + (vontadeChapters(h).has(this.cfg.chapter) ? VONTADE_CRIT : 0),
+      crit: 0.05 + st.agi * 0.004 + critBonus(h) + (vontadeChapters(h).has(this.cfg.chapter) ? VONTADE_CRIT : 0),
       shield: 0, taunt: 0, poison: null, dead: false, deathT: 0, attackT: 0, hurtT: 0, castT: 0, walkT: 0,
       fleeing: false, coward: hasTrait(h, 'medroso'), berserk: hasTrait(h, 'berserker'), slamCd: 0,
       elite: false, summoned: false, phase: 1, baseDef: st.def, buffT: 0, timers: {}, reflect: 0, minHpRatio: 1,
     };
   }
 
+  /** Mercador Ferido: tem 60% da vida média do grupo e não ataca. */
+  private makeAlly(): Unit {
+    const mean = (k: 'maxHp' | 'def') => this.heroes.reduce((n, h) => n + h[k], 0) / this.heroes.length;
+    const u = this.makeMonster('slime', false, ESCORT.x, ESCORT.y);
+    return { ...u, side: 'hero', ally: true, name: 'Mercador Ferido', monster: undefined, formX: ESCORT.x, laneOff: 0, hp: mean('maxHp') * 0.6, maxHp: mean('maxHp') * 0.6, def: mean('def'), baseDef: mean('def'), atk: 0, speed: 42, size: 12 };
+  }
+
   makeMonster(kind: MonsterKind | BossKind, boss: boolean, x: number, y: number): Unit {
     const d = boss ? BOSSES[kind as BossKind] : MONSTERS[kind as MonsterKind];
     const sc = this.cfg.scale;
     const diff = DIFFICULTIES[this.opts.difficulty ?? 'normal'];
+    const hp = d.hp * sc * diff.hp * ENEMY_BASE.hp * (this.cfg.hpMult ?? 1);
     return {
       id: `u${this.nextId++}`, side: 'enemy', name: d.name, monster: kind, boss,
       x, y, formX: 0, laneOff: boss ? 0 : randRange(this.rng, -8, 8),
-      hp: d.hp * sc * diff.hp * ENEMY_BASE.hp, maxHp: d.hp * sc * diff.hp * ENEMY_BASE.hp, atk: d.atk * sc * diff.atk * ENEMY_BASE.atk, def: d.def * Math.sqrt(sc), agi: d.agi + diff.agi, int: 0,
+      hp, maxHp: hp, atk: d.atk * sc * diff.atk * ENEMY_BASE.atk, def: d.def * Math.sqrt(sc), agi: d.agi + diff.agi, int: 0,
       range: d.range, speed: d.speed, size: d.size, cd: randRange(this.rng, 0.5, 1.5), skills: [],
       crit: 0.05, shield: 0, taunt: 0, poison: null, dead: false, deathT: 0, attackT: 0, hurtT: 0, castT: 0, walkT: 0,
       fleeing: false, coward: false, berserk: false, slamCd: 6,
@@ -218,14 +302,18 @@ export class BattleEngine {
   }
 
   /** Ordem do Mestre (paga com Energia do Mestre na UI). */
-  order(kind: OrderKind): boolean {
-    if (this.done || this.orderCd > 0) return false;
+  order(kind: OrderKind, targetId?: string): boolean {
+    if (this.done || this.opts.sealed || this.orderCd > 0) return false;
+    const guard = kind === 'protect' ? this.guardFor(targetId) : null;
+    if (kind === 'protect' && !guard) return false;
     this.orderCd = this.opts.orderCooldown ?? ORDER_COOLDOWN;
     if (kind === 'focus') this.focusT = 8;
     else if (kind === 'defend') this.defendT = 6;
+    else if (kind === 'advance') this.advanceT = ORDER_TIME.advance;
+    else if (guard) guard.taunt = ORDER_TIME.protect;
     else
-      for (const h of this.heroes) {
-        if (h.dead) continue;
+      for (const h of [...this.heroes, ...(this.ally ? [this.ally] : [])]) {
+        if (h.dead || !this.obeys(h)) continue;
         const amount = h.maxHp * 0.3 * (this.rulesRewritten ? 0.5 : 1);
         h.hp = Math.min(h.maxHp, h.hp + amount);
         h.poison = null;
@@ -235,8 +323,17 @@ export class BattleEngine {
     return true;
   }
 
+  /** Tanque de pé mais próximo do protegido: Escudeiro, ou outra classe de frente na falta dele. */
+  private guardFor(targetId?: string): Unit | undefined {
+    const ward = this.heroes.find((h) => h.hero!.id === targetId && !h.dead);
+    if (!ward) return undefined;
+    const able = this.heroes.filter((h) => h !== ward && !h.dead && this.obeys(h) && CLASS_INFO[h.hero!.heroClass].front);
+    const tanks = able.filter((h) => h.hero!.heroClass === 'escudeiro');
+    return (tanks.length ? tanks : able).sort((a, b) => Math.hypot(a.x - ward.x, a.y - ward.y) - Math.hypot(b.x - ward.x, b.y - ward.y))[0];
+  }
+
   flee() {
-    if (!this.done) this.end('fled');
+    if (!this.done && !this.opts.sealed) this.end('fled');
   }
 
   private end(phase: Phase) {
@@ -260,6 +357,7 @@ export class BattleEngine {
         if (i < 2 && echoes.length) this.spawnEcho(echoes[Math.floor(this.rng() * echoes.length)], x, y, false);
         else this.units.push(this.makeMonster(k, false, x, y));
       });
+      if (this.opts.doctrine === 'emboscada' && this.fightT === 0) for (const e of this.enemies) e.cd += AMBUSH.delay;
       this.events.push({ type: 'wave', index: this.waveIndex, total, boss: false });
     } else {
       this.finalSpawned = true;
@@ -282,6 +380,8 @@ export class BattleEngine {
         if (tactic.firstStrike) for (const h of this.heroes) h.cd = 0;
       }
       this.units.push(u);
+      // Prova de Promoção: o elite vem em dupla
+      if (this.cfg.final.twins) this.units.push({ ...u, id: `u${this.nextId++}`, x: u.x + 26, y: 146, cd: u.cd + 0.7, timers: {} });
       this.events.push({ type: 'wave', index: this.waveIndex, total, boss, elite: !boss });
     }
     this.phase = 'fight';
@@ -292,6 +392,7 @@ export class BattleEngine {
     this.time += dt;
     this.focusT = Math.max(0, this.focusT - dt);
     this.defendT = Math.max(0, this.defendT - dt);
+    this.advanceT = Math.max(0, this.advanceT - dt);
     this.orderCd = Math.max(0, this.orderCd - dt);
     if (this.time > MAX_TIME) return this.end('fled');
 
@@ -303,13 +404,13 @@ export class BattleEngine {
     }
 
     const aliveHeroes = this.heroes.filter((u) => !u.dead);
-    if (!aliveHeroes.length) return this.end('defeat');
+    if (!aliveHeroes.length || this.ally?.dead) return this.end('defeat');
 
     if (this.phase === 'advance') {
-      const step = 40 * dt;
+      const step = 40 * (this.opts.doctrine === 'falange' ? PHALANX.speed : 1) * dt;
       this.camX += step;
       this.advanced += step;
-      for (const u of aliveHeroes) {
+      for (const u of this.ally ? [...aliveHeroes, this.ally] : aliveHeroes) {
         u.x += (this.camX + u.formX - u.x) * Math.min(1, dt * 4);
         u.walkT += dt;
       }
@@ -318,13 +419,89 @@ export class BattleEngine {
         this.spawnNextWave();
       }
     } else if (this.phase === 'fight') {
+      this.fightT += dt;
+      this.guardCasters(dt);
+      if (this.artifact) return this.updateExtraction(dt);
       for (const u of this.units) if (!u.dead) this.updateUnit(u, dt);
       this.updateProjectiles(dt);
       if (!this.enemies.some((e) => !e.dead)) {
         if (this.finalSpawned) this.end('victory');
+        else if (this.opts.mode === 'extracao' && this.waveIndex === EXTRACTION.afterWave) {
+          this.artifact = { x: this.camX + 250, y: 134, carrier: null };
+          this.events.push({ type: 'artifact', x: this.artifact.x, y: this.artifact.y });
+        }
         else this.phase = 'advance';
       }
     }
+  }
+
+  private walk(u: Unit, x: number, y: number, speed: number, dt: number) {
+    const step = speed * dt;
+    u.x += Math.max(-step, Math.min(step, x - u.x));
+    u.y += Math.max(-step, Math.min(step, y - u.y));
+    u.walkT += dt;
+  }
+
+  /** O Artefato foi arrancado do lugar: o teto cede, a saída fica para trás e o resto do andar acorda. */
+  private startCollapse() {
+    this.collapseT = EXTRACTION.time;
+    const from = this.artifact!.x;
+    const rest = this.cfg.waves.slice(this.waveIndex + 1);
+    rest.forEach((wave, w) => {
+      // as ondas que faltam barram o caminho de volta
+      const x = from * (1 - (w + 1) / (rest.length + 1));
+      wave.forEach((k, i) => this.units.push(this.makeMonster(k, false, x + i * 10 + this.rng() * 8, LANES[i % LANES.length])));
+    });
+    const guard = this.makeMonster(this.cfg.final.kind, this.cfg.final.boss, this.camX + 360, 130);
+    guard.elite = true;
+    guard.name = `Elite: ${guard.name}`;
+    guard.hp = guard.maxHp = guard.maxHp * ELITE_MULT.hp;
+    guard.atk *= ELITE_MULT.atk;
+    this.units.push(guard);
+    this.finalSpawned = true;
+    this.events.push({ type: 'collapse' });
+  }
+
+  /** Extração: alguém carrega o Artefato até a saída enquanto os outros abrem caminho. */
+  private updateExtraction(dt: number) {
+    const art = this.artifact!;
+    const alive = this.heroes.filter((h) => !h.dead);
+    let carrier = alive.find((h) => h.id === art.carrier);
+    if (!carrier) {
+      // caiu no chão: o mais próximo vai buscar
+      art.carrier = null;
+      const next = alive.reduce((a, b) => (Math.hypot(b.x - art.x, b.y - art.y) < Math.hypot(a.x - art.x, a.y - art.y) ? b : a));
+      if (Math.hypot(next.x - art.x, next.y - art.y) < 6) {
+        art.carrier = next.id;
+        carrier = next;
+        if (this.collapseT === null) this.startCollapse();
+      } else this.walk(next, art.x, art.y, this.speedOf(next), dt);
+      carrier ??= next;
+    } else {
+      this.walk(carrier, EXTRACTION.exitX, 134, this.speedOf(carrier) * EXTRACTION.load, dt);
+      art.x = carrier.x;
+      art.y = carrier.y;
+    }
+    for (const u of this.units) {
+      if (u.dead || u === carrier) continue;
+      const foe = u.hero && this.collapseT !== null ? this.nearest(u, 'enemy') : undefined;
+      if (u.side === 'enemy' || (foe && Math.abs(foe.x - u.x) < u.range + 40)) this.updateUnit(u, dt);
+      else if (Math.abs(carrier.x - u.x) > 24) this.walk(u, carrier.x + (u.x > carrier.x ? 20 : -20), u.y, this.speedOf(u), dt);
+    }
+    this.updateProjectiles(dt);
+    this.camX += (Math.max(0, carrier.x - 150) - this.camX) * Math.min(1, dt * 3);
+    if (this.collapseT === null) return;
+    const before = this.collapseT;
+    this.collapseT = Math.max(0, before - dt);
+    if (Math.ceil(before / EXTRACTION.every) !== Math.ceil(this.collapseT / EXTRACTION.every)) {
+      for (const h of alive) {
+        if (h.dead) continue;
+        this.events.push({ type: 'rockfall', x: h.x, y: h.y });
+        this.applyDamage(h, h.maxHp * EXTRACTION.dmg, false, false);
+      }
+    }
+    if (art.carrier && !carrier.dead && carrier.x <= EXTRACTION.exitX + 1) this.end('victory');
+    else if (this.heroes.every((h) => h.dead) || this.collapseT <= 0) this.end('defeat');
   }
 
   /**
@@ -336,20 +513,70 @@ export class BattleEngine {
     if (!alive.length) return undefined;
     const taunting = alive.find((h) => h.taunt > 0);
     if (taunting) return taunting;
+    const ally = this.ally;
+    if (ally && !ally.dead) {
+      // cada inimigo decide uma vez se vai atrás do protegido
+      u.timers.hunt ??= this.rng() < ESCORT.chance ? 1 : 0;
+      if (u.timers.hunt) return ally;
+    }
+    if (this.grid) {
+      const t = this.gridTarget(u, alive);
+      if (t) return t;
+    }
     const vanguard = alive.some((h) => h.hero && CLASS_INFO[h.hero.heroClass].front);
     if (vanguard) return this.nearest(u, 'hero');
     return alive.reduce((a, b) => (b.hp < a.hp ? b : a));
   }
 
+  /**
+   * Com a grade montada: corpo a corpo só alcança a fileira mais à frente na sua faixa ou nas vizinhas.
+   * Entre os inimigos à distância, metade procura o Meio e a Retaguarda.
+   */
+  private gridTarget(u: Unit, alive: Unit[]): Unit | undefined {
+    const closest = (list: Unit[]) => list.reduce<Unit | undefined>((a, b) => (!a || Math.abs(b.x - u.x) + Math.abs(b.y - u.y) * 0.5 < Math.abs(a.x - u.x) + Math.abs(a.y - u.y) * 0.5 ? b : a), undefined);
+    if (u.range > 30) return Number(u.id.slice(1)) % 2 ? closest(alive.filter((h) => h.cell && h.cell.row > 0)) : undefined;
+    const lane = LANE_Y.reduce((best, y, i) => (Math.abs(y - u.y) < Math.abs(LANE_Y[best] - u.y) ? i : best), 0);
+    const near = alive.filter((h) => h.cell && Math.abs(h.cell.lane - lane) <= 1);
+    const row = Math.min(...near.map((h) => h.cell!.row));
+    return closest(near.filter((h) => h.cell!.row === row));
+  }
+
+  /** Doutrina em vigor para este herói (desobedientes ficam de fora). */
+  private follows = (u: Unit, d: DoctrineId) => this.opts.doctrine === d && u.side === 'hero' && !!u.hero && this.obeys(u);
+
+  /** Proteger Conjuradores: a Vanguarda provoca de tempos em tempos. */
+  private guardCasters(dt: number) {
+    if (this.opts.doctrine !== 'conjuradores') return;
+    if (Math.floor(this.fightT / CASTER_GUARD.every) === Math.floor((this.fightT - dt) / CASTER_GUARD.every)) return;
+    for (const h of this.heroes) if (!h.dead && h.cell?.row === 0 && this.obeys(h)) h.taunt = CASTER_GUARD.taunt;
+  }
+
+  /** DEF que vale agora: doutrina e o escudo de quem está na frente. */
+  defenseOf(u: Unit): number {
+    let def = u.def;
+    if (this.follows(u, 'falange') && u.cell?.row === 0) def *= PHALANX.def;
+    if (this.follows(u, 'pinca') && u.cell?.lane === 1) def *= PINCER.def;
+    if (this.grid && u.cell && u.cell.row > 0 && this.heroes.some((o) => !o.dead && o.hero!.heroClass === 'escudeiro' && o.cell?.row === 0 && o.cell.lane === u.cell!.lane)) def *= 1 + SHIELD_DEF;
+    return def;
+  }
+
+  /** Cumpre ordens (todos, menos os desobedientes desta batalha). */
+  private obeys = (u: Unit) => !u.hero || !this.opts.disobey?.includes(u.hero.id);
+  private panicked = (u: Unit) => !!u.hero && !!this.opts.panicked?.includes(u.hero.id);
+
   private nearest(u: Unit, side: Side): Unit | undefined {
-    if (side === 'enemy' && this.focusT > 0) {
+    if (side === 'enemy' && this.focusT > 0 && this.obeys(u)) {
       const f = this.focusTarget();
       if (f) return f;
+    }
+    if (side === 'enemy' && this.opts.rules?.focusCasters) {
+      const casters = this.enemies.filter((e) => !e.dead && e.range > 30 && Math.abs(e.x - u.x) <= u.range + 90);
+      if (casters.length) return casters.reduce((a, b) => (Math.abs(b.x - u.x) < Math.abs(a.x - u.x) ? b : a));
     }
     let best: Unit | undefined;
     let bd = Infinity;
     for (const o of this.units) {
-      if (o.side !== side || o.dead) continue;
+      if (o.side !== side || o.dead || o.ally) continue;
       let d = Math.abs(o.x - u.x) + Math.abs(o.y - u.y) * 0.5;
       if (side === 'hero' && o.taunt > 0) d *= 0.2;
       if (d < bd) {
@@ -363,6 +590,7 @@ export class BattleEngine {
   private updateUnit(u: Unit, dt: number) {
     u.cd -= dt;
     u.taunt = Math.max(0, u.taunt - dt);
+    if (u.ally) return;
     for (const s of u.skills) s.cd -= dt;
     if (u.poison) {
       this.applyDamage(u, u.poison.dps * dt, false, true);
@@ -376,7 +604,7 @@ export class BattleEngine {
     if (!target) return;
 
     // Medroso: recua com pouca vida.
-    u.fleeing = u.coward && u.hp < u.maxHp * 0.3;
+    u.fleeing = !this.opts.sealed && ((u.coward && u.hp < u.maxHp * 0.3) || (u.hp < u.maxHp * PANIC_FLEE_HP && this.panicked(u)));
     if (u.fleeing) {
       const safe = this.camX + 20;
       if (u.x > safe) {
@@ -385,6 +613,8 @@ export class BattleEngine {
       }
       return;
     }
+
+    if (u.hero && this.opts.rules?.retreatBelow30 && this.retreat(u, target, dt)) return;
 
     this.separate(u, dt);
     const dx = target.x - u.x;
@@ -401,7 +631,7 @@ export class BattleEngine {
       }
     }
     if (dist > u.range) {
-      u.x += Math.sign(dx) * u.speed * dt;
+      u.x += Math.sign(dx) * this.speedOf(u) * dt;
       // Corpo a corpo aproxima-se do alvo, mas mantém um desvio de faixa para não empilhar.
       if (u.range < 30) u.y += (target.y + u.laneOff - u.y) * Math.min(1, dt * 2);
       u.walkT += dt;
@@ -411,6 +641,10 @@ export class BattleEngine {
 
     if (u.cd > 0) return;
     u.cd = 1.4 * (12 / (12 + u.agi));
+    if (u.hero && (this.opts.sanity?.[u.hero.id] ?? 100) < 25 && this.rng() < HESITATE_CHANCE) {
+      this.events.push({ type: 'hesitate', unit: u });
+      return;
+    }
     u.attackT = 0.25;
 
     if (u.side === 'hero' && this.tryCast(u, target)) return;
@@ -418,6 +652,28 @@ export class BattleEngine {
     const { dmg, crit } = this.roll(u, u.atk, 1, target, false);
     if (ranged) this.shoot(u, target, dmg, crit, u.hero?.heroClass === 'mago' ? '#c084fc' : u.side === 'hero' ? '#fef08a' : '#f87171', false);
     else this.applyDamage(target, dmg, crit, false, u);
+  }
+
+  private speedOf(u: Unit) {
+    let v = u.speed;
+    if (this.follows(u, 'falange')) v *= PHALANX.speed;
+    if (this.advanceT > 0 && u.hero && this.obeys(u)) v *= 1.2;
+    return v;
+  }
+
+  /** Regra de recuo: volta à Retaguarda da própria faixa. Retorna true se só andou neste quadro. */
+  private retreat(u: Unit, target: Unit, dt: number): boolean {
+    u.retreating = u.hp < u.maxHp * 0.3 || (!!u.retreating && u.hp <= u.maxHp * 0.5);
+    // com o grupo todo ferido, alguém precisa lutar
+    if (!u.retreating || !this.heroes.some((h) => !h.dead && !h.retreating)) return false;
+    const home = { x: this.camX + ROW_X[2], y: LANE_Y[u.cell?.lane ?? 1] };
+    if (u.x > home.x + 1) {
+      u.x = Math.max(home.x, u.x - this.speedOf(u) * dt);
+      u.y += (home.y - u.y) * Math.min(1, dt * 2);
+      u.walkT += dt;
+      return true;
+    }
+    return Math.abs(target.x - u.x) > u.range;
   }
 
   /** Empurra aliados sobrepostos para que cada boneco fique visível. */
@@ -462,15 +718,21 @@ export class BattleEngine {
   }
 
   private atkValue(u: Unit) {
-    return u.berserk && u.hp < u.maxHp * 0.35 ? u.atk * 1.4 : u.atk;
+    let atk = u.berserk && u.hp < u.maxHp * 0.35 ? u.atk * 1.4 : u.atk;
+    if (!u.hero) return atk;
+    if (u.timers.limit > this.time) atk *= LIMIT.atk;
+    if (this.advanceT > 0 && this.obeys(u)) atk *= 1.2;
+    if (this.follows(u, 'pinca') && u.range <= 30 && u.cell && u.cell.lane !== 1) atk *= PINCER.atk;
+    return atk;
   }
 
   private roll(u: Unit, base: number, power: number, target: Unit, forceCrit: boolean) {
     const b = base === u.atk ? this.atkValue(u) : base;
-    let dmg = b * power * (50 / (50 + target.def)) * randRange(this.rng, 0.9, 1.1);
+    let dmg = b * power * (50 / (50 + this.defenseOf(target))) * randRange(this.rng, 0.9, 1.1);
     const crit = forceCrit || this.rng() < u.crit;
     if (crit) dmg *= 1.8;
-    if (this.focusT > 0 && u.side === 'hero' && target === this.focusTarget()) dmg *= 1.2;
+    if (this.focusT > 0 && u.side === 'hero' && this.obeys(u) && target === this.focusTarget()) dmg *= 1.2;
+    if (this.fightT < AMBUSH.time && this.follows(u, 'emboscada')) dmg *= AMBUSH.dmg;
     return { dmg: Math.max(1, dmg), crit };
   }
 
@@ -485,7 +747,8 @@ export class BattleEngine {
     if (target.reflect > 0 && src && !src.dead && src.side !== target.side) {
       this.applyDamage(src, raw * target.reflect, false, false);
     }
-    if (target.side === 'hero' && this.defendT > 0) dmg *= 0.5;
+    if (target.side === 'hero' && this.defendT > 0 && this.obeys(target)) dmg *= 0.5;
+    if (this.follows(target, 'conjuradores') && target.range > 30) dmg *= CASTER_GUARD.taken;
     if (target.shield > 0) {
       const absorbed = Math.min(target.shield, dmg);
       target.shield -= absorbed;
@@ -502,7 +765,21 @@ export class BattleEngine {
       target.dead = true;
       target.deathT = 0;
       this.events.push({ type: 'death', unit: target });
-    }
+    } else if (this.opts.limitBreak) this.tryLimitBreak(target);
+  }
+
+  /** À beira da morte pela primeira vez, a Fé no Mestre pode virar a luta. */
+  private tryLimitBreak(u: Unit) {
+    const { faith } = this.opts.limitBreak!;
+    if (!u.hero || u.limitTried || faith < LIMIT_FAITH || u.hp >= u.maxHp * LIMIT.hp) return;
+    u.limitTried = true;
+    if (this.rng() >= 0.08 + (faith - LIMIT_FAITH) / 300) return;
+    const skillId = limitSkill(u.hero);
+    u.hp = Math.min(u.maxHp, u.hp + u.maxHp * LIMIT.heal);
+    u.timers.limit = this.time + LIMIT.time;
+    u.castT = 0.6;
+    this.limitBreaks.push({ heroId: u.hero.id, skillId });
+    this.events.push({ type: 'limitBreak', unit: u, skill: skillId ? SKILLS[skillId] : null });
   }
 
   private shoot(u: Unit, target: Unit, dmg: number, crit: boolean, color: string, magic: boolean, poison?: Projectile['poison']) {
@@ -589,11 +866,11 @@ export class BattleEngine {
 }
 
 /** Resolve a batalha sem tela, em passos fixos (usado quando a página fecha durante o combate). */
-export function simulateBattle(heroes: Hero[], floor: number, seed: number, opts: BattleOptions = {}): { phase: Phase; deadIds: string[]; time: number; lowHpIds: string[] } {
+export function simulateBattle(heroes: Hero[], floor: number, seed: number, opts: BattleOptions = {}): { phase: Phase; deadIds: string[]; time: number; lowHpIds: string[]; limitBreaks: LimitBreak[]; clutchIds: string[] } {
   const eng = new BattleEngine(heroes, floor, seed, opts);
   while (!eng.done) {
     eng.update(1 / 30);
     eng.events.length = 0;
   }
-  return { phase: eng.phase, deadIds: eng.deadHeroIds, time: eng.time, lowHpIds: eng.lowHpHeroIds(SCAR_HP) };
+  return { phase: eng.phase, deadIds: eng.deadHeroIds, time: eng.time, lowHpIds: eng.lowHpHeroIds(SCAR_HP), limitBreaks: eng.limitBreaks, clutchIds: eng.clutchHeroIds };
 }

@@ -1,11 +1,18 @@
-import type { Appearance, Hero, HeroClass, Rarity, Stats, TraitId } from '../types';
+import { MYTHIC_PASSIVES } from '../data/mythic';
+import { heroTitle } from '../data/titles';
+import type { Appearance, Hero, HeroClass, Rarity, StatMods, Stats, TraitId } from '../types';
 import { ARMORS, LEVEL_CAP_BY_RARITY, CLASS_INFO, HERO_CLASSES, NAME_PARTS, RARITY_INFO, TRAITS, TRAIT_IDS, WEAPONS, type TraitInfo } from '../data/heroData';
+import { HIDDEN_PASSIVES } from '../data/memories';
+import { POTENTIAL } from '../data/potential';
 import { LIBRARY_SPELLS, SKILLS } from '../data/skills';
 import type { AwayReason } from './availability';
+import { homeWorldOf } from './potential';
 import { pick, randRange, type Rng } from './rng';
 
 /** Teto de nível da estrela (1★ 10 … 7★ 80). Para subir, promova a estrela na Síntese. */
 export const baseLevelCap = (rarity: number) => LEVEL_CAP_BY_RARITY[Math.max(1, Math.min(7, rarity)) as Rarity];
+/** Teto do herói: o da estrela mais o bônus do Potencial. */
+export const heroLevelCap = (h: Pick<Hero, 'rarity' | 'potential'>) => baseLevelCap(h.rarity) + POTENTIAL[h.potential].capBonus;
 export const MAX_LEVEL_CAP = 80;
 
 export const HAIR_STYLES = 6;
@@ -80,8 +87,9 @@ export function generateHero(
     agi: Math.round(info.base.agi * mult * v() * 10) / 10,
     int: Math.round(info.base.int * mult * v() * 10) / 10,
   };
+  const id = `h${now.toString(36)}${Math.floor(rng() * 1e9).toString(36)}`;
   return {
-    id: `h${now.toString(36)}${Math.floor(rng() * 1e9).toString(36)}`,
+    id,
     name: makeName(rng, takenNames),
     rarity,
     heroClass,
@@ -103,6 +111,14 @@ export function generateHero(
     scars: [],
     feats: [],
     infusions: 0,
+    sanity: 80,
+    titles: { unlocked: [], equipped: null },
+    // neutro: quem sorteia o Potencial é a invocação (`rollPotential`)
+    potential: 'D',
+    potentialRevealed: false,
+    homeWorld: homeWorldOf(id),
+    memories: 0,
+    hiddenPassives: [],
     createdAt: now,
   };
 }
@@ -123,18 +139,44 @@ export function traitAdd(hero: Hero, key: 'crit' | 'chat'): number {
 
 export const hasTrait = (hero: Hero, id: TraitId) => hero.traits.includes(id);
 
-/** Stats finais: base + equipamento, com modificadores de traço. */
+/** Bônus somados de tudo que o herói carrega além do equipamento (trauma, passivas do mundo natal, peças Míticas e título). */
+export function heroMods(hero: Hero): StatMods {
+  const out: StatMods = {};
+  const add = (m: StatMods | undefined) => {
+    for (const [k, v] of Object.entries(m ?? {})) out[k as keyof StatMods] = (out[k as keyof StatMods] ?? 0) + v;
+  };
+  if (hero.marks?.some((m) => m.kind === 'trauma')) add({ atk: -0.1 });
+  for (const id of hero.hiddenPassives ?? []) add(HIDDEN_PASSIVES[id]?.mods);
+  for (const item of [hero.equipment.weapon, hero.equipment.armor]) for (const id of item.passives ?? []) add(MYTHIC_PASSIVES[id]?.mods);
+  add(heroTitle(hero)?.mods);
+  return out;
+}
+
+/** Crítico somado à chance base: traços e passivas. */
+export const critBonus = (hero: Hero) => traitAdd(hero, 'crit') + (heroMods(hero).crit ?? 0);
+
+/** Stats finais: base + equipamento, com modificadores de traço e passivas. */
 export function effectiveStats(hero: Hero): Stats {
   const s = { ...hero.stats };
+  // Despertar de Sobrevivência: só os atributos base
+  if (hero.marks?.some((m) => m.kind === 'despertar')) for (const k of Object.keys(s) as (keyof Stats)[]) s[k] *= 1.1;
   for (const item of [hero.equipment.weapon, hero.equipment.armor, hero.equipment.relic]) {
     if (!item) continue;
     for (const [k, v] of Object.entries(item.bonus)) s[k as keyof Stats] += v ?? 0;
   }
+  const { crit: _crit, ...mods } = heroMods(hero);
+  for (const [k, v] of Object.entries(mods)) s[k as keyof Stats] *= 1 + v;
   s.hp = Math.round(s.hp * traitMult(hero, 'hp'));
   s.atk *= traitMult(hero, 'atk');
   s.def *= traitMult(hero, 'def');
   return s;
 }
+
+/** PWR mostrado nas listas. */
+export const heroPower = (h: Hero) => {
+  const s = effectiveStats(h);
+  return Math.round(s.hp / 6 + s.atk * 2 + s.def * 1.5 + s.agi + s.int * 1.5);
+};
 
 export const heroXpToNext = (level: number) => Math.round(40 * Math.pow(level, 1.5));
 
@@ -144,7 +186,7 @@ export function gainHeroXp(hero: Hero, xp: number): { hero: Hero; levels: number
   const stats = { ...hero.stats };
   const growth = CLASS_INFO[hero.heroClass].growth;
   // Estrelas altas crescem mais por nível (7★ = 2,2x de um 1★).
-  const rMult = 1 + (hero.rarity - 1) * 0.2;
+  const rMult = (1 + (hero.rarity - 1) * 0.2) * POTENTIAL[hero.potential ?? 'D'].growth;
   let levels = 0;
   cur += xp;
   const cap = hero.levelCap ?? MAX_LEVEL_CAP;
@@ -180,6 +222,6 @@ export const nextSpell = (hero: Hero) => LIBRARY_SPELLS.find((s) => !hero.skills
 export function heroStatus(hero: Hero, away: AwayReason | null): string {
   if (!hero.alive) return 'Morto';
   if (away) return away === 'torre' ? 'Em expedição' : 'Em operação';
-  if (hero.task) return { training: 'Treinando', library: 'Estudando', kitchen: 'Cozinhando', forge: 'Forjando' }[hero.task.building];
+  if (hero.task) return { training: 'Treinando', library: 'Estudando', kitchen: 'Cozinhando', forge: 'Forjando', alchemy: 'Destilando' }[hero.task.building];
   return 'Livre';
 }

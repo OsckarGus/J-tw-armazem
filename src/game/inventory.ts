@@ -5,7 +5,9 @@ export type ItemBag = Partial<Record<ItemId, number>>;
 /** Preço em itens e moedas. */
 export type Cost = ItemBag & { gold?: number; gems?: number };
 
-export const emptyInventory = () => Object.fromEntries(ITEM_ORDER.map((id) => [id, 0])) as Record<ItemId, number>;
+/** Itens da V6.0. Os que chegaram depois só entram na mochila quando o primeiro aparece (ler por `itemCount`). */
+const BASE_ITEMS: ItemId[] = ['pedra_promocao', 'livro_habilidade', 'racao', 'pocao', 'pergaminho', 'minerio_ferro', 'minerio_cristal'];
+export const emptyInventory = () => Object.fromEntries(BASE_ITEMS.map((id) => [id, 0])) as GameState['inventory'];
 
 export const itemCount = (state: GameState, id: ItemId) => state.inventory[id] ?? 0;
 
@@ -40,7 +42,7 @@ export function spend(state: GameState, cost: Cost): GameState | null {
   if (!canSpend(state, cost)) return null;
   const { gold = 0, gems = 0, ...bag } = cost;
   const inventory = { ...state.inventory };
-  for (const [id, n] of bagEntries(bag)) inventory[id] -= n;
+  for (const [id, n] of bagEntries(bag)) inventory[id] = (inventory[id] ?? 0) - n;
   return { ...state, currency: { gold: state.currency.gold - gold, gems: state.currency.gems - gems }, inventory };
 }
 

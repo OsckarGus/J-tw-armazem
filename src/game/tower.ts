@@ -1,4 +1,6 @@
-import type { BuildingId, ExpeditionResult, GameState, Hero, TacticResult, Rewards } from '../types';
+import { creditVictory } from './mythic';
+import { withTitleGold } from './titles';
+import type { BattlePlan, BuildingId, ExpeditionResult, GameState, Hero, LimitBreak, TacticResult, Rewards } from '../types';
 import { killHeroes } from './death';
 import { DIFFICULTIES, type Difficulty } from '../data/difficulty';
 import { BOSSES, CHAPTER_ELITE, CHAPTER_MONSTERS, MONSTERS, type BossKind, type MonsterKind } from '../data/monsters';
@@ -9,6 +11,11 @@ import { addLog } from './jarvis';
 import { gainHeroXp } from './heroes';
 import { recordFloor } from './codex';
 import { addFeat, addScar, floorFeat, floorPlace } from './feats';
+import { FLOOR_MODES } from '../data/floorModes';
+import { validPlan } from './formation';
+import { applyLimitBreaks } from './limitBreak';
+import { celebrateLobby } from './lobby';
+import { calmDown, wounded } from './sanity';
 import { awayReason } from './availability';
 
 export const MAX_PARTY = 5;
@@ -22,8 +29,10 @@ export interface FloorConfig {
   floor: number;
   waves: MonsterKind[][];
   /** Fecha o andar: chefe do capítulo (andar múltiplo de 5) ou elite. */
-  final: { kind: MonsterKind | BossKind; boss: boolean };
+  final: { kind: MonsterKind | BossKind; boss: boolean; twins?: boolean };
   scale: number;
+  /** Vida extra dos inimigos (Portal Vermelho). */
+  hpMult?: number;
   chapter: number;
 }
 
@@ -68,18 +77,25 @@ export function floorRewards(floor: number, first: boolean, difficulty: Difficul
   };
 }
 
-export const upgradeTarget = (floor: number): BuildingId => (['training', 'library', 'kitchen'] as const)[(floor - 1) % 3];
+export const upgradeTarget = (floor: number): 'training' | 'library' | 'kitchen' => (['training', 'library', 'kitchen'] as const)[(floor - 1) % 3];
 
 export function canJoin(hero: Hero, state: GameState): string | null {
   if (!hero.alive) return 'Morto';
   if (awayReason(state, hero.id) === 'operacao') return 'Em operação';
   if (hero.task) return 'Ocupado';
   if (state.expedition) return 'Expedição ativa';
+  if (wounded(hero)) return 'Ferida Grave';
   if (hero.energy < MIN_ENERGY) return 'Sem energia';
   return null;
 }
 
-export function startExpedition(state: GameState, floor: number, heroIds: string[], tactic?: TacticResult, now = Date.now()): GameState {
+/** Guarda a grade e as ordens para a próxima vez. */
+export const rememberPlan = (state: GameState, plan?: BattlePlan): GameState =>
+  plan ? { ...state, lastFormation: plan.formation, lastOrders: { doctrine: plan.doctrine, rules: plan.rules } } : state;
+/** Plano já conferido, pronto para espalhar na expedição. */
+export const withPlan = (state: GameState, plan: BattlePlan | undefined, ids: string[]) => (plan ? { plan: validPlan(state, plan, ids) } : {});
+
+export function startExpedition(state: GameState, floor: number, heroIds: string[], tactic?: TacticResult, now = Date.now(), plan?: BattlePlan): GameState {
   if (state.expedition || floor > state.tower.unlocked || floor < 1) return state;
   const ids = heroIds.filter((id) => {
     const h = state.heroes.find((x) => x.id === id);
@@ -87,8 +103,8 @@ export function startExpedition(state: GameState, floor: number, heroIds: string
   }).slice(0, MAX_PARTY);
   if (!ids.length) return state;
   const s: GameState = {
-    ...state,
-    expedition: { floor, heroIds: ids, seed: (now ^ (floor * 2654435761)) >>> 0, startedAt: now, phase: 'marching', ...(tactic ? { tactic } : {}) },
+    ...rememberPlan(state, plan),
+    expedition: { floor, heroIds: ids, ...withPlan(state, plan, ids), seed: (now ^ (floor * 2654435761)) >>> 0, startedAt: now, phase: 'marching', ...(tactic ? { tactic } : {}) },
     tactic: null, // a próxima expedição pode preparar de novo
     lastResult: null,
   };
@@ -107,6 +123,7 @@ export function resolveExpedition(
   now = Date.now(),
   /** Sobreviventes que passaram por um triz (menos de 20% da vida). */
   lowHpIds: string[] = [],
+  limitBreaks: LimitBreak[] = [],
 ): GameState {
   const exp = state.expedition;
   if (!exp) return state;
@@ -114,16 +131,17 @@ export function resolveExpedition(
   const dead = new Set(deadIds);
   const victory = outcome === 'victory';
   const first = victory && floor > state.tower.bestCleared;
-  const rewards: Rewards = victory ? floorRewards(floor, first, state.settings.difficulty) : { gold: 0, gems: 0, items: {}, xp: outcome === 'defeat' ? 0 : 5 * floor };
+  const rewards: Rewards = victory ? withTitleGold(state, floorRewards(floor, first, state.settings.difficulty)) : { gold: 0, gems: 0, items: {}, xp: outcome === 'defeat' ? 0 : 5 * floor };
+  if (victory && FLOOR_MODES[floor] === 'extracao') rewards.items = { ...rewards.items, pedra_promocao: (rewards.items.pedra_promocao ?? 0) + 1 };
   const survivorIds: string[] = [];
 
-  let s = state;
+  let s = applyLimitBreaks(state, limitBreaks, floorPlace(floor), now);
   if (first) s = recordFloor(s, floor, exp.heroIds.filter((id) => !dead.has(id)), now);
   const heroes = s.heroes.map((h) => {
     if (!exp.heroIds.includes(h.id) || dead.has(h.id)) return h;
     survivorIds.push(h.id);
     let hero: Hero = {
-      ...h,
+      ...calmDown(h),
       energy: clamp(h.energy - 30, 0, 100),
       satiety: clamp(h.satiety - 15, 0, 100),
       floorsSurvived: [...h.floorsSurvived, { floor, at: now, victory }],
@@ -132,6 +150,11 @@ export function resolveExpedition(
     hero = r.hero;
     if (victory && !h.floorsSurvived.some((f) => f.victory && f.floor === floor)) hero = addFeat(hero, floorFeat(floor, now));
     if (lowHpIds.includes(h.id)) hero = addScar(hero, floorPlace(floor), now);
+    if (victory) {
+      const credit = creditVictory(hero, now);
+      hero = credit.hero;
+      for (const text of credit.evolved) s = addLog(s, text, 'success', now);
+    }
     if (r.levels) s = addLog(s, `${hero.name} subiu para o nível ${hero.level} na Torre!`, 'success', now);
     return hero;
   });
@@ -161,6 +184,7 @@ export function resolveExpedition(
   };
 
   s = killHeroes(s, [...dead], { floor, witnessIds: survivorIds }, now);
+  if (victory) s = celebrateLobby(s, exp.heroIds, dead.size, first, now);
   s = { ...s, lastResult: { ...result, relicIds: s.relics.slice(state.relics.length).filter((r) => dead.has(r.heroId)).map((r) => r.id) } };
   if (auto) s = addLog(s, 'Conexão com a Torre perdida durante a batalha. O combate foi decidido sem você.', 'warn', now);
   if (victory) {

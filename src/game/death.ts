@@ -1,7 +1,9 @@
 import type { GameState, MemorialEntry, Relic } from '../types';
-import { applyGrief } from './bonds';
+import { applyGrief, arePartners } from './bonds';
 import { makeRelic } from './forge';
 import { addLog } from './jarvis';
+import { mournLobby } from './lobby';
+import { SANITY, affectSanity } from './sanity';
 
 export interface DeathPlace {
   /** Andar da queda; fora da Torre, o andar atual (define o capítulo da Vontade Herdada). */
@@ -33,5 +35,18 @@ export function killHeroes(state: GameState, ids: string[], place: DeathPlace, n
   let s: GameState = { ...state, heroes, memorial: [...state.memorial, ...memorial], relics: [...state.relics, ...relics] };
   const where = place.name ? `em ${place.name}` : `no Andar ${place.floor}`;
   for (const m of memorial) s = addLog(s, `${m.name} (Nv. ${m.level}) caiu ${where}. Seu nome foi gravado no Memorial e deixou uma Relíquia.`, 'danger', now);
-  return applyGrief(s, memorial.map((m) => m.heroId), place.witnessIds ?? [], place.floor, now);
+  s = applyGrief(s, memorial.map((m) => m.heroId), place.witnessIds ?? [], place.floor, now);
+  s = mournLobby(s, memorial.map((m) => m.heroId), now);
+  return shake(s, memorial.map((m) => m.heroId), place.witnessIds ?? [], now);
+}
+
+/** Quem viu a queda perde Sanidade; o Parceiro de quem caiu perde mais, mesmo que estivesse na ilha. */
+function shake(state: GameState, deadIds: string[], witnessIds: string[], now: number): GameState {
+  let s = state;
+  for (const h of state.heroes) {
+    if (!h.alive) continue;
+    const loss = deadIds.reduce((n, d) => n + (arePartners(state, h.id, d) ? SANITY.partnerDeath : witnessIds.includes(h.id) ? SANITY.allyDeath : 0), 0);
+    if (loss) s = affectSanity(s, h.id, loss, now);
+  }
+  return s;
 }

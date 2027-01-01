@@ -1,0 +1,47 @@
+import { LOBBY_RANKS, RANK_ORDER } from '../../data/monuments';
+import { dayKey } from '../../game/missions';
+import { CAPTAIN_WINS, dailyRations } from '../../game/lobby';
+import { boatIsIn } from '../../game/merchant';
+import { itemCount } from '../../game/inventory';
+import { duelsLeft } from '../../game/plaza';
+import type { IslandSpot } from '../../render/island/IslandScene';
+import { useGame } from '../../store/GameProvider';
+import { useUI } from '../../store/UIContext';
+import { Bar } from '../ui/Bar';
+import { Icon } from '../ui/Icon';
+
+/** Patente, Fé, Capitão e atalhos da praça. */
+export function LobbyCard({ onOpen }: { onOpen: (s: IslandSpot) => void }) {
+  const { state } = useGame();
+  const { openHero, setTab } = useUI();
+  const { rank, rankPoints, faith, captain } = state.lobby;
+  const next = RANK_ORDER[RANK_ORDER.indexOf(rank) + 1];
+  const cap = state.heroes.find((h) => h.id === captain.heroId);
+  const boat = boatIsIn(dayKey());
+  return (
+    <section className="panel space-y-2 p-3">
+      <div className="flex items-center gap-3">
+        <div className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border-2 bg-ink-950 font-mono text-2xl font-bold" style={{ color: LOBBY_RANKS[rank].color, borderColor: LOBBY_RANKS[rank].color }}>{rank}</div>
+        <div className="min-w-0 flex-1">
+          <div className="font-semibold">Patente do Lobby</div>
+          <Bar value={rankPoints} max={next ? LOBBY_RANKS[next].min : rankPoints} color={LOBBY_RANKS[rank].color} label={next ? `para a Patente ${next}` : 'patente máxima'} />
+        </div>
+      </div>
+      <div title="Sobe com Monumentos, pedidos atendidos e vitórias sem mortes. Cai com mortes e fome."><Bar value={faith} max={100} color="#fde68a" label="Fé no Mestre" /></div>
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="text-slate-400"><Icon name="shield" /> Capitão</span>
+        {cap ? (
+          <button className="truncate text-amber-300 hover:underline" onClick={() => openHero(cap.id)}>
+            {cap.name} · {captain.proven ? 'provado' : `em prova ${captain.wins}/${CAPTAIN_WINS}`}
+          </button>
+        ) : <button className="text-slate-300 hover:underline" onClick={() => setTab('herois')}>Escolher na aba Heróis</button>}
+      </div>
+      <div className="flex justify-between text-xs text-slate-400"><span><Icon name="ration" /> Racionamento</span><span>{dailyRations(state)} por dia · tem {itemCount(state, 'racao')}</span></div>
+      <div className="grid grid-cols-3 gap-1.5">
+        <button className="btn min-h-10 px-1 text-xs" onClick={() => onOpen('praca')}><Icon name="sword" /> Praça ({duelsLeft(state)})</button>
+        <button className="btn min-h-10 px-1 text-xs" onClick={() => onOpen('fada')}><Icon name="star" color="#6ee7b7" /> Fada</button>
+        <button className="btn min-h-10 px-1 text-xs" onClick={() => onOpen('barco')}><Icon name="crate" /> {boat ? 'Barco' : 'Cais'}</button>
+      </div>
+    </section>
+  );
+}

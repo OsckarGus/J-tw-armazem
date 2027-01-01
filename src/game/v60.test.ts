@@ -3,7 +3,7 @@ import type { GameState, Hero, Operation, TraitId } from '../types';
 import { DUNGEONS, type DungeonId } from '../data/dungeons';
 import { ITEMS, ITEM_ORDER } from '../data/items';
 import { addItems, bagText, canSpend, spend } from './inventory';
-import { createInitialState, normalizeState, validateSave } from './state';
+import { SAVE_VERSION, createInitialState, normalizeState, validateSave } from './state';
 import { floorRewards, floorScale } from './tower';
 import { battleOptionsFor } from './battleOptions';
 import { simulateBattle } from './battle/engine';
@@ -441,7 +441,8 @@ describe('save v6 completo → v7', () => {
     const { raw, op } = save();
     expect(validateSave(raw)).toBeNull();
     const s = normalizeState(raw);
-    expect(s.version).toBe(7);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(7);
+    expect(s.version).toBe(SAVE_VERSION);
     expect(s.currency).toEqual({ gold: 90_000, gems: 321 });
     expect(s.inventory).toEqual({ livro_habilidade: 4, racao: 13, minerio_ferro: 55, minerio_cristal: 21, pedra_promocao: 12, pocao: 0, pergaminho: 0 });
     expect(s).not.toHaveProperty('invasion');

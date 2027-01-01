@@ -1,22 +1,27 @@
 import { useMemo, useState } from 'react';
-import type { Hero, Stats } from '../../types';
+import type { Stats } from '../../types';
 import { RARITY_INFO } from '../../data/heroData';
 import { onIsland } from '../../game/availability';
-import { baseLevelCap } from '../../game/heroes';
+import { heroLevelCap } from '../../game/heroes';
 import { itemCount } from '../../game/inventory';
-import { promoteCost, promoteError, promoted, readyToPromote } from '../../game/promotion';
+import { promoteCost, promoted, readyToPromote } from '../../game/promotion';
 import { gearOf } from '../../render/heroSprite';
 import { useGame } from '../../store/GameProvider';
+import { PotentialBadge } from '../heroes/PotentialBadge';
 import { HeroAvatar } from '../heroes/HeroAvatar';
 import { ItemIcon } from '../inventory/ItemChips';
 import { Icon } from '../ui/Icon';
 import { Modal } from '../ui/Modal';
 import { Stars } from '../ui/Stars';
-import { RitualCanvas } from './RitualCanvas';
+import { MONSTERS, type MonsterKind } from '../../data/monsters';
+import { battleOptionsFor } from '../../game/battleOptions';
+import { trialConfig, trialError } from '../../game/promotionTrial';
+import { forecastColor, useForecast } from '../tower/useForecast';
+import { useUI } from '../../store/UIContext';
 
 const STATS: [keyof Stats, string][] = [['hp', 'HP'], ['atk', 'ATQ'], ['def', 'DEF'], ['agi', 'AGI'], ['int', 'INT']];
 
-/** Câmara de Promoção: só sobe estrela, com Pedras e Ouro. Ninguém é sacrificado. */
+/** Câmara de Promoção: paga Pedras e Ouro e leva o herói à Prova. */
 export function PromotionChamber({ heroId, onClose }: { heroId?: string; onClose: () => void }) {
   const { state, dispatch } = useGame();
   const heroes = useMemo(
@@ -24,30 +29,20 @@ export function PromotionChamber({ heroId, onClose }: { heroId?: string; onClose
     [state.heroes, state.operations], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const [id, setId] = useState(heroId ?? heroes.find(readyToPromote)?.id ?? '');
-  const [ritual, setRitual] = useState<Hero | null>(null);
-  const [result, setResult] = useState<string | null>(null);
-
-  if (ritual) {
-    const finish = () => {
-      dispatch({ type: 'PROMOTE', heroId: ritual.id });
-      setResult(`${ritual.name} ascendeu para ${ritual.rarity + 1}★!`);
-      setRitual(null);
-    };
-    return (
-      <Modal locked className="max-w-2xl">
-        <div className="p-3">
-          <RitualCanvas main={ritual} fodder={[]} color="#f59e0b" onDone={finish} />
-          <p className="mt-2 text-center font-mono text-xs text-amber-200">As Pedras se desfazem em luz…</p>
-        </div>
-      </Modal>
-    );
-  }
+  const { openHero } = useUI();
 
   const hero = heroes.find((h) => h.id === id);
   const next = hero && hero.rarity < 7 ? promoted(hero) : null;
-  const { pedra_promocao: stones = 0, gold = 0 } = hero ? promoteCost(hero.rarity) : {};
+  const { pedra_promocao: stones = 0, gold = 0 } = hero ? promoteCost(hero.rarity, state) : {};
   const have = itemCount(state, 'pedra_promocao');
-  const error = hero ? promoteError(state, hero.id) : null;
+  const error = hero ? trialError(state, hero.id) : null;
+  const config = next && trialConfig(hero!);
+  const forecast = useForecast(next ? [hero!] : [], config?.floor ?? 1, { ...battleOptionsFor(state, hero ? [hero.id] : [], undefined, undefined), ...(config ? { config } : {}) });
+  const begin = () => {
+    dispatch({ type: 'START_TRIAL', heroId: hero!.id });
+    onClose();
+    openHero(null);
+  };
 
   return (
     <Modal onClose={onClose} className="max-w-4xl">
@@ -55,7 +50,7 @@ export function PromotionChamber({ heroId, onClose }: { heroId?: string; onClose
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold text-amber-200"><Icon name="star" size={16} /> Câmara de Promoção</h2>
-            <p className="text-xs text-slate-400">No nível máximo da estrela atual, o herói sobe 1★ (até 7★). Gasta Pedras de Promoção e Ouro; ninguém é sacrificado.</p>
+            <p className="text-xs text-slate-400">No nível máximo da estrela atual, o herói sobe 1★ (até 7★). Para isso, paga Pedras e Ouro e vence sozinho uma Prova mortal.</p>
           </div>
           <button onClick={onClose} className="text-xl leading-none text-slate-400 hover:text-white" aria-label="Fechar">×</button>
         </div>
@@ -69,13 +64,13 @@ export function PromotionChamber({ heroId, onClose }: { heroId?: string; onClose
                   key={h.id}
                   disabled={!ready}
                   aria-pressed={h.id === id}
-                  onClick={() => { setId(h.id); setResult(null); }}
+                  onClick={() => setId(h.id)}
                   className={`flex min-h-12 items-center gap-2 rounded-md border p-1.5 text-left text-xs transition disabled:opacity-40 ${h.id === id ? 'border-amber-400 bg-amber-500/10' : 'border-ink-700 bg-ink-900 hover:border-ink-600'}`}
                 >
                   <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} rarity={h.rarity} scale={1} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{h.name}</span>
-                    <span className={ready ? 'text-emerald-300' : 'text-slate-500'}>{h.rarity >= 7 ? '7★, no topo' : `${h.rarity}★ Nv.${h.level}/${baseLevelCap(h.rarity)}`}</span>
+                    <span className={ready ? 'text-emerald-300' : 'text-slate-500'}>{h.rarity >= 7 ? '7★, no topo' : `${h.rarity}★ Nv.${h.level}/${heroLevelCap(h)}`} <PotentialBadge hero={h} /></span>
                   </span>
                 </button>
               );
@@ -90,7 +85,7 @@ export function PromotionChamber({ heroId, onClose }: { heroId?: string; onClose
                   <HeroAvatar appearance={hero.appearance} heroClass={hero.heroClass} gear={gearOf(hero)} rarity={hero.rarity} scale={2} animated glow={RARITY_INFO[hero.rarity].color} />
                   <div className="min-w-0">
                     <div className="truncate font-semibold">{hero.name}</div>
-                    <div><Stars rarity={hero.rarity} /></div>
+                    <div className="flex items-center gap-1.5"><Stars rarity={hero.rarity} /> <PotentialBadge hero={hero} /></div>
                     {next && <div className="text-xs text-slate-400">vira <Stars rarity={next.rarity} /></div>}
                   </div>
                 </div>
@@ -104,15 +99,21 @@ export function PromotionChamber({ heroId, onClose }: { heroId?: string; onClose
                     </tbody>
                   </table>
                 )}
+                {config && (
+                  <div className="mt-3 rounded-md border border-red-900/60 bg-red-950/30 p-2.5 text-xs">
+                    <p className="text-red-200">Se perder, {hero.name} morre para sempre e o custo não volta. Recuar salva a vida, mas perde o custo e 10 de sanidade.</p>
+                    <p className="mt-1 text-slate-400">2 ondas e uma dupla de {MONSTERS[config.final.kind as MonsterKind].name} de elite.</p>
+                    {forecast && <p className="mt-1 font-mono text-slate-300">Simulação: <span className={forecastColor(forecast.wins)}>{forecast.wins}/10 vitórias</span></p>}
+                  </div>
+                )}
                 {next && (
                   <div className="mt-3 flex flex-wrap items-center gap-2 font-mono text-xs">
                     <span className={have >= stones ? 'text-amber-200' : 'text-red-300'}><ItemIcon id="pedra_promocao" /> {have}/{stones} Pedras</span>
                     <span className={state.currency.gold >= gold ? 'text-amber-300' : 'text-red-300'}><Icon name="gold" /> {gold} Ouro</span>
-                    <button className="btn btn-gold ml-auto min-h-10" disabled={!!error} onClick={() => { setResult(null); setRitual(hero); }}>Promover</button>
+                    <button className="btn btn-gold ml-auto min-h-10" disabled={!!error} onClick={begin}>Iniciar Prova</button>
                   </div>
                 )}
-                {error && !result && <p className="mt-1.5 text-xs text-amber-300">{error}</p>}
-                {result && <p className="mt-1.5 text-emerald-300">{result}</p>}
+                {error && <p className="mt-1.5 text-xs text-amber-300">{error}</p>}
               </>
             )}
           </div>

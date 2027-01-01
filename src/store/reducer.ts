@@ -1,5 +1,11 @@
-import type { BuildingId, ExpeditionResult, GameState, GiftItem, Hero, ItemQuality, Pillar, PowerId, SummonSource, TacticResult } from '../types';
-import { promote } from '../game/promotion';
+import type { HeroTitleId, MasterTitleId } from '../data/titles';
+import { equipHeroTitle, equipMasterTitle } from '../game/titles';
+import { stepPenalty, type PenaltyStep } from '../game/penalty';
+import type { BuildingId, ExpeditionResult, GameState, GiftItem, Hero, BattlePlan, ItemQuality, LimitBreak, MonumentId, Pillar, PowerId, SummonSource, TacticResult } from '../types';
+import { cancelBrew, startBrew } from '../game/alchemy';
+import { evolveBuilding, prepareBanquet, serveBanquet } from '../game/buildings';
+import type { ItemId } from '../data/items';
+import { startTrial } from '../game/promotionTrial';
 import { synthesize, type SynthOp } from '../game/synthesis';
 import { resolveBattle, startDungeon } from '../game/dungeons';
 import type { DungeonId } from '../data/dungeons';
@@ -16,6 +22,12 @@ import { setExpeditionPhase, startExpedition } from '../game/tower';
 import { addLog } from '../game/jarvis';
 import { markReportSeen, sendGift, startOperation } from '../game/operations/operations';
 import { beginTactic, finishTactic, tacticFor } from '../game/tactics/tactics';
+import { buildMonument, setCaptain } from '../game/lobby';
+import { duel } from '../game/plaza';
+import { deliverRequest } from '../game/requests';
+import { bribeFairy } from '../game/fairy';
+import { buyOffer } from '../game/merchant';
+import { useElixir } from '../game/sanity';
 import { usePower } from '../game/powers';
 import type { StrikeResult } from '../game/forgeQuality';
 import { createInitialState } from '../game/state';
@@ -26,22 +38,25 @@ export type Action =
   | { type: 'DIAGNOSE'; answers: Answers }
   | { type: 'RENAME'; name: string }
   | { type: 'TIMER_START' | 'TIMER_PAUSE' | 'TIMER_RESET' | 'MISSION_COMPLETE'; id: string }
+  | { type: 'MASTER_TITLE'; id: MasterTitleId | null }
+  | { type: 'HERO_TITLE'; heroId: string; id: HeroTitleId | null }
+  | { type: 'PENALTY'; step: PenaltyStep }
   | { type: 'SUMMON'; source: SummonSource; hero: Hero }
   | { type: 'ASSIGN'; heroId: string; building: BuildingId; ms: number }
-  | { type: 'CANCEL_TASK' | 'USE_TOME' | 'FEED'; heroId: string }
-  | { type: 'START_EXPEDITION'; floor: number; heroIds: string[] }
-  | { type: 'START_DUNGEON'; id: DungeonId; tier: number; heroIds: string[] }
+  | { type: 'CANCEL_TASK' | 'USE_TOME' | 'FEED' | 'USE_ELIXIR'; heroId: string }
+  | { type: 'START_EXPEDITION'; floor: number; heroIds: string[]; plan?: BattlePlan }
+  | { type: 'START_DUNGEON'; id: DungeonId; tier: number; heroIds: string[]; plan?: BattlePlan }
   | { type: 'TACTIC_BEGIN'; floor: number; heroIds: string[]; result: TacticResult | null }
   | { type: 'TACTIC_FINISH'; result: TacticResult }
   | { type: 'OPERATION_START'; templateId: string; heroIds: string[] }
   | { type: 'OPERATION_GIFT'; id: string; item: GiftItem; targetId: string | null }
   | { type: 'OPERATION_SEEN'; id: string }
   | { type: 'EXPEDITION_BATTLE' }
-  | { type: 'RESOLVE_EXPEDITION'; outcome: ExpeditionResult['outcome']; deadIds: string[]; lowHpIds: string[] }
+  | { type: 'RESOLVE_EXPEDITION'; outcome: ExpeditionResult['outcome']; deadIds: string[]; lowHpIds: string[]; limitBreaks?: LimitBreak[]; clutchIds?: string[] }
   | { type: 'CLEAR_RESULT' }
-  | { type: 'PROMOTE'; heroId: string }
+  | { type: 'START_TRIAL'; heroId: string }
   | { type: 'SYNTHESIZE'; mainId: string; fodderIds: string[]; op: SynthOp; roll: number }
-  | { type: 'FORGE_START'; recipeId: string; forHeroId: string | null; quality: ItemQuality }
+  | { type: 'FORGE_START'; recipeId: string; forHeroId: string | null; quality: ItemQuality; mythicName?: string }
   | { type: 'FORGE_UPGRADE'; itemId: string; strikes: StrikeResult[] }
   | { type: 'FORGE_CANCEL' }
   | { type: 'EQUIP_ITEM'; heroId: string; itemId: string }
@@ -55,6 +70,15 @@ export type Action =
   | { type: 'SET_GRAPHICS'; graphics: GameState['settings']['graphics'] }
   | { type: 'MASTERY_INVEST'; id: MasteryId }
   | { type: 'MASTERY_RESPEC' }
+  | { type: 'SET_CAPTAIN'; heroId: string | null }
+  | { type: 'BUILD_MONUMENT'; id: MonumentId; quality?: ItemQuality }
+  | { type: 'EVOLVE_BUILDING'; building: BuildingId; strikes: StrikeResult[] }
+  | { type: 'BREW'; id: ItemId; strikes: StrikeResult[] }
+  | { type: 'CANCEL_BREW' | 'SERVE_BANQUET' }
+  | { type: 'PREPARE_BANQUET'; strikes: StrikeResult[] }
+  | { type: 'DUEL'; a: string; b: string }
+  | { type: 'DELIVER_REQUEST' | 'BUY_OFFER'; id: string }
+  | { type: 'BRIBE_FAIRY'; revealId: string | null }
   | { type: 'RESET' };
 
 export function reducer(state: GameState | null, action: Action): GameState | null {
@@ -76,6 +100,12 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
       return resetTimer(state, action.id);
     case 'MISSION_COMPLETE':
       return completeMission(state, action.id, now);
+    case 'MASTER_TITLE':
+      return equipMasterTitle(state, action.id);
+    case 'HERO_TITLE':
+      return equipHeroTitle(state, action.heroId, action.id);
+    case 'PENALTY':
+      return stepPenalty(state, action.step, now);
     case 'SUMMON':
       return applySummon(state, action.source, action.hero, now);
     case 'ASSIGN':
@@ -84,12 +114,14 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
       return cancelTask(state, action.heroId);
     case 'USE_TOME':
       return readTome(state, action.heroId, now);
+    case 'USE_ELIXIR':
+      return useElixir(state, action.heroId, now);
     case 'FEED':
       return feedHero(state, action.heroId);
     case 'START_EXPEDITION':
-      return startExpedition(state, action.floor, action.heroIds, tacticFor(state, action.floor, action.heroIds), now);
+      return startExpedition(state, action.floor, action.heroIds, tacticFor(state, action.floor, action.heroIds), now, action.plan);
     case 'START_DUNGEON':
-      return startDungeon(state, action.id, action.tier, action.heroIds, now);
+      return startDungeon(state, action.id, action.tier, action.heroIds, now, action.plan);
     case 'TACTIC_BEGIN':
       return beginTactic(state, action.floor, action.heroIds, action.result, now);
     case 'TACTIC_FINISH':
@@ -103,15 +135,15 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
     case 'EXPEDITION_BATTLE':
       return setExpeditionPhase(state, 'battle');
     case 'RESOLVE_EXPEDITION':
-      return resolveBattle(state, action.outcome, action.deadIds, false, now, action.lowHpIds);
+      return resolveBattle(state, action.outcome, action.deadIds, false, now, action.lowHpIds, action.limitBreaks, action.clutchIds);
     case 'CLEAR_RESULT':
       return { ...state, lastResult: null };
-    case 'PROMOTE':
-      return promote(state, action.heroId, now);
+    case 'START_TRIAL':
+      return startTrial(state, action.heroId, now);
     case 'SYNTHESIZE':
       return synthesize(state, action.mainId, action.fodderIds, action.op, now, action.roll);
     case 'FORGE_START':
-      return startForgeJob(state, action.recipeId, action.forHeroId, action.quality, now);
+      return startForgeJob(state, action.recipeId, action.forHeroId, action.quality, now, action.mythicName);
     case 'FORGE_UPGRADE':
       return upgradeItem(state, action.itemId, action.strikes, now);
     case 'FORGE_CANCEL':
@@ -140,6 +172,28 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
       return investMastery(state, action.id, now);
     case 'MASTERY_RESPEC':
       return respecMastery(state, now);
+    case 'SET_CAPTAIN':
+      return setCaptain(state, action.heroId, now);
+    case 'BUILD_MONUMENT':
+      return buildMonument(state, action.id, now, action.quality);
+    case 'EVOLVE_BUILDING':
+      return evolveBuilding(state, action.building, action.strikes, now);
+    case 'BREW':
+      return startBrew(state, action.id, action.strikes, now);
+    case 'CANCEL_BREW':
+      return cancelBrew(state);
+    case 'PREPARE_BANQUET':
+      return prepareBanquet(state, action.strikes, now);
+    case 'SERVE_BANQUET':
+      return serveBanquet(state, now);
+    case 'DUEL':
+      return duel(state, action.a, action.b, now);
+    case 'DELIVER_REQUEST':
+      return deliverRequest(state, action.id, now);
+    case 'BUY_OFFER':
+      return buyOffer(state, action.id, now);
+    case 'BRIBE_FAIRY':
+      return bribeFairy(state, action.revealId, now);
     case 'RESET':
       return addLog(createInitialState(now), 'Save apagado. Sistema reiniciado do zero.', 'system', now);
     default:

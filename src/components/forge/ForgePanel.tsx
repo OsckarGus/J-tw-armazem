@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { RECIPES } from '../../data/forge';
 import { MAX_UPGRADES, canAfford, canUse, forgedItems, upgradeCost, upgradeError, upgradedQuality } from '../../game/forge';
 import { QUALITY_COLOR, QUALITY_NAME, qualityFromStrikes } from '../../game/forgeQuality';
+import { itemCount } from '../../game/inventory';
+import { itemName } from '../../game/mythic';
+import { BaptismModal } from './BaptismModal';
+import { MythicInfo } from './MythicInfo';
 import { TemperMinigame } from './TemperMinigame';
+import { EvolveSection } from '../island/EvolveSection';
 import { QualitySeal, itemColor } from './QualitySeal';
 import { CLASS_INFO } from '../../data/heroData';
 import { useGame } from '../../store/GameProvider';
@@ -19,7 +24,7 @@ export const bonusText = (b: Partial<Stats>) => Object.entries(b).map(([k, v]) =
 export function ForgePanel({ onClose }: { onClose: () => void }) {
   const { state, dispatch } = useGame();
   const [forHero, setForHero] = useState<string>('');
-  const [temper, setTemper] = useState<{ recipe: Recipe } | { item: EquipItem } | null>(null);
+  const [temper, setTemper] = useState<{ recipe: Recipe } | { item: EquipItem } | { baptize: Recipe } | null>(null);
   const job = state.forge.job;
   const jobRecipe = job && RECIPES.find((r) => r.id === job.recipeId);
   const smiths = state.heroes.filter((h) => h.alive && h.task?.building === 'forge');
@@ -30,13 +35,22 @@ export function ForgePanel({ onClose }: { onClose: () => void }) {
 
   if (temper) {
     const close = () => setTemper(null);
+    if ('baptize' in temper) {
+      const order = (mythicName?: string) => {
+        dispatch({ type: 'FORGE_START', recipeId: temper.baptize.id, forHeroId: forHero || null, quality: 'lendaria', mythicName });
+        close();
+      };
+      return <BaptismModal item={temper.baptize.name} ore={itemCount(state, 'minerio_mitico')} onName={order} onSkip={() => order()} />;
+    }
     return 'recipe' in temper ? (
       <TemperMinigame
         title={temper.recipe.name}
         work={temper.recipe.work}
         onCancel={close}
         onDone={(strikes) => {
-          dispatch({ type: 'FORGE_START', recipeId: temper.recipe.id, forHeroId: forHero || null, quality: qualityFromStrikes(strikes) });
+          const quality = qualityFromStrikes(strikes);
+          if (quality === 'lendaria' && itemCount(state, 'minerio_mitico')) return setTemper({ baptize: temper.recipe });
+          dispatch({ type: 'FORGE_START', recipeId: temper.recipe.id, forHeroId: forHero || null, quality });
           close();
         }}
       />
@@ -69,13 +83,14 @@ export function ForgePanel({ onClose }: { onClose: () => void }) {
           <span className="chip py-1 text-slate-200"><ItemIcon id="minerio_ferro" /> Minério de Ferro {inv.minerio_ferro}</span>
           <span className="chip py-1 text-cyan-200"><ItemIcon id="minerio_cristal" /> Minério de Cristal {inv.minerio_cristal}</span>
           <span className="chip py-1 text-amber-300"><Icon name="gold" /> {gold}</span>
+          {itemCount(state, 'minerio_mitico') > 0 && <span className="chip py-1 text-fuchsia-200" title="Com três golpes perfeitos, a peça pode nascer Mítica"><ItemIcon id="minerio_mitico" /> Minério Mítico {itemCount(state, 'minerio_mitico')}</span>}
           <span className="chip py-1 text-slate-400">Ferreiros: {smiths.length ? smiths.map((s) => s.name).join(', ') : 'nenhum'}</span>
         </div>
 
         {job && jobRecipe ? (
           <div className="mb-4 rounded-lg border border-orange-600/50 bg-orange-950/30 p-3">
             <div className="flex items-center justify-between text-sm">
-              <span className="font-semibold text-orange-200">Forjando: {jobRecipe.name} <span style={{ color: QUALITY_COLOR[job.quality] }}>({QUALITY_NAME[job.quality]})</span></span>
+              <span className="font-semibold text-orange-200">Forjando: {job.customName ? `${job.customName}, ` : ''}{jobRecipe.name} <span style={{ color: QUALITY_COLOR[job.quality] }}>({QUALITY_NAME[job.quality]})</span></span>
               <button className="btn btn-danger px-2 py-1 text-xs" onClick={() => dispatch({ type: 'FORGE_CANCEL' })}>Cancelar (devolve metade)</button>
             </div>
             <div className="mt-2 h-2 overflow-hidden rounded bg-ink-950">
@@ -141,14 +156,15 @@ export function ForgePanel({ onClose }: { onClose: () => void }) {
               {forged.map(({ item, hero }) => {
                 const err = upgradeError(state, item.id!);
                 const cost = upgradeCost(item);
-                const maxed = item.quality === 'lendaria' || (item.upgrades ?? 0) >= MAX_UPGRADES;
+                const maxed = item.quality === 'lendaria' || item.quality === 'mitica' || (item.upgrades ?? 0) >= MAX_UPGRADES;
                 return (
                   <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-xs">
                     <div className="min-w-0">
-                      <div style={{ color: itemColor(item) }}>{item.name}<QualitySeal item={item} /></div>
+                      <div style={{ color: itemColor(item) }}>{itemName(item)}<QualitySeal item={item} /></div>
                       <div className="text-[11px] text-slate-400">
                         <span className="font-mono text-emerald-300">{bonusText(item.bonus)}</span> · {hero ? `com ${hero.name}` : 'no inventário'}
                       </div>
+                      <MythicInfo item={item} />
                     </div>
                     {maxed ? (
                       <span className="text-[11px] text-slate-500">{err}</span>
@@ -164,6 +180,7 @@ export function ForgePanel({ onClose }: { onClose: () => void }) {
           )}
         </div>
         <p className="mt-3 text-[11px] text-slate-500">Minério de Ferro cai em toda a Torre; Minério de Cristal a partir do Andar 6. Chefes dão 50% a mais. Aprimorar sobe no máximo 1 nível de qualidade por vez, até {MAX_UPGRADES} vezes por item; a tentativa conta mesmo se a têmpera falhar.</p>
+        <div className="mt-4"><EvolveSection building="forge" /></div>
       </div>
     </Modal>
   );

@@ -1,4 +1,5 @@
 import type { GameState, PersonalMission, Pillar } from '../types';
+import { masterTitleMod } from '../data/titles';
 import { addLog } from './jarvis';
 import { gainMasterXp } from './master';
 import { dayKey } from './missions';
@@ -9,7 +10,7 @@ import { recordDone } from './discipline';
 export const MAX_PERSONAL = 8;
 export const MAX_MASTER_ENERGY = 10;
 /** Teto real de energia, com o nó Comando da Maestria. */
-export const maxMasterEnergy = (state: GameState) => MAX_MASTER_ENERGY + masteryBonus(state, 'comando');
+export const maxMasterEnergy = (state: GameState) => MAX_MASTER_ENERGY + masteryBonus(state, 'comando') + masterTitleMod(state, 'energy');
 
 /** Recompensa de uma missão pessoal. Hábitos em pilares fracos rendem +50%, como as do Jarvis. */
 export function personalReward(m: Pick<PersonalMission, 'difficulty' | 'pillar'>, weaknesses: Pillar[]) {

@@ -3,6 +3,7 @@ import { TRAITS } from '../data/heroData';
 import { SKILLS } from '../data/skills';
 import { spend } from './inventory';
 import { addLog } from './jarvis';
+import { SANITY, affectSanity } from './sanity';
 import { awayText, isAway } from './availability';
 
 /** Câmara de Síntese (V6.0): as duas operações sacrificam heróis. Promover fica em `promotion.ts`. */
@@ -109,5 +110,5 @@ export function synthesize(state: GameState, mainId: string, fodderIds: string[]
     relics,
   };
   s = addLog(s, `Ritual de Síntese: ${text}`, tone, now);
-  return s;
+  return affectSanity(s, mainId, SANITY.synthesisMain, now);
 }

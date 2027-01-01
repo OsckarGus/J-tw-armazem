@@ -4,6 +4,8 @@ import { MissionCard } from './MissionCard';
 import { JarvisTerminal } from './JarvisTerminal';
 import { PersonalMissions } from './PersonalMissions';
 import { DisciplineView } from './DisciplineView';
+import { PenaltyCard } from './PenaltyCard';
+import { RequestsCard } from './RequestsCard';
 import { useState } from 'react';
 
 export function MissionBoard() {
@@ -23,6 +25,8 @@ export function MissionBoard() {
             </button>
           ))}
         </div>
+        <PenaltyCard />
+        {view === 'missoes' && <RequestsCard />}
         {view === 'disciplina' ? <DisciplineView /> : <>
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <div>
@@ -50,7 +54,7 @@ export function MissionBoard() {
         <PersonalMissions />
         </>}
       </section>
-      <JarvisTerminal className="h-[340px] lg:sticky lg:top-28 lg:h-[calc(100dvh-140px)]" />
+      <JarvisTerminal className="h-[340px] lg:sticky lg:top-[var(--content-top)] lg:h-[calc(100dvh-var(--content-top)-28px)]" />
     </div>
   );
 }

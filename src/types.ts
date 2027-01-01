@@ -1,3 +1,5 @@
+import type { MythicPassiveId } from './data/mythic';
+import type { HeroTitleId, MasterTitleId } from './data/titles';
 import type { Difficulty } from './data/difficulty';
 import type { DungeonId } from './data/dungeons';
 import type { ItemId } from './data/items';
@@ -6,7 +8,7 @@ import type { ItemBag } from './game/inventory';
 export type Pillar = 'comunicacao' | 'disciplina' | 'foco' | 'vitalidade' | 'coragem' | 'intelecto';
 export type Rarity = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type HeroClass = 'guerreiro' | 'arqueiro' | 'mago' | 'escudeiro' | 'assassino';
-export type BuildingId = 'training' | 'library' | 'kitchen' | 'forge';
+export type BuildingId = 'training' | 'library' | 'kitchen' | 'forge' | 'alchemy';
 export type SummonSource = 'gold' | 'gems';
 
 export type TraitId =
@@ -21,6 +23,13 @@ export interface Stats {
   int: number;
 }
 
+/** Bônus em fração (0,08 = +8%); `crit` soma direto na chance de crítico. */
+export type StatMods = Partial<Record<keyof Stats | 'crit', number>>;
+
+/** Potencial Oculto (V7.0). `U` = "Único". */
+export type PotentialRank = 'F' | 'E' | 'D' | 'C' | 'B' | 'A' | 'S' | 'U';
+export type HomeWorldId = 'reino_caido' | 'deserto_vidro' | 'cidade_flutuante' | 'floresta_ossos' | 'imperio_mecanico' | 'mar_sem_fundo';
+
 export interface Appearance {
   skin: number;
   hairStyle: number;
@@ -33,7 +42,7 @@ export interface Appearance {
 export type WeaponStyle = 'basico' | 'aco' | 'runico' | 'pesado' | 'longo' | 'placas' | 'manto';
 
 /** Qualidade decidida no minigame de têmpera da Forja (V4.0). */
-export type ItemQuality = 'comum' | 'refinada' | 'obra_prima' | 'lendaria';
+export type ItemQuality = 'comum' | 'refinada' | 'obra_prima' | 'lendaria' | 'mitica';
 
 export interface EquipItem {
   name: string;
@@ -47,6 +56,10 @@ export interface EquipItem {
   quality?: ItemQuality;
   /** Quantas vezes já foi aprimorado. */
   upgrades?: number;
+  /** Nome próprio, vitórias na Torre e passivas de uma peça Mítica (V7.0). */
+  customName?: string;
+  victories?: number;
+  passives?: MythicPassiveId[];
 }
 
 export interface Relic {
@@ -69,10 +82,16 @@ export interface Equipment {
   relic?: Relic | null;
 }
 
-/** Marcas deixadas pela morte de um Parceiro. */
+/** Marcas deixadas por perdas e crises de Sanidade. */
 export type HeroMark =
   | { kind: 'vontade'; from: string; chapter: number; at: number }
-  | { kind: 'luto'; from: string; until: number; at: number };
+  | { kind: 'luto'; from: string; until: number; at: number }
+  /** Crises de Sanidade (V7.0). O pânico vale até o fim da próxima batalha. */
+  | { kind: 'trauma'; until: number; from: string; at: number }
+  | { kind: 'panico'; at: number }
+  | { kind: 'despertar'; at: number }
+  /** Ferida Grave do Portal Vermelho: fora de qualquer escalação até `until`. */
+  | { kind: 'ferida'; until: number; from: string; at: number };
 
 export interface HeroTask {
   building: BuildingId;
@@ -97,7 +116,7 @@ export interface Scar {
   at: number;
 }
 
-export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda' | 'masmorra';
+export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda' | 'masmorra' | 'memoria' | 'passiva' | 'despertar' | 'patente' | 'quebra_limite' | 'arma_evoluiu';
 /** Um momento da história do herói (V5.0). */
 export interface Feat {
   at: number;
@@ -130,6 +149,18 @@ export interface Hero {
   feats: Feat[];
   /** Doadores já absorvidos na Câmara de Síntese. */
   infusions: number;
+  /** Sanidade, de 0 a 100 (V7.0). */
+  sanity: number;
+  /** Crises de Sanidade já superadas. */
+  crises?: number;
+  titles?: TitleBook<HeroTitleId>;
+  /** Potencial Oculto (V7.0): aparece como "???" até ser revelado. */
+  potential: PotentialRank;
+  potentialRevealed: boolean;
+  homeWorld: HomeWorldId;
+  /** Fragmentos do mundo natal já recuperados (um por promoção). */
+  memories: number;
+  hiddenPassives: string[];
   createdAt: number;
   diedAt?: number;
 }
@@ -153,6 +184,14 @@ export interface Mission {
   timerStartedAt: number | null;
   timerElapsed: number;
   completedAt: number | null;
+}
+
+/** Missão da Zona de Penalidade: fica fora de `missions.list` para não contar na Disciplina. */
+export interface Penalty {
+  /** Dia em que ela passou a valer. */
+  day: string;
+  cleared: boolean;
+  mission: Pick<Mission, 'id' | 'title' | 'description' | 'minutes' | 'timerStartedAt' | 'timerElapsed'>;
 }
 
 export type LogTone = 'info' | 'success' | 'warn' | 'danger' | 'system';
@@ -199,6 +238,31 @@ export interface PendingTactic {
   open: boolean;
 }
 
+/** Fileira da grade: 0 Vanguarda, 1 Meio, 2 Retaguarda. */
+export type Row = 0 | 1 | 2;
+/** Faixa da grade: 0 topo, 1 centro, 2 base. */
+export type Lane = 0 | 1 | 2;
+/** heroId → casa (uma por casa). */
+export type Formation = Record<string, { row: Row; lane: Lane }>;
+export type DoctrineId = 'falange' | 'conjuradores' | 'pinca' | 'emboscada';
+export interface BattleRules {
+  /** Preferir inimigos à distância quando alcançáveis. */
+  focusCasters?: boolean;
+  /** Abaixo de 30% de vida, recuar até passar de 50%. */
+  retreatBelow30?: boolean;
+}
+/** Plano de batalha montado antes de entrar (V7.0). */
+export interface BattlePlan {
+  /** Ausente = posição clássica. */
+  formation?: Formation;
+  doctrine?: DoctrineId;
+  rules?: BattleRules;
+}
+export interface LimitBreak {
+  heroId: string;
+  skillId: string | null;
+}
+
 export interface Expedition {
   floor: number;
   heroIds: string[];
@@ -206,8 +270,13 @@ export interface Expedition {
   startedAt: number;
   phase: 'marching' | 'battle';
   tactic?: TacticResult;
+  plan?: BattlePlan;
   /** Masmorra Diária: `floor` é o andar equivalente. */
   dungeon?: { id: DungeonId; tier: number };
+  /** Portal Vermelho (V7.0): sem Recuar, sem Ordens e com o chefe do capítulo no fim. */
+  redPortal?: boolean;
+  /** Prova de Promoção (V7.0): o herói luta sozinho, com o custo já pago. */
+  trial?: { heroId: string; toRarity: Rarity };
 }
 
 /** Recompensa de batalhas e operações. O XP é por herói. */
@@ -230,8 +299,11 @@ export interface ExpeditionResult {
   auto: boolean;
   at: number;
   dungeon?: Expedition['dungeon'];
+  trial?: Expedition['trial'];
   /** Masmorra: quem caiu e voltou exausto (não morre). */
   exhaustedIds?: string[];
+  /** A Masmorra virou Portal Vermelho: quem caiu voltou com Ferida Grave. */
+  redPortal?: boolean;
 }
 
 export interface PersonalMission {
@@ -246,6 +318,13 @@ export interface PersonalMission {
   timesDone: number;
 }
 
+/** Preparo do Laboratório; a qualidade sai do minigame de ritmo. */
+export interface AlchemyJob {
+  recipeId: string;
+  progress: number;
+  quality: ItemQuality;
+}
+
 export interface ForgeJob {
   recipeId: string;
   progress: number;
@@ -253,6 +332,14 @@ export interface ForgeJob {
   forHeroId: string | null;
   /** Decidida no minigame de têmpera, antes de pagar. */
   quality: ItemQuality;
+  /** Peça Mítica: nome do batismo. */
+  customName?: string;
+}
+
+/** Títulos conquistados e o que está em uso (V7.0). */
+export interface TitleBook<Id> {
+  unlocked: Id[];
+  equipped: Id | null;
 }
 
 export interface MasterState {
@@ -271,6 +358,8 @@ export interface MasterState {
   mastery: Partial<Record<string, number>>;
   /** Diagnósticos e Reavaliações Mensais (histórico para o gráfico comparativo). */
   assessments: { at: number; attributes: Record<Pillar, number> }[];
+  /** Ausente = nenhum título ainda. */
+  titles?: TitleBook<MasterTitleId>;
 }
 
 /** Poderes da Mão do Mestre na ilha (V4.0). */
@@ -295,8 +384,8 @@ export interface OperationSnapshot extends Stats {
   name: string;
 }
 
-/** Presente enviado pela Transmissão ao Vivo (V6.0). Só a Poção tem alvo. */
-export type GiftItem = 'racao' | 'pocao' | 'pergaminho';
+/** Presente enviado pela Transmissão ao Vivo (V6.0). Só a Poção e o Elixir têm alvo. */
+export type GiftItem = 'racao' | 'pocao' | 'pergaminho' | 'elixir_sanidade';
 export interface Gift {
   at: number;
   item: GiftItem;
@@ -332,6 +421,36 @@ export interface OperationReport {
   seen: boolean;
 }
 
+// ---------------------------------------------------------------- Lobby (V7.0)
+
+export type LobbyRank = 'F' | 'E' | 'D' | 'C' | 'B' | 'A' | 'S';
+export type MonumentId = 'estatua' | 'obelisco' | 'chama' | 'jardim' | 'arco' | 'sino';
+
+/** Pedido espontâneo de um herói; expira à meia-noite. */
+export type HeroRequest = { id: string; day: string; heroId: string; done: boolean } & (
+  | { kind: 'item'; item: ItemId }
+  /** `freeSince`: desde quando está sem tarefa. */
+  | { kind: 'folga'; freeSince: number | null }
+  | { kind: 'treino'; otherId: string }
+);
+
+export interface LobbyState {
+  rank: LobbyRank;
+  rankPoints: number;
+  /** Fé no Mestre, de 0 a 100. */
+  faith: number;
+  captain: { heroId: string | null; proven: boolean; wins: number };
+  monuments: MonumentId[];
+  lastUpkeepDay: string | null;
+  /** `last`: duelo mais recente, para a animação na praça. */
+  duelsToday: { day: string; count: number; last?: { a: string; b: string; winner: string; at: number } };
+  requests: HeroRequest[];
+  /** Dia em que `requests` foi sorteado (pode ter vindo vazio). */
+  requestsDay: string | null;
+  fairy: { day: string; hintsUsed: number[] };
+  merchant: { day: string; bought: string[] };
+}
+
 export interface GameState {
   version: number;
   createdAt: number;
@@ -345,7 +464,18 @@ export interface GameState {
   log: LogEntry[];
   heroes: Hero[];
   memorial: MemorialEntry[];
-  island: { buildings: Record<BuildingId, number>; mealProgress: number; mealsServed: number };
+  island: {
+    /** Nível de cada prédio. O Laboratório (V7.0) só aparece aqui depois de evoluir: ausente = 1 (ler por `buildingLevel`). */
+    buildings: Record<Exclude<BuildingId, 'alchemy'>, number> & { alchemy?: number };
+    mealProgress: number;
+    mealsServed: number;
+    /** Qualidade da última obra de cada prédio (V7.0). */
+    quality?: Partial<Record<BuildingId, ItemQuality>>;
+    /** Qualidade de cada Banquete guardado no inventário. */
+    banquets?: ItemQuality[];
+  };
+  /** Preparo em andamento no Laboratório de Alquimia (V7.0). */
+  alchemy?: { job: AlchemyJob | null };
   tower: { unlocked: number; bestCleared: number; clears: number };
   gacha: { pulls: number; pityGem: number };
   codex: { entries: Record<number, CodexEntry> };
@@ -358,12 +488,22 @@ export interface GameState {
   settings: { difficulty: Difficulty; graphics: 'alto' | 'baixo' };
   /** Último uso de cada poder do Mestre (para a recarga). */
   powers: { lastUsed: Partial<Record<PowerId, number>> };
+  /** Última grade usada, para repetir (V7.0). */
+  lastFormation?: Formation;
+  /** Última doutrina e regras usadas. */
+  lastOrders?: Omit<BattlePlan, 'formation'>;
+  /** Última Zona de Penalidade (V7.0), já cumprida ou não. */
+  penalty?: Penalty | null;
+  /** Patente, Fé, Capitão e vida da ilha (V7.0). */
+  lobby: LobbyState;
   /** Masmorras Diárias (V6.0): entradas do dia `day` e maior nível vencido. */
   dungeons: { day: string; runs: Partial<Record<DungeonId, number>>; best: Partial<Record<DungeonId, number>> };
   discipline: {
     log: Record<string, Record<string, 'c' | 'f'>>;
     names: Record<string, string>;
     lastClosedDay: string | null;
+    /** Dia em que a Zona de Penalidade passou a valer neste save (V7.0). */
+    penaltySince?: string;
     monthsClosed: string[];
   };
   /** Operações longas fora da ilha (V5.0). */

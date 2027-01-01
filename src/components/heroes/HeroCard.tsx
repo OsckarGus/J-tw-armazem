@@ -10,6 +10,13 @@ import { Modal } from '../ui/Modal';
 import { Bar } from '../ui/Bar';
 import { Stars } from '../ui/Stars';
 import { FeatsTimeline, ScarList } from './FeatsTimeline';
+import { HomeWorldSection } from './HomeWorldSection';
+import { PotentialBadge } from './PotentialBadge';
+import { SanityBar } from './SanityBar';
+import { CAPTAIN_WINS } from '../../game/lobby';
+import { elixirError } from '../../game/sanity';
+import { HERO_TITLES, heroTitle } from '../../data/titles';
+import { TitlePicker } from '../ui/TitlePicker';
 import { HeroBody } from './HeroBody';
 import { HeroPortrait } from './HeroPortrait';
 import { TaskButtons } from './TaskButtons';
@@ -34,6 +41,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
   const st = effectiveStats(hero);
   const away = awayReason(state, hero.id);
   const spell = nextSpell(hero);
+  const captain = state.lobby.captain.heroId === hero.id;
   const memorial = state.memorial.find((m) => m.heroId === hero.id);
 
   return (
@@ -59,8 +67,10 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
               {!hero.alive && <div className="absolute inset-x-0 bottom-3 text-center font-mono text-sm font-bold tracking-[0.3em] text-red-400">✝ MORTO</div>}
             </div>
             <h2 className="mt-2 text-center text-xl font-bold">{hero.name}</h2>
-            <Stars rarity={hero.rarity} size={16} className="justify-center" />
+            {heroTitle(hero) && <div className="text-xs font-semibold text-amber-300">{heroTitle(hero)!.name}</div>}
+            <div className="flex items-center gap-2"><Stars rarity={hero.rarity} size={16} className="justify-center" /><PotentialBadge hero={hero} long /></div>
             <div className="mt-1 flex gap-1.5 text-xs">
+              {captain && <span className="chip text-amber-300" title={state.lobby.captain.proven ? 'Capitão provado' : `Capitão em prova: ${state.lobby.captain.wins}/${CAPTAIN_WINS} vitórias`}><Icon name="shield" /> Capitão</span>}
               <span className="chip"><Icon name={CLASS_ICON[hero.heroClass]} /> {cls.name}</span>
               <span className={`chip ${hero.alive ? 'text-emerald-300' : 'text-red-300'}`}>{heroStatus(hero, away)}</span>
             </div>
@@ -68,10 +78,11 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
 
           {/* Coluna de dados */}
           <div className="space-y-3 md:col-start-2 md:row-span-2 md:row-start-1">
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="grid gap-2 sm:grid-cols-2">
               <Bar label={`Nível ${hero.level}/${hero.levelCap}`} value={hero.level >= hero.levelCap ? heroXpToNext(hero.level) : hero.xp} max={heroXpToNext(hero.level)} color={hero.level >= hero.levelCap ? '#f59e0b' : '#22d3ee'} />
               <Bar label="Energia" value={hero.energy} max={100} color="#facc15" />
               <Bar label="Saciedade" value={hero.satiety} max={100} color="#fb923c" />
+              <SanityBar hero={hero} />
             </div>
 
             <div className="grid grid-cols-5 gap-1 text-center font-mono">
@@ -131,6 +142,13 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
               </div>
             </section>
 
+            {hero.alive && (
+              <details className="rounded-lg border border-ink-700 p-2" open={!!hero.titles?.unlocked.length}>
+                <summary className="label cursor-pointer">Títulos ({hero.titles?.unlocked.length ?? 0}/{Object.keys(HERO_TITLES).length})</summary>
+                <div className="mt-2"><TitlePicker titles={Object.values(HERO_TITLES)} book={hero.titles} disabled={!!away} onEquip={(id) => dispatch({ type: 'HERO_TITLE', heroId: hero.id, id })} /></div>
+              </details>
+            )}
+
             <BondsSection hero={hero} />
 
             {hero.alive && !away && (
@@ -138,13 +156,24 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
                 {readyToPromote(hero) && (
                   <button className="btn btn-gold min-h-10 w-full text-sm" onClick={() => setPromoting(true)}><Icon name="star" /> Promover para {hero.rarity + 1}★</button>
                 )}
+                <button
+                  className="btn min-h-10 w-full text-xs"
+                  disabled={!!state.expedition}
+                  title={`No grupo da Torre, o Capitão dá +5% de ATQ e DEF a todos. Heróis 4★ ou mais podem desobedecer a um Capitão 1★ ou 2★ até ele vencer ${CAPTAIN_WINS} vezes.`}
+                  onClick={() => dispatch({ type: 'SET_CAPTAIN', heroId: captain ? null : hero.id })}
+                >
+                  <Icon name="shield" /> {captain ? 'Dispensar do posto de Capitão' : 'Nomear Capitão de Campo'}
+                </button>
                 <TaskButtons hero={hero} />
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button className="btn flex-1 text-xs" disabled={!itemCount(state, 'livro_habilidade')} onClick={() => dispatch({ type: 'USE_TOME', heroId: hero.id })}>
                     <ItemIcon id="livro_habilidade" /> Ler Livro de Habilidade ({itemCount(state, 'livro_habilidade')})
                   </button>
                   <button className="btn flex-1 text-xs" disabled={!itemCount(state, 'racao')} onClick={() => dispatch({ type: 'FEED', heroId: hero.id })}>
                     <ItemIcon id="racao" /> Dar Ração ({itemCount(state, 'racao')})
+                  </button>
+                  <button className="btn flex-1 text-xs" disabled={!!elixirError(state, hero.id)} title={elixirError(state, hero.id) ?? undefined} onClick={() => dispatch({ type: 'USE_ELIXIR', heroId: hero.id })}>
+                    <ItemIcon id="elixir_sanidade" /> Dar Elixir ({itemCount(state, 'elixir_sanidade')})
                   </button>
                 </div>
               </section>
@@ -153,6 +182,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
 
           {/* História: abaixo do retrato no computador, no fim do cartão no celular */}
           <div className="space-y-3">
+            <HomeWorldSection hero={hero} />
             <ScarList hero={hero} />
             <FeatsTimeline hero={hero} />
           </div>
