@@ -54,6 +54,10 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
     s = addLog(s, 'Atualização 7.0 instalada: cada herói agora tem Potencial Oculto, mundo natal e Sanidade; o Lobby tem Patente, Fé, Capitão e uma praça com Fada e Barco Mercador. Na Torre há grade 3×3, doutrinas e andares com objetivo. Nas Masmorras III ou maiores pode surgir um Portal Vermelho. Há um Laboratório de Alquimia na ilha, armas Míticas com nome próprio e títulos. Um dia sem nenhuma missão real ativa a Zona de Penalidade. ATENÇÃO: subir de estrela agora exige vencer uma Prova Solitária, e quem perde morre.', 'system', now);
   }
 
+  if (raw && (raw.version ?? 1) < 9) {
+    s = addLog(s, 'Atualização 8.0 instalada: a Torre vai até o Andar 100 e depois não tem fim, com andares de Investigação e Cerco e Apostas dos Administradores a partir do 51. No Lobby o tempo passa 3× mais rápido, os prédios mudam de cara a cada estágio, e a Patente libera Marcenaria, Mansão e Labirinto. Heróis agora têm Lealdade: quem tem pouca pode trair e ir a Julgamento, e quem tem muita pode salvar o próprio Mundo Natal. Na Câmara de Síntese há Pedras de Alma. A Isel pode rever o tutorial com você no Lobby.', 'system', now);
+  }
+
   // Quem voltou de uma Operação no meio da ausência descansa na ilha pelo resto do tempo.
   const summary = { minutes: 0, meals: 0, levelUps: 0, spells: 0, finished: 0 };
   const stops = s.operations.active.map((o) => o.endsAt).filter((t) => t <= now).sort((a, b) => a - b);

@@ -6,7 +6,7 @@ export const TUTORIAL_GEMS = 10;
 
 export const freshTutorial = (): TutorialState => ({ active: false, step: 'lobby', done: false, replay: false });
 /** Quem já jogava antes da V8.0 não é interrompido. */
-export const veteranTutorial = (): TutorialState => ({ ...freshTutorial(), done: true });
+export const veteranTutorial = (): TutorialState => ({ ...freshTutorial(), step: 'fim', done: true });
 
 const set = (s: GameState, t: Partial<TutorialState>): GameState => ({ ...s, tutorial: { ...s.tutorial, ...t } });
 

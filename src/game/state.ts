@@ -18,8 +18,10 @@ import { DEFAULT_DIFFICULTY } from '../data/difficulty';
  * v5 = V4.0 (sprites HD, iluminação, ilha 480×360, Mão do Mestre, forja com qualidade);
  * v6 = V5.0 (operações longas, táticas antes do chefe, cicatrizes e feitos);
  * v7 = V6.0 (inventário, masmorras diárias, câmaras separadas, presentes, ilha isométrica);
- * v8 = V7.0 (potencial, sanidade, lobby, formação, provas, ofícios, portal vermelho, penalidade, míticos, títulos). */
-export const SAVE_VERSION = 8;
+ * v8 = V7.0 (potencial, sanidade, lobby, formação, provas, ofícios, portal vermelho, penalidade, míticos, títulos);
+ * v9 = V8.0 (tutorial, andares de investigação e cerco, andares 51–100, apostas, torre infinita, lobby 3×, marcenaria,
+ * mansão, labirinto, manuais, lealdade, pedras de alma, julgamentos, mundo natal). */
+export const SAVE_VERSION = 9;
 
 const zeroAttrs = (): Record<Pillar, number> =>
   Object.fromEntries(PILLARS.map((p) => [p, 0])) as Record<Pillar, number>;

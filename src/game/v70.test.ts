@@ -1007,7 +1007,8 @@ describe('I: save v7 completo → v8', () => {
 
   it('preenche tudo que é novo', () => {
     const s = normalizeState(v6Save(), NOW);
-    expect([SAVE_VERSION, s.version]).toEqual([8, 8]);
+    expect(s.version).toBe(SAVE_VERSION);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(8);
     for (const h of s.heroes) expect(h).toMatchObject({ potential: rollPotential(h.id), homeWorld: homeWorldOf(h.id), memories: 0, hiddenPassives: [], sanity: 80, titles: { unlocked: [], equipped: null } });
     // revelado para quem já foi promovido ou chegou ao nível 20
     expect(s.heroes.map((h) => h.potentialRevealed)).toEqual([false, true, false, true]);
