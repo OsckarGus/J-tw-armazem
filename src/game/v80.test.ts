@@ -238,8 +238,11 @@ describe('C: Investigação', () => {
 describe('D: andares 51 a 100', () => {
   it('1–50 são idênticos aos da V7', () => {
     const all = Array.from({ length: 50 }, (_, i) => floorConfig(i + 1));
-    expect(hashString(JSON.stringify(all))).toBe(1123891484);
-    expect([1, 10, 11, 25, 26, 40, 50].map(floorScale)).toEqual([1, 2.773078757450189, 3.036521239407957, 10.818672936669536, 11.19732648945297, 18.125051054739334, 25.567174554009853]);
+    // Math.pow pode variar no último dígito entre versões do Node (22 × 24): compara com 12 algarismos significativos.
+    const stable = JSON.stringify(all, (_k, v) => (typeof v === 'number' && !Number.isInteger(v) ? Number(v.toPrecision(12)) : v));
+    expect(hashString(stable)).toBe(156560931);
+    const want = [1, 2.773078757450189, 3.036521239407957, 10.818672936669536, 11.19732648945297, 18.125051054739334, 25.567174554009853];
+    [1, 10, 11, 25, 26, 40, 50].forEach((f, i) => expect(floorScale(f)).toBeCloseTo(want[i], 10));
   });
 
   it('a curva sobe sempre e a Torre Infinita cresce 4% por andar', () => {
