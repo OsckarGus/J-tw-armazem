@@ -1,3 +1,4 @@
+import { startTutorial } from './tutorial';
 import type { GameState, Pillar } from '../types';
 import { PILLARS } from '../data/pillars';
 import { QUESTIONS } from '../data/questions';
@@ -40,7 +41,7 @@ export function applyDiagnosis(state: GameState, answers: Answers, now = Date.no
   }
   s = addLog(s, jarvis.diagnosis(weaknesses), 'warn', now);
   if (first) s = addLog(s, 'Bônus de ativação: +300 Ouro, +30 Gemas e +12 Minério de Ferro. Invoque heróis no Altar e forje uma arma antes de subir a Torre.', 'success', now);
-  return s;
+  return first ? startTutorial(s) : s;
 }
 
 export function gainMasterXp(state: GameState, xp: number, now = Date.now()): GameState {

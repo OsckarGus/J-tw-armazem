@@ -12,7 +12,7 @@ import { Icon } from '../ui/Icon';
 
 /** Patente, Fé, Capitão e atalhos da praça. */
 export function LobbyCard({ onOpen }: { onOpen: (s: IslandSpot) => void }) {
-  const { state } = useGame();
+  const { state, dispatch } = useGame();
   const { openHero, setTab } = useUI();
   const { rank, rankPoints, faith, captain } = state.lobby;
   const next = RANK_ORDER[RANK_ORDER.indexOf(rank) + 1];
@@ -39,9 +39,10 @@ export function LobbyCard({ onOpen }: { onOpen: (s: IslandSpot) => void }) {
       <div className="flex justify-between text-xs text-slate-400"><span><Icon name="ration" /> Racionamento</span><span>{dailyRations(state)} por dia · tem {itemCount(state, 'racao')}</span></div>
       <div className="grid grid-cols-3 gap-1.5">
         <button className="btn min-h-10 px-1 text-xs" onClick={() => onOpen('praca')}><Icon name="sword" /> Praça ({duelsLeft(state)})</button>
-        <button className="btn min-h-10 px-1 text-xs" onClick={() => onOpen('fada')}><Icon name="star" color="#6ee7b7" /> Fada</button>
+        <button className="btn min-h-10 px-1 text-xs" onClick={() => onOpen('fada')}><Icon name="star" color="#6ee7b7" /> Isel</button>
         <button className="btn min-h-10 px-1 text-xs" onClick={() => onOpen('barco')}><Icon name="crate" /> {boat ? 'Barco' : 'Cais'}</button>
       </div>
+      <button className="w-full py-1 text-xs text-slate-400 hover:text-slate-200" disabled={state.tutorial.active} onClick={() => dispatch({ type: 'TUTORIAL', step: 'replay' })}>Rever Tutorial da Fada</button>
     </section>
   );
 }

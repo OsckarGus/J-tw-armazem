@@ -46,7 +46,7 @@ export function SummonAltar() {
                     </div>
                   ))}
                 </div>
-                <button className={`btn w-full py-2 ${gold ? 'btn-gold' : 'border-fuchsia-500/70 bg-fuchsia-600/20 text-fuchsia-200'}`} disabled={!ok} onClick={() => start(src)}>
+                <button data-tutorial={gold ? 'summon' : undefined} className={`btn w-full py-2 ${gold ? 'btn-gold' : 'border-fuchsia-500/70 bg-fuchsia-600/20 text-fuchsia-200'}`} disabled={!ok} onClick={() => start(src)}>
                   <Icon name={gold ? 'gold' : 'gem'} /> {gold ? `${SUMMON_COST.gold} Ouro` : `${SUMMON_COST.gems} Gemas`}
                 </button>
                 {!gold && (

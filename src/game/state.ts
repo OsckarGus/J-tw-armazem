@@ -1,3 +1,4 @@
+import { freshTutorial, veteranTutorial } from './tutorial';
 import { dayKey } from './missions';
 import type { EquipItem, GameState, Hero, Operation, OperationReport, Pillar } from '../types';
 import { PILLARS } from '../data/pillars';
@@ -58,6 +59,7 @@ export function createInitialState(now = Date.now()): GameState {
     settings: { difficulty: DEFAULT_DIFFICULTY, graphics: 'alto' },
     powers: { lastUsed: {} },
     lobby: initialLobby(),
+    tutorial: freshTutorial(),
     dungeons: { day: '', runs: {}, best: {} },
     penalty: null,
     discipline: { log: {}, names: {}, lastClosedDay: null, monthsClosed: [] },
@@ -164,6 +166,7 @@ export function normalizeState(raw: Partial<GameState>, now = Date.now()): GameS
     dungeons: { ...base.dungeons, ...raw.dungeons },
     // Quem já jogava começa a contar os dias sem penalidade a partir de agora
     discipline: { ...base.discipline, ...raw.discipline, ...(raw.discipline?.lastClosedDay ? { penaltySince: raw.discipline.penaltySince ?? dayKey(now) } : {}) },
+    tutorial: raw.tutorial ?? (raw.master?.diagnosedAt ? veteranTutorial() : freshTutorial()),
     penalty: raw.penalty ?? null,
     tactic: raw.tactic ?? null,
     operations: { active: (raw.operations?.active ?? []).map(withGifts), reports: (raw.operations?.reports ?? []).map(withItems) },

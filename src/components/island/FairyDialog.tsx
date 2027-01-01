@@ -19,7 +19,7 @@ export function FairyDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal onClose={onClose} className="max-w-md p-4">
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-lg font-bold text-emerald-200">Fada Guia</h2>
+        <h2 className="text-lg font-bold text-emerald-200">Isel, a Fada Guia</h2>
         <button onClick={onClose} className="px-2 text-xl text-slate-400 hover:text-white" aria-label="Fechar">×</button>
       </div>
       {hint ? (

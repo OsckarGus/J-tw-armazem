@@ -451,7 +451,20 @@ export interface LobbyState {
   merchant: { day: string; bought: string[] };
 }
 
+// ---------------------------------------------------------------- Tutorial (V8.0)
+
+export type TutorialStep = 'lobby' | 'invocacao' | 'treino' | 'cozinha' | 'grade' | 'andar1' | 'fim';
+export interface TutorialState {
+  active: boolean;
+  step: TutorialStep;
+  done: boolean;
+  /** Revisão: sem condições e sem prêmio. */
+  replay: boolean;
+}
+
 export interface GameState {
+  /** Tutorial da Isel (V8.0). */
+  tutorial: TutorialState;
   version: number;
   createdAt: number;
   lastTick: number;

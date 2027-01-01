@@ -7,7 +7,11 @@ import { FLOOR_LORE } from './towerLore';
 import { gainHeroXp, generateHero } from './heroes';
 import { promoteLabel } from './promotion';
 import { mulberry32 } from './rng';
-import { createInitialState } from './state';
+import { createInitialState, normalizeState } from './state';
+import { QUESTIONS } from '../data/questions';
+import { TUTORIAL_STEPS } from '../data/tutorial';
+import { reducer, type Action } from '../store/reducer';
+import { startTutorial, veteranTutorial } from './tutorial';
 
 const NOW = Date.UTC(2026, 9, 10, 12);
 const CLASSES: HeroClass[] = ['escudeiro', 'guerreiro', 'arqueiro', 'mago', 'assassino'];
@@ -42,5 +46,56 @@ describe('A: coerência', () => {
     expect(promoteLabel(h)).toBe('Promove a partir do Nv.46');
     expect(promoteLabel({ ...h, level: 52 })).toBe('Pronto para promover (Nv.52/60)');
     expect(promoteLabel({ ...h, rarity: 7 })).toBe('No topo');
+  });
+});
+
+describe('B: tutorial da Isel', () => {
+  const answers = Object.fromEntries(QUESTIONS.map((q) => [q.id, 3]));
+  const act = (s: GameState, a: Action) => reducer(s, a)!;
+  const step = (s: GameState) => s.tutorial.step;
+  const tick = (s: GameState) => act(s, { type: 'TICK', now: s.lastTick });
+
+  it('save novo: o diagnóstico abre o tutorial e cada condição avança um passo só', () => {
+    const [h] = party(1, 5, 2);
+    let s = act(createInitialState(), { type: 'DIAGNOSE', answers });
+    expect(s.tutorial).toEqual({ active: true, step: 'lobby', done: false, replay: false });
+    expect(step(tick(s))).toBe('lobby');
+    s = act(s, { type: 'TUTORIAL', step: 'next' });
+    expect(step(s)).toBe('invocacao');
+    // sem invocar, o botão não avança
+    expect(step(act(s, { type: 'TUTORIAL', step: 'next' }))).toBe('invocacao');
+    s = act(s, { type: 'SUMMON', source: 'gold', hero: h });
+    expect(step(s)).toBe('treino');
+    expect(step(tick(s))).toBe('treino');
+    s = act(s, { type: 'ASSIGN', heroId: h.id, building: 'training', ms: 60_000 });
+    expect(step(s)).toBe('cozinha');
+    s = act(act(s, { type: 'CANCEL_TASK', heroId: h.id }), { type: 'ASSIGN', heroId: h.id, building: 'kitchen', ms: 60_000 });
+    expect(step(s)).toBe('grade');
+    expect(step(tick(s))).toBe('grade');
+    s = act(s, { type: 'TUTORIAL', step: 'grid' });
+    expect(step(s)).toBe('andar1');
+    s = act(act(s, { type: 'CANCEL_TASK', heroId: h.id }), { type: 'START_EXPEDITION', floor: 1, heroIds: [h.id] });
+    expect(step(s)).toBe('fim');
+    const gems = s.currency.gems;
+    s = act(s, { type: 'TUTORIAL', step: 'next' });
+    expect([s.tutorial.active, s.tutorial.done, s.currency.gems]).toEqual([false, true, gems + 10]);
+    expect(act(s, { type: 'TUTORIAL', step: 'next' }).currency.gems).toBe(gems + 10);
+  });
+
+  it('rever: sem condição e sem Gemas; pular encerra', () => {
+    let s = act({ ...createInitialState(NOW), tutorial: veteranTutorial() }, { type: 'TUTORIAL', step: 'replay' });
+    for (const t of TUTORIAL_STEPS) {
+      expect(step(s)).toBe(t);
+      s = act(s, { type: 'TUTORIAL', step: 'next' });
+    }
+    expect([s.tutorial.active, s.currency.gems]).toEqual([false, 0]);
+    const open = startTutorial(createInitialState(NOW));
+    expect(act(open, { type: 'TUTORIAL', step: 'skip' }).tutorial).toMatchObject({ active: false, done: true });
+  });
+
+  it('veterano não é interrompido', () => {
+    const { tutorial: _, ...old } = { ...createInitialState(NOW), version: 8 };
+    const s = normalizeState({ ...old, master: { ...old.master, diagnosedAt: NOW } }, NOW);
+    expect(s.tutorial).toMatchObject({ active: false, done: true });
   });
 });

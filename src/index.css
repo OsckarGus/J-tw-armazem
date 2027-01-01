@@ -55,6 +55,11 @@ canvas.pixel {
   }
 }
 
+/* Alvos do tutorial param abaixo do cabeçalho fixo */
+[data-tutorial] {
+  scroll-margin-top: calc(var(--content-top, 110px) + 12px);
+}
+
 @layer components {
   .panel {
     @apply rounded-xl border border-ink-700 bg-ink-850/90 shadow-lg shadow-black/30;

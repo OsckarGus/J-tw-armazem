@@ -1,3 +1,4 @@
+import { advanceTutorial, gridSeen, replayTutorial, skipTutorial, tutorialTick } from '../game/tutorial';
 import type { HeroTitleId, MasterTitleId } from '../data/titles';
 import { equipHeroTitle, equipMasterTitle } from '../game/titles';
 import { stepPenalty, type PenaltyStep } from '../game/penalty';
@@ -79,11 +80,15 @@ export type Action =
   | { type: 'DUEL'; a: string; b: string }
   | { type: 'DELIVER_REQUEST' | 'BUY_OFFER'; id: string }
   | { type: 'BRIBE_FAIRY'; revealId: string | null }
+  | { type: 'TUTORIAL'; step: 'next' | 'skip' | 'replay' | 'grid' }
   | { type: 'RESET' };
 
 export function reducer(state: GameState | null, action: Action): GameState | null {
   if (action.type === 'LOAD') return action.state;
-  if (!state) return state;
+  return state && tutorialTick(apply(state, action));
+}
+
+function apply(state: GameState, action: Exclude<Action, { type: 'LOAD' }>): GameState {
   const now = Date.now();
   switch (action.type) {
     case 'TICK':
@@ -194,6 +199,8 @@ export function reducer(state: GameState | null, action: Action): GameState | nu
       return buyOffer(state, action.id, now);
     case 'BRIBE_FAIRY':
       return bribeFairy(state, action.revealId, now);
+    case 'TUTORIAL':
+      return { next: advanceTutorial, skip: skipTutorial, replay: replayTutorial, grid: gridSeen }[action.step](state, now);
     case 'RESET':
       return addLog(createInitialState(now), 'Save apagado. Sistema reiniciado do zero.', 'system', now);
     default:

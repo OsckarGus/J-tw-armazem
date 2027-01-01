@@ -71,7 +71,7 @@ export function IslandView() {
             const brew = b === 'alchemy' ? state.alchemy?.job : null;
             const workers = state.heroes.filter((h) => h.alive && h.task?.building === b);
             return (
-              <button key={b} onClick={() => setSelected(b)} className={`block w-full p-3 text-left transition ${selected === b ? 'bg-cyan-500/5' : ''}`}>
+              <button key={b} data-tutorial={b} onClick={() => setSelected(b)} className={`block w-full p-3 text-left transition ${selected === b ? 'bg-cyan-500/5' : ''}`}>
                 <div className="flex items-center justify-between">
                   <span className="font-semibold">{BUILDING_INFO[b].name}</span>
                   <span className="flex gap-0.5" title={`Nível ${lvl}/5`}>

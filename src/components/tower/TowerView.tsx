@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
 import { FLOOR_MODES, MODE_INFO } from '../../data/floorModes';
 import { DungeonsPanel } from '../dungeons/DungeonsPanel';
@@ -39,6 +39,11 @@ export function TowerView() {
 
   const toggle = (id: string) =>
     setParty((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < MAX_PARTY ? [...p, id] : p));
+
+  const onGrid = state.tutorial.active && state.tutorial.step === 'grade' && partyHeroes.length > 0;
+  useEffect(() => {
+    if (onGrid) dispatch({ type: 'TUTORIAL', step: 'grid' });
+  }, [onGrid, dispatch]);
 
   const start = () => {
     dispatch({ type: 'START_EXPEDITION', floor, heroIds: party, plan });
@@ -119,13 +124,13 @@ export function TowerView() {
         <div className="panel p-3">
           <div className="mb-2 flex items-center justify-between">
             <div className="label">Grupo ({party.length}/{MAX_PARTY})</div>
-            <button className="btn btn-primary" disabled={!party.length || !!state.expedition} onClick={start}>
+            <button data-tutorial="start-expedition" className="btn btn-primary" disabled={!party.length || !!state.expedition} onClick={start}>
               <Icon name="rook" size={12} /> Iniciar expedição
             </button>
           </div>
           {alive.length === 0 && <p className="text-sm text-slate-500">Nenhum herói vivo. Invoque heróis no Altar.</p>}
-          {partyHeroes.length > 0 && <div className="mb-3"><FormationGrid heroes={partyHeroes} plan={draft} onChange={setDraft} onRemove={toggle} /></div>}
-          <PartyPicker heroes={alive} party={party} onToggle={toggle} />
+          {partyHeroes.length > 0 && <div data-tutorial="formation-grid" className="mb-3"><FormationGrid heroes={partyHeroes} plan={draft} onChange={setDraft} onRemove={toggle} /></div>}
+          <div data-tutorial={partyHeroes.length ? undefined : 'formation-grid'}><PartyPicker heroes={alive} party={party} onToggle={toggle} /></div>
           <p className="mt-2 text-[11px] text-slate-500">Requisitos: vivo, livre (sem tarefa) e energia ≥ {MIN_ENERGY}.</p>
         </div>
         {isBossFloor(floor) && <TacticPanel floor={floor} heroes={partyHeroes} onRestore={(f, ids) => { setFloor(f); setParty(ids.filter((id) => alive.some((h) => h.id === id && !canJoin(h, state)))); }} />}
