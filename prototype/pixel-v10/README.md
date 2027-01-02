@@ -35,3 +35,15 @@ Referências dele (pixel art detalhada): chibis em fileira por estrela, cavaleir
 - Sombreamento automático demais: peças importantes (armadura, rosto, cabelo) precisam de pixels definidos à mão
   (grades/moldes) por cima da forma gerada.
 - Mini de 30×38 é pequeno para o nível das referências; o herói normal (missões/ficha) deve ter ~64 px de altura.
+
+## Alturas por classe (aprovadas como direção da V10)
+- `heights.js`: altura fixa por id + classe + sexo; grande sobreposição entre sexos.
+- Escudeiro/tanque: 188–208 cm; Guerreiro/cavaleiro: 164–199; Arqueiro: 150–175; Mago/curandeiro: 157–186;
+  Assassino: 160–186. Mago com habilidade de Cura é rotulado visualmente como Curandeiro/a, sem criar classe nova.
+- `normal.js` desenha 56–70 px de altura mudando os ossos (não estica a imagem pronta).
+- `scale.js` representa no Lobby em mini com 35–43 px: a diferença é menor para preservar o chibi.
+- `heights-gallery.html` / `alturas.png`: prancha de referência das alturas mini e normal.
+
+**Regra para o Claude:** estes personagens foram criados pelo GPT 5.6. Não redesenhe nem invente outro estilo. Porte o
+motor para TypeScript e use estas proporções. Se precisar de peça visual que ainda não existe, pare no portão de aprovação
+e peça que o GPT 5.6 gere a peça; não improvise arte final.

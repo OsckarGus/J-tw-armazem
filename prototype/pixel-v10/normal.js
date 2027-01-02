@@ -3,10 +3,17 @@ import { Sprite } from './engine.js';
 // Herói em tamanho normal: 48×68, pés em y = 66, virado para a direita em 3/4.
 // o: { sex, skin, hair, style, jaw, top, legs, armor, cape, beard, iris, prop, gem, build }
 export function normal(o) {
-  const s = new Sprite(48, 68); const fem = o.sex === 'f'; const cx = 23;
-  const tall = fem ? 2 : 0;                  // mulheres um pouco mais baixas
+  const s = new Sprite(48, 72); const fem = o.sex === 'f'; const cx = 23;
+  const heightCm = o.heightCm ?? 175;
+  // 150 cm ocupa ~56 px; 208 cm ocupa ~70 px. O pé fica fixo e os ossos mudam de lugar: nada é esticado depois.
+  const visualH = Math.round(56 + (heightCm - 150) / 58 * 14);
+  const footY = 70, headY = footY - visualH + 8;
   const broad = o.build === 'pesado' ? 1.5 : o.build === 'esguio' ? -1 : 0;
-  const headY = 11 + tall, neckY = headY + 7, shY = neckY + 3, waistY = shY + (fem ? 12 : 13), hipY = waistY + 4, kneeY = hipY + 12, footY = 66;
+  const neckY = headY + 7, shY = neckY + 3;
+  // Personagens altos ganham comprimento sobretudo nas pernas; baixos ficam mais compactos.
+  const extra = visualH - 62;
+  const torso = (fem ? 12 : 13) + Math.round(extra * 0.28);
+  const waistY = shY + torso, hipY = waistY + 4, kneeY = hipY + 12 + Math.round(extra * 0.42);
   const shW = (fem ? 6.5 : 9) + broad, waistW = (fem ? 4 : 6.5) + broad * 0.6, hipW = (fem ? 7 : 6.5) + broad * 0.4;
 
   if (o.cape) { for (let y = shY; y < kneeY + 6; y++) { const w = shW + 1 + (y - shY) * 0.22; for (let x = Math.floor(cx - w - 1); x <= cx - 1; x++) s.put(x, y, o.cape, 0.25 - (cx - x) * 0.02); } }

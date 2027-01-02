@@ -1,0 +1,23 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>V10 — Alturas por classe</title>
+<style>html,body{margin:0;background:#171820}canvas{display:block;width:1440px;height:720px;image-rendering:pixelated}</style></head><body>
+<canvas id="c" width="480" height="240"></canvas><script type="module">
+import { Layer, render } from './engine.js'; import { normal } from './normal.js'; import { chibi } from './chibi.js'; import { miniSized } from './scale.js';
+const L=new Layer(480,240); for(let y=0;y<240;y++)for(let x=0;x<480;x++)L.set(x,y,y<135?'stone':'mortar',y<135?2:3,1);
+const H=[
+{id:'tank-m',name:'Escudeiro',sex:'m',cm:203,build:'pesado',skin:'skinD',hair:'hairBlk',style:'curto',top:'blue',legs:'leather',armor:true,prop:'shield',beard:'cheia',jaw:'largo'},
+{id:'tank-f',name:'Escudeira',sex:'f',cm:194,build:'forte',skin:'skin',hair:'hairRed',style:'pony',top:'red',legs:'leather',armor:true,prop:'shield',jaw:'redondo'},
+{id:'knight-tall',name:'Guerreiro',sex:'m',cm:196,build:'normal',skin:'skin',hair:'hairBro',style:'curto',top:'red',legs:'leather',armor:true,prop:'sword',cape:'red',beard:'por_fazer',jaw:'quadrado'},
+{id:'knight-short',name:'Guerreira',sex:'f',cm:166,build:'forte',skin:'skinT',hair:'hairBlk',style:'bob',top:'purple',legs:'leather',armor:true,prop:'sword',jaw:'coracao'},
+{id:'arch-f',name:'Arqueira',sex:'f',cm:154,build:'esguio',skin:'skin',hair:'hairBlo',style:'long',top:'green',legs:'leather',jaw:'fino'},
+{id:'arch-m',name:'Arqueiro',sex:'m',cm:170,build:'esguio',skin:'skinD',hair:'hairSil',style:'curto',top:'green',legs:'leather',beard:null,jaw:'angular'},
+{id:'mage-f',name:'Curandeira',sex:'f',cm:171,build:'normal',skin:'skin',hair:'hairRed',style:'bun',top:'white',legs:'blue',prop:'staff',gem:'blue',jaw:'oval'},
+{id:'mage-m',name:'Mago',sex:'m',cm:182,build:'esguio',skin:'skinT',hair:'hairBlk',style:'long',top:'purple',legs:'purple',prop:'staff',gem:'purple',beard:'cavanhaque',jaw:'marcado'},
+{id:'ass-f',name:'Assassina',sex:'f',cm:168,build:'esguio',skin:'skinD',hair:'hairSil',style:'bob',top:'iron',legs:'iron',jaw:'fino'},
+{id:'ass-m',name:'Assassino',sex:'m',cm:179,build:'normal',skin:'skin',hair:'hairRed',style:'spiky',top:'iron',legs:'iron',bandana:'red',jaw:'angular'},
+];
+// réguas em cm
+for(const cm of [150,160,170,180,190,200]){const y=132-Math.round((cm-150)/58*70);for(let x=0;x<480;x++)if(x%3===0)L.set(x,y,'stone',5,1);}
+H.forEach((h,i)=>{const x=2+i*47; L.blit(normal({...h,pose:'stand',heightCm:h.cm,iris:['blue','green','iron','purple'][i%4]}),x,60); const m=miniSized(chibi({...h,pose:'stand',eye:['blue','green','iron','purple'][i%4]}),Math.round(35+(h.cm-150)/58*8)); L.blit(m,x,174);});
+const ctx=document.getElementById('c').getContext('2d'); render(ctx,L,[{x:80,y:20,sx:500,sy:400,power:.55,warm:1}],.68,[0,0,0]);
+ctx.imageSmoothingEnabled=false; ctx.fillStyle='#f5f5f5';ctx.font='5px monospace';ctx.textAlign='center';H.forEach((h,i)=>{ctx.fillText(h.cm+' cm',2+i*47+24,143);ctx.fillText(h.name,2+i*47+24,151)});ctx.fillStyle='#cbd5e1';ctx.textAlign='left';ctx.fillText('NORMAL (missões)',3,7);ctx.fillText('MINI (Lobby)',3,167);
+</script></body></html>
