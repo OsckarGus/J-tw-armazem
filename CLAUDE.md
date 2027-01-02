@@ -19,7 +19,7 @@ npm run build      # tsc -b (inclui os testes) + vite build: deve terminar sem e
 ## Regras de trabalho (obrigatórias)
 1. **Nunca faça commit nem push na `main`.** Todo push na `main` publica o jogo no ar automaticamente
    (`.github/workflows/deploy.yml`). Trabalhe num branch novo e abra um Pull Request para a `main`.
-2. **Não toque** nos branches `backup-v3` … `backup-v8` nem nas tags `v3.0.0` … `v8.0.0` (backups congelados).
+2. **Não toque** nos branches `backup-v3` … `backup-v9` nem nas tags `v3.0.0` … `v9.0.0` (backups congelados).
 3. **Não edite** `.github/workflows/` sem pedido explícito do dono do repositório.
 4. Antes de abrir o PR: `npm test` e `npm run build` limpos. Não desative nem apague testes para passar.
    Se uma mudança intencional alterar um resultado esperado, atualize o teste e explique no PR.
@@ -44,7 +44,8 @@ npm run build      # tsc -b (inclui os testes) + vite build: deve terminar sem e
      Masmorras Diárias, Portal Vermelho e Operações seguem suas regras porque não são a Torre;
    - heróis chegam como a invocação os trouxe: não tire nem troque o equipamento inicial.
    - a Rivalidade entre heróis (V9) é a única invenção aprovada além das que a spec da V9 descreve;
-   - o lugar dos heróis se chama **Ilha** na interface ("Lobby" só para outros Mestres; código continua `lobby.*`).
+   - **a partir da V10** o lugar dos heróis se chama **Lobby** na interface (prédio de pedra em andares, como no manhwa);
+     nunca "Ilha" nem "Base". Código continua `island.*`/`lobby.*`.
    - **Gemas só vêm do mundo real** (missões do Jarvis, hábitos, mês de Disciplina, diagnóstico). Torre, Masmorras, Apostas
      e Operações pagam Ouro, materiais e itens. O corte é em `towerPayout`; `floorRewards`/`betRewards` não mudam.
 5. **7★ não Desperto trava no Nv.80.** Só a História Pessoal (Despertar) leva o teto a 100.
@@ -119,7 +120,9 @@ src/
 - O reducer só chama funções de `game/`. Funções retornam um **novo** estado (imutável).
 - Canvas lê o estado por `stateRef` (sem re-render do React a cada quadro). Sprites são desenhados uma
   vez e guardados em cache: **a chave de cache precisa incluir tudo que muda o visual**.
-- Pixel art: `imageSmoothingEnabled = false`, classe CSS `pixel`, escalas inteiras.
+- Arte: até a V9, pixel art (`imageSmoothingEnabled = false`, classe `pixel`). **A partir da V10**, arte vetorial desenhada
+  pelo código e enviada como textura ao Pixi (`src/render/art/`); os módulos de pixel ficam só para os testes antigos.
+  Nenhum arquivo de imagem no projeto.
 - Ícones: use `components/ui/Icon.tsx` (SVG pixel). Emojis/símbolos Unicode não renderizam em todo aparelho.
 
 ## Como mudar o formato do save (passo a passo)
@@ -166,7 +169,8 @@ src/
 - Sem `tactic`, a Torre deve dar o mesmo resultado da V4.0 (impressões digitais em `v50.test.ts`).
 
 ## Documentação
-Especificações de cada versão em `docs/spec/`. A atual é a V9.0, em `docs/spec/v9.0.md` (pedido em
+Especificações de cada versão em `docs/spec/`. **Tarefa atual: V10.0, em `docs/spec/v10.0-prompt-claude-code.md`** (branch
+`v10.0-lobby-de-verdade`). A V9.0 está em `docs/spec/v9.0.md`.
 `v9.0-prompt-claude-code.md`). A V8.0 está em `docs/spec/v8.0.md`.
 A V7 está em `docs/spec/v7.0.md`, a V6 em `docs/spec/v6.0.md`, a V5 em `docs/spec/v5.0.md` e a V4 em
 `docs/spec/v4.0.md` (os pedidos originais são os `*-prompt-claude-code.md`, na mesma pasta).
