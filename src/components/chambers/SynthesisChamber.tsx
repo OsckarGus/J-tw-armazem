@@ -1,7 +1,8 @@
+import { classOf } from '../../game/sex';
 import { IconText, StarCount } from '../ui/IconText';
 import { useMemo, useState } from 'react';
 import type { Hero } from '../../types';
-import { CLASS_INFO, RARITY_INFO } from '../../data/heroData';
+import { RARITY_INFO } from '../../data/heroData';
 import { INFUSE_SHARE, MAX_FODDER, MAX_INFUSIONS, infusionGain, opCost, synthError, transferChance, type SynthOp } from '../../game/synthesis';
 import { onIsland } from '../../game/availability';
 import { gearOf } from '../../render/heroSprite';
@@ -100,7 +101,7 @@ export function SynthesisChamber({ onClose }: { onClose: () => void }) {
             <div>
               <div className="label mb-1">Herói principal</div>
               <select value={mainId} onChange={(e) => { setMainId(e.target.value); setFodderIds((f) => f.filter((x) => x !== e.target.value)); setResult(null); }} className="w-full rounded-md border border-ink-600 bg-ink-950 px-2 py-1.5 text-sm">
-                {alive.map((h) => <option key={h.id} value={h.id}>{h.name} · {CLASS_INFO[h.heroClass].name} Nv.{h.level}</option>)}
+                {alive.map((h) => <option key={h.id} value={h.id}>{h.name} · {classOf(h)} Nv.{h.level}</option>)}
               </select>
             </div>
             {main && (

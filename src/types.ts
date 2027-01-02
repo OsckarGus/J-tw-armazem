@@ -11,6 +11,8 @@ export type Pillar = 'comunicacao' | 'disciplina' | 'foco' | 'vitalidade' | 'cor
 export type Rarity = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type HeroClass = 'guerreiro' | 'arqueiro' | 'mago' | 'escudeiro' | 'assassino';
 export type BuildingId = 'training' | 'library' | 'kitchen' | 'forge' | 'alchemy' | 'carpentry' | 'mansion' | 'maze';
+/** Sexo do herói (V10.0). */
+export type Sex = 'masculino' | 'feminino';
 export type SummonSource = 'gold' | 'gems';
 
 export type TraitId =
@@ -138,6 +140,8 @@ export interface Hero {
   name: string;
   rarity: Rarity;
   heroClass: HeroClass;
+  /** Ausente nos saves antigos: sai do id. Ler por `heroSex`. */
+  sex?: Sex;
   level: number;
   xp: number;
   stats: Stats;
@@ -262,6 +266,7 @@ export interface MemorialEntry {
   diedAt: number;
   /** Lugar da queda fora da Torre (V5.0). */
   place?: string;
+  sex?: Sex;
 }
 
 /** Preparação Tática antes do chefe (V5.0): vira modificador da batalha. */

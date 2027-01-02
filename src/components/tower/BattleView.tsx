@@ -1,3 +1,4 @@
+import { nounOf } from '../../game/sex';
 import { WORN } from '../../game/durability';
 import { SQUAD_INFO, SQUAD_NUMBERS, squadIds } from '../../game/squads';
 import { BETS, type BetId } from '../../data/bets';
@@ -218,10 +219,10 @@ export function BattleView() {
             if (!h) return null;
             const pct = (u.hp / u.max) * 100;
             const rebel = rebels.current.includes(u.id);
-            const note = u.dead ? (exp.dungeon ? 'Caiu' : 'Morto') : u.panic ? 'Pânico' : brawl?.from === u.name ? 'Traiu' : rebel ? 'Desobedece' : u.arm === null ? 'S/ arma' : '';
+            const note = u.dead ? (exp.dungeon ? 'Caiu' : nounOf(h, 'Morto')) : u.panic ? 'Pânico' : brawl?.from === u.name ? 'Traiu' : rebel ? 'Desobedece' : u.arm === null ? 'S/ arma' : '';
             return (
               <li key={u.id} className="w-[60px] shrink-0 sm:w-auto">
-                <button disabled={!choosing || u.dead || done} onClick={() => giveOrder('protect', u.id)} aria-label={`${u.name}: HP ${Math.ceil(u.hp)} de ${Math.round(u.max)}, Energia ${Math.floor(h.energy)}${u.dead ? '' : u.arm === null ? ', desarmado' : `, arma ${Math.ceil(u.arm * 100)}%`}${note ? `, ${note}` : ''}`}
+                <button disabled={!choosing || u.dead || done} onClick={() => giveOrder('protect', u.id)} aria-label={`${u.name}: HP ${Math.ceil(u.hp)} de ${Math.round(u.max)}, Energia ${Math.floor(h.energy)}${u.dead ? '' : u.arm === null ? `, ${nounOf(h, 'desarmado')}` : `, arma ${Math.ceil(u.arm * 100)}%`}${note ? `, ${note}` : ''}`}
                   title={rebel ? 'Não aceita este Capitão: ignora doutrina e ordens nesta batalha' : undefined}
                   className={`flex w-full flex-col items-center gap-1 text-left sm:flex-row sm:gap-2 ${choosing && !u.dead ? 'outline-2 outline-offset-1 outline-cyan-300' : ''}`}>
                   <span className={`relative block h-10 w-10 shrink-0 overflow-hidden border-2 ${u.panic && !u.dead ? 'bg-red-950' : 'bg-slate-800'}`} style={{ borderColor: u.dead ? '#7f1d1d' : RARITY_INFO[h.rarity].color }}>

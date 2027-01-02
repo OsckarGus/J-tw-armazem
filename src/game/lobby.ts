@@ -1,3 +1,4 @@
+import { nounOf } from './sex';
 import { RIVALRY, addRivalry } from './rivalry';
 import { leaveSquads } from './squads';
 import type { GameState, Hero, ItemQuality, LobbyRank, LobbyState, MemorialEntry, MonumentId } from '../types';
@@ -92,7 +93,7 @@ export function setCaptain(state: GameState, heroId: string | null, now = Date.n
   const old = state.lobby.captain.heroId;
   let s: GameState = { ...state, lobby: { ...state.lobby, captain: { heroId, proven: false, wins: 0 } } };
   if (old && h) s = addRivalry(s, old, h.id, RIVALRY.captain, now);
-  return addLog(s, h ? `${h.name} é o novo Capitão de Campo.` : 'O posto de Capitão ficou vago.', 'info', now);
+  return addLog(s, h ? `${h.name} é ${nounOf(h, 'o novo Capitão')} de Campo.` : 'O posto de Capitão ficou vago.', 'info', now);
 }
 
 /** Chance de este herói ignorar o Capitão numa batalha. */

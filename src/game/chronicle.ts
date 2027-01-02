@@ -1,5 +1,5 @@
+import { classFor, classOf, sexOf } from './sex';
 import type { ChronicleEvent, GameState } from '../types';
-import { CLASS_INFO } from '../data/heroData';
 import { MASTER_TITLES } from '../data/titles';
 import { ALL_CONNECTIONS, ALL_LORE, LORE_MAX_FLOOR, chapterOf } from './towerLore';
 
@@ -35,7 +35,7 @@ export function chronicle(state: GameState): ChronicleChapter[] {
     },
     {
       id: 'herois', title: 'Primeiros Heróis',
-      lines: first.map((h, i) => `${i ? 'Depois veio' : 'O primeiro rosto na roleta foi'} ${h.name}, ${CLASS_INFO[h.heroClass].name} de ${stars(h.rarity)}, em ${day(h.createdAt)}.${h.alive ? '' : ' Já não está entre nós.'}`),
+      lines: first.map((h, i) => `${i ? 'Depois veio' : 'O primeiro rosto na roleta foi'} ${h.name}, ${classOf(h)} de ${stars(h.rarity)}, em ${day(h.createdAt)}.${h.alive ? '' : ' Já não está entre nós.'}`),
     },
     {
       id: 'andares', title: 'Os Andares que Marcaram',
@@ -49,7 +49,7 @@ export function chronicle(state: GameState): ChronicleChapter[] {
     },
     {
       id: 'caidos', title: 'Os Caídos',
-      lines: state.memorial.map((m) => `${m.name}, ${CLASS_INFO[m.heroClass].name} de ${stars(m.rarity)}, caiu em ${day(m.diedAt)} (${m.place ?? `Andar ${m.floor}`}).`),
+      lines: state.memorial.map((m) => `${m.name}, ${classFor(m.sex ?? sexOf(m.heroId), m.heroClass)} de ${stars(m.rarity)}, caiu em ${day(m.diedAt)} (${m.place ?? `Andar ${m.floor}`}).`),
     },
     { id: 'julgamentos', title: 'Julgamentos', lines: events('julgamento', 'fuga', 'decomposto') },
     { id: 'casa', title: 'Os que Voltaram para Casa', lines: events('desperto') },

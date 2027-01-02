@@ -1,3 +1,4 @@
+import { classOf } from '../../game/sex';
 import { GemCures } from './GemCures';
 import { PersonalSection } from './PersonalSection';
 import { RivalsSection } from './RivalsSection';
@@ -81,7 +82,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
               {held && <span className="chip text-red-300">{held}</span>}
               {hero.awakened && <span className="chip text-amber-200" title="Despertar Definitivo: teto 100 e +10% em todos os atributos"><Icon name="crown" /> Desperto</span>}
               {captain && <span className="chip text-amber-300" title={state.lobby.captain.proven ? 'Capitão provado' : `Capitão em prova: ${state.lobby.captain.wins}/${CAPTAIN_WINS} vitórias`}><Icon name="shield" /> Capitão</span>}
-              <span className="chip"><Icon name={CLASS_ICON[hero.heroClass]} /> {cls.name}</span>
+              <span className="chip"><Icon name={CLASS_ICON[hero.heroClass]} /> {classOf(hero)}</span>
               <span className={`chip ${hero.alive ? 'text-emerald-300' : 'text-red-300'}`}>{heroStatus(hero, away)}</span>
             </div>
           </div>

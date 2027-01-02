@@ -1,3 +1,4 @@
+import { sexOf } from './sex';
 import type { GameState, Hero, Rarity, SummonSource } from '../types';
 import { addFeat } from './feats';
 import { generateHero, heroLevelCap, lookKey } from './heroes';
@@ -49,7 +50,7 @@ export function prepareSummon(state: GameState, source: SummonSource, rng: Rng, 
   const hero = generateHero(rng, rarity, names, now, undefined, looks);
   const potential = rollPotential(hero.id);
   const spy = rankAtLeast(state.lobby.rank, 'D') ? spyOf(hero.id) : undefined;
-  return { ...hero, potential, levelCap: heroLevelCap({ rarity, potential }), loyalty: START_LOYALTY, ...(spy ? { spy } : {}) };
+  return { ...hero, sex: sexOf(hero.id), potential, levelCap: heroLevelCap({ rarity, potential }), loyalty: START_LOYALTY, ...(spy ? { spy } : {}) };
 }
 
 export function summon(state: GameState, source: SummonSource, rng: Rng, now = Date.now()): { state: GameState; hero: Hero | null } {

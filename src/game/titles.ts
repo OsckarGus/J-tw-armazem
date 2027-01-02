@@ -1,3 +1,4 @@
+import { nounOf } from './sex';
 import { expeditionIds } from './availability';
 import type { GameState, Hero, Rewards, TitleBook } from '../types';
 import { HERO_TITLES, MASTER_TITLES, masterTitleMod, type HeroTitleId, type MasterTitleId } from '../data/titles';
@@ -59,7 +60,7 @@ export function checkTitles(state: GameState, now = Date.now(), events: HeroTitl
   }
   if (!won.size) return s;
   s = { ...s, heroes: s.heroes.map((h) => (won.has(h.id) ? { ...h, titles: add(h.titles, won.get(h.id)!) } : h)) };
-  for (const h of s.heroes) for (const id of won.get(h.id) ?? []) s = addLog(s, `${h.name} conquistou o título ${HERO_TITLES[id].name} (${HERO_TITLES[id].bonus}). Equipe na ficha.`, 'success', now);
+  for (const h of s.heroes) for (const id of won.get(h.id) ?? []) s = addLog(s, `${h.name} conquistou o título ${nounOf(h, HERO_TITLES[id].name)} (${HERO_TITLES[id].bonus}). Equipe na ficha.`, 'success', now);
   return s;
 }
 

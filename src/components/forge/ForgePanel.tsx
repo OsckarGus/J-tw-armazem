@@ -1,3 +1,4 @@
+import { classOf } from '../../game/sex';
 import { DurabilityBar } from '../heroes/DurabilityBar';
 import { RepairButtons } from '../heroes/RepairButtons';
 import { useState } from 'react';
@@ -110,7 +111,7 @@ export function ForgePanel({ onClose }: { onClose: () => void }) {
             <label className="text-slate-400">Entregar para:</label>
             <select value={forHero} onChange={(e) => setForHero(e.target.value)} className="rounded-md border border-ink-600 bg-ink-950 px-2 py-1 text-slate-200">
               <option value="">Guardar no inventário</option>
-              {alive.map((h) => <option key={h.id} value={h.id}>{h.name} ({CLASS_INFO[h.heroClass].name})</option>)}
+              {alive.map((h) => <option key={h.id} value={h.id}>{h.name} ({classOf(h)})</option>)}
             </select>
           </div>
         )}

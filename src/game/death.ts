@@ -24,7 +24,7 @@ export function killHeroes(state: GameState, ids: string[], place: DeathPlace, n
     if (!dead.has(h.id) || !h.alive) return h;
     memorial.push({
       heroId: h.id, name: h.name, level: h.level, rarity: h.rarity, heroClass: h.heroClass,
-      appearance: h.appearance, traits: h.traits, floor: place.floor, diedAt: now, ...at,
+      appearance: h.appearance, traits: h.traits, floor: place.floor, diedAt: now, ...at, ...(h.sex ? { sex: h.sex } : {}),
     });
     relics.push({ ...makeRelic(h, place.floor, now), ...at });
     // A relíquia que o herói carregava volta para o cofre da ilha.

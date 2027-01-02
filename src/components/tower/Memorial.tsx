@@ -1,8 +1,8 @@
+import { classFor, sexOf } from '../../game/sex';
 import { IconText } from '../ui/IconText';
 import { Icon } from '../ui/Icon';
 import { useGame } from '../../store/GameProvider';
 import { useUI } from '../../store/UIContext';
-import { CLASS_INFO } from '../../data/heroData';
 import { HeroAvatar } from '../heroes/HeroAvatar';
 import { Stars } from '../ui/Stars';
 import { RelicVault } from './RelicVault';
@@ -33,7 +33,7 @@ export function Memorial() {
               <HeroAvatar appearance={m.appearance} heroClass={m.heroClass} scale={2} gray />
               <div className="mt-1 w-full truncate text-center text-sm font-semibold text-zinc-200">{m.name}</div>
               <Stars rarity={m.rarity} className="text-[11px] opacity-60 grayscale" />
-              <div className="font-mono text-[11px] text-zinc-400">{CLASS_INFO[m.heroClass].name} · Nv.{m.level}</div>
+              <div className="font-mono text-[11px] text-zinc-400">{classFor(m.sex ?? sexOf(m.heroId), m.heroClass)} · Nv.{m.level}</div>
               <div className="mt-1 font-mono text-[11px] text-red-400/80"><IconText>{m.place ?? `Caiu no Andar ${m.floor}`}</IconText></div>
               <div className="font-mono text-[10px] text-zinc-600">{new Date(m.diedAt).toLocaleDateString('pt-BR')}</div>
             </button>

@@ -1,3 +1,4 @@
+import { nounOf } from './sex';
 import { awardMarks } from './personalSkill';
 import { RIVALRY, pairRivalry } from './rivalry';
 import { guidedClimb } from './tutorial';
@@ -110,7 +111,7 @@ export const towerPayout = (r: Rewards): Rewards => ({ ...r, gems: 0 });
 export const upgradeTarget = (floor: number): 'training' | 'library' | 'kitchen' => (['training', 'library', 'kitchen'] as const)[(floor - 1) % 3];
 
 export function canJoin(hero: Hero, state: GameState): string | null {
-  if (!hero.alive) return 'Morto';
+  if (!hero.alive) return nounOf(hero, 'Morto');
   if (awayReason(state, hero.id) === 'operacao') return 'Em operação';
   const held = heldReason(state, hero);
   if (held) return held;

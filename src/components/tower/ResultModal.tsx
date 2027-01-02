@@ -1,3 +1,4 @@
+import { nounFor, sexOf } from '../../game/sex';
 import { FLANK_INFO } from '../../game/flank';
 import { loreFor } from '../../game/towerLore';
 import { BETS } from '../../data/bets';
@@ -102,7 +103,7 @@ export function ResultModal() {
           </div>
         )}
         {(r.exhaustedIds?.length ?? 0) > 0 && (
-          <p className="mt-3 text-sm text-amber-200">{r.exhaustedIds!.map((id) => byId.get(id)?.name).filter(Boolean).join(', ')} {r.exhaustedIds!.length > 1 ? 'voltaram exaustos' : 'voltou exausto'}, {r.redPortal ? 'com Ferida Grave: 24 h fora de combate e Sanidade abalada.' : 'sem energia.'} {r.guided ? 'Nesta primeira subida a Isel tira quem cai. Na próxima, a morte é permanente.' : 'Ninguém morre nas Masmorras.'}</p>
+          <p className="mt-3 text-sm text-amber-200">{r.exhaustedIds!.map((id) => byId.get(id)?.name).filter(Boolean).join(', ')} {r.exhaustedIds!.length > 1 ? `voltaram ${nounFor(r.exhaustedIds!.every((id) => sexOf(id) === 'feminino') ? 'feminino' : 'masculino', 'exaustos')}` : `voltou ${nounFor(sexOf(r.exhaustedIds![0]), 'exausto')}`}, {r.redPortal ? 'com Ferida Grave: 24 h fora de combate e Sanidade abalada.' : 'sem energia.'} {r.guided ? 'Nesta primeira subida a Isel tira quem cai. Na próxima, a morte é permanente.' : 'Ninguém morre nas Masmorras.'}</p>
         )}
         {(r.relicIds?.length ?? 0) > 0 && (
           <p className="mt-2 text-xs text-zinc-300"><Icon name="cross" size={10} /> {r.relicIds.length === 1 ? 'Uma Relíquia do Caído foi guardada' : `${r.relicIds.length} Relíquias foram guardadas`} no Memorial. Equipe num sobrevivente pela ficha.</p>

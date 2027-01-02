@@ -1,3 +1,4 @@
+import { nounOf } from './sex';
 import { dayKey } from './missions';
 import type { BuildingId, GameState, Hero, ItemQuality } from '../types';
 import { clamp } from './rng';
@@ -239,10 +240,10 @@ export function assignTask(state: GameState, heroId: string, building: BuildingI
   const hero = state.heroes.find((h) => h.id === heroId);
   if (!hero || !hero.alive || isAway(state, heroId)) return state;
   if (taskError(state, hero, building)) return state;
-  if (hero.energy < 5 && building !== 'mansion') return addLog(state, `${hero.name} está exausto demais para trabalhar.`, 'warn', now);
+  if (hero.energy < 5 && building !== 'mansion') return addLog(state, `${hero.name} está ${nounOf(hero, 'exausto')} demais para trabalhar.`, 'warn', now);
   const task = { building, startedAt: now, endsAt: now + durationMs, processedUntil: now };
   const s = { ...state, heroes: state.heroes.map((h) => (h.id === heroId ? { ...h, task } : h)) };
-  return addLog(s, `${hero.name} foi designado para ${BUILDING_INFO[building].name}.`, 'info', now);
+  return addLog(s, `${hero.name} foi ${nounOf(hero, 'designado')} para ${BUILDING_INFO[building].name}.`, 'info', now);
 }
 
 export function cancelTask(state: GameState, heroId: string): GameState {

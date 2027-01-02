@@ -1,3 +1,4 @@
+import { classOf } from '../../game/sex';
 import { craftLock } from '../../game/craft';
 import { useState } from 'react';
 import { CLASS_INFO } from '../../data/heroData';
@@ -58,7 +59,7 @@ export function CarpentrySection({ manned }: { manned: boolean }) {
         Entregar para:
         <select value={forHero} onChange={(e) => setForHero(e.target.value)} className="min-h-10 rounded-md border border-ink-600 bg-ink-950 px-2 text-slate-200">
           <option value="">Guardar no inventário</option>
-          {alive.map((h) => <option key={h.id} value={h.id}>{h.name} ({CLASS_INFO[h.heroClass].name})</option>)}
+          {alive.map((h) => <option key={h.id} value={h.id}>{h.name} ({classOf(h)})</option>)}
         </select>
       </label>
       <ul className="space-y-2">

@@ -1,3 +1,4 @@
+import { nounFor, sexOf } from './sex';
 import type { Expedition, ExpeditionResult, GameState, Hero, HeroClass, LimitBreak, Rarity } from '../types';
 import { CHAPTER_ELITE, CHAPTER_MONSTERS, type MonsterKind } from '../data/monsters';
 import { dungeonName } from '../data/dungeons';
@@ -80,7 +81,7 @@ export function resolveTrial(state: GameState, outcome: ExpeditionResult['outcom
       }),
     };
     if (outcome === 'victory') s = ascend(s, heroId, now);
-    else s = addLog(affectSanity(s, heroId, TRIAL_FLEE_SANITY, now), `${name} recuou da Prova. Está vivo, mas as Pedras e o Ouro se foram.`, 'warn', now);
+    else s = addLog(affectSanity(s, heroId, TRIAL_FLEE_SANITY, now), `${name} recuou da Prova. Está ${nounFor(sexOf(heroId), 'vivo')}, mas as Pedras e o Ouro se foram.`, 'warn', now);
   }
   const lastResult: ExpeditionResult = {
     floor: exp.floor, outcome, deadIds: dead ? [heroId] : [], survivorIds: dead ? [] : [heroId], rewards: { gold: 0, gems: 0, xp: 0, items: {} },

@@ -1,3 +1,4 @@
+import { nounFor, nounOf, sexOf } from './sex';
 import type { Crime, GameState, Hero, Trial, Verdict } from '../types';
 import { onIsland } from './availability';
 import { addChronicle } from './chronicle';
@@ -68,7 +69,7 @@ export function openAggression(state: GameState, from: string, victim: string, d
   const name = (id: string) => state.heroes.find((h) => h.id === id)?.name ?? '?';
   let s = state;
   if (died) {
-    s = addLog(addFaith(s, MURDER.faith), `${name(victim)} morreu depois de ser atacado por ${name(from)}. A ilha inteira soube.`, 'danger', now);
+    s = addLog(addFaith(s, MURDER.faith), `${name(victim)} morreu depois de ser ${nounFor(sexOf(victim), 'atacado')} por ${name(from)}. A ilha inteira soube.`, 'danger', now);
     for (const id of witnessIds) if (id !== from) s = affectSanity(s, id, MURDER.sanity, now);
   }
   if (!s.heroes.find((h) => h.id === from)?.alive) return s;
@@ -99,7 +100,7 @@ function openTrial(state: GameState, now: number): GameState {
       ...spend(state, take.taken)!,
       heroes: state.heroes.map((h) => (h.id === guilty.id ? { ...h, task: null } : h)),
     };
-    return addLog({ ...s, lobby: { ...s.lobby, trial } }, `Traição na Ilha! ${guilty.name} foi pego e espera o seu veredito. Sem decisão em 48 h, a fuga é certa.`, 'danger', now);
+    return addLog({ ...s, lobby: { ...s.lobby, trial } }, `Traição na Ilha! ${guilty.name} foi ${nounOf(guilty, 'pego')} e espera o seu veredito. Sem decisão em 48 h, a fuga é certa.`, 'danger', now);
   }
   return state;
 }

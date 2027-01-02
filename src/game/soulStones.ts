@@ -1,3 +1,4 @@
+import { nounOf } from './sex';
 import type { GameState, Hero } from '../types';
 import { HOME_WORLDS } from '../data/memories';
 import { awayText, heldReason } from './availability';
@@ -45,7 +46,7 @@ export function decompose(state: GameState, heroId: string, now = Date.now()): G
   let s = addItems(leaveIsland(state, heroId), { pedra_alma: n });
   for (const p of s.heroes) if (p.alive && arePartners(state, p.id, heroId)) s = affectSanity(s, p.id, DECOMPOSE.partnerSanity, now);
   if (h.level >= DECOMPOSE.veteranLevel) s = addFaith(s, DECOMPOSE.faith);
-  s = addChronicle(s, 'decomposto', `${h.name} foi decomposto em ${n} ${n > 1 ? 'Pedras' : 'Pedra'} de Alma.`, now);
+  s = addChronicle(s, 'decomposto', `${h.name} foi ${nounOf(h, 'decomposto')} em ${n} ${n > 1 ? 'Pedras' : 'Pedra'} de Alma.`, now);
   return addLog(s, `${h.name} se desfez em luz: +${n} ${n > 1 ? 'Pedras' : 'Pedra'} de Alma.`, 'warn', now);
 }
 

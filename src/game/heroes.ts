@@ -1,3 +1,4 @@
+import { heroSex, nounOf, voiceFor } from './sex';
 import { personalMods } from './personalSkill';
 import { isBroken } from './durability';
 import { MYTHIC_PASSIVES } from '../data/mythic';
@@ -209,7 +210,7 @@ export function statCeiling(hero: Hero): Stats {
 }
 
 /** Frase que o herói diz ao ser invocado: sempre a mesma, pelo id. */
-export const summonQuote = (h: Pick<Hero, 'id' | 'heroClass'>) => SUMMON_QUOTES[h.heroClass][hashString(`frase:${h.id}`) % SUMMON_QUOTES[h.heroClass].length];
+export const summonQuote = (h: Pick<Hero, 'id' | 'heroClass' | 'sex'>) => voiceFor(heroSex(h), SUMMON_QUOTES[h.heroClass][hashString(`frase:${h.id}`) % SUMMON_QUOTES[h.heroClass].length]);
 
 /** PWR mostrado nas listas. */
 export const heroPower = (h: Hero) => {
@@ -257,7 +258,7 @@ export function unlockSpells(hero: Hero): { hero: Hero; learned: string[] } {
 export const nextSpell = (hero: Hero) => LIBRARY_SPELLS.find((s) => !hero.skills.includes(s.id));
 
 export function heroStatus(hero: Hero, away: AwayReason | null): string {
-  if (!hero.alive) return 'Morto';
+  if (!hero.alive) return nounOf(hero, 'Morto');
   if (away) return away === 'torre' ? 'Em expedição' : 'Em operação';
   if (hero.task) return { training: 'Treinando', library: 'Estudando', kitchen: 'Cozinhando', forge: 'Forjando', alchemy: 'Destilando', carpentry: 'Na Marcenaria', mansion: 'Na Mansão', maze: 'No Labirinto' }[hero.task.building];
   return 'Livre';

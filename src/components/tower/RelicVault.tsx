@@ -1,7 +1,7 @@
+import { classFor, sexOf } from '../../game/sex';
 import { IconText } from '../ui/IconText';
 import { Icon } from '../ui/Icon';
 import { useGame } from '../../store/GameProvider';
-import { CLASS_INFO } from '../../data/heroData';
 import { onIsland } from '../../game/availability';
 import { bonusText } from '../forge/ForgePanel';
 
@@ -20,7 +20,7 @@ export function RelicVault() {
         {state.relics.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center gap-2 rounded-md bg-zinc-900 px-2 py-1.5 text-xs">
             <span className="font-semibold text-zinc-200"><Icon name="cross" size={10} /> {r.heroName}</span>
-            <span className="text-zinc-500">{CLASS_INFO[r.heroClass].name} · <IconText>{r.place ?? `A${r.floor}`}</IconText></span>
+            <span className="text-zinc-500">{classFor(sexOf(r.heroId), r.heroClass)} · <IconText>{r.place ?? `A${r.floor}`}</IconText></span>
             <span className="font-mono text-emerald-300">{bonusText(r.bonus)}</span>
             <select
               className="ml-auto rounded border border-ink-600 bg-ink-950 px-1 py-0.5 text-[11px]"

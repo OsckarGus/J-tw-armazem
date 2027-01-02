@@ -1,3 +1,4 @@
+import { nounOf } from '../game/sex';
 import type { GameState, Hero, StatMods } from '../types';
 import { HOME_WORLDS } from './memories';
 
@@ -41,7 +42,8 @@ export const HERO_TITLES: Record<HeroTitleId, TitleInfo<HeroTitleId, StatMods>> 
 };
 
 /** O Salvador leva o nome do próprio mundo. */
-export const heroTitles = (h: Pick<Hero, 'homeWorld'>) => Object.values(HERO_TITLES).map((t) => (t.id === 'salvador' ? { ...t, name: `Salvador ${HOME_WORLDS[h.homeWorld].of}` } : t));
+export const heroTitles = (h: Pick<Hero, 'homeWorld' | 'id' | 'sex'>) =>
+  Object.values(HERO_TITLES).map((t) => ({ ...t, name: nounOf(h, t.id === 'salvador' ? `Salvador ${HOME_WORLDS[h.homeWorld].of}` : t.name) }));
 
 /** Valor do título equipado pelo Mestre para uma regra (0 sem título). */
 export const masterTitleMod = (state: Pick<GameState, 'master'>, key: keyof MasterTitleMods): number => {
@@ -49,4 +51,4 @@ export const masterTitleMod = (state: Pick<GameState, 'master'>, key: keyof Mast
   return (id && MASTER_TITLES[id]?.mods[key]) || 0;
 };
 
-export const heroTitle = (h: Pick<Hero, 'titles' | 'homeWorld'>) => heroTitles(h).find((t) => t.id === h.titles?.equipped);
+export const heroTitle = (h: Pick<Hero, 'titles' | 'homeWorld' | 'id' | 'sex'>) => heroTitles(h).find((t) => t.id === h.titles?.equipped);
