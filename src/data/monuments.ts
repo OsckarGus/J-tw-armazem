@@ -21,7 +21,7 @@ export const monumentById = (id: string) => MONUMENTS.find((m) => m.id === id);
 /** Fé de cada monumento erguido. */
 export const MONUMENT_FAITH = 5;
 
-/** Patente do Lobby: pontos que a liberam e vagas de Monumento. */
+/** Patente da Ilha: pontos que a liberam e vagas de Monumento. */
 export const LOBBY_RANKS: Record<LobbyRank, { min: number; slots: number; color: string }> = {
   F: { min: 0, slots: 1, color: '#94a3b8' },
   E: { min: 30, slots: 2, color: '#a8a29e' },

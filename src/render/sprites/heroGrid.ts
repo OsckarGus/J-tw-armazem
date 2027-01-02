@@ -26,6 +26,7 @@ export const HERO_LETTERS = 'SsHhCcDdALBEeWVGKwvgkPOrqQzijmlauXxy.';
 const FORGED_FOR: Partial<Record<WeaponStyle, HeroClass[]>> = {
   aco: ['guerreiro', 'assassino'], runico: ['mago'], pesado: ['escudeiro'], longo: ['arqueiro'],
   composto: ['arqueiro'], freixo: ['guerreiro'], carvalho: ['escudeiro'],
+  damasco: ['guerreiro', 'assassino'], obsidiana: ['mago'], teixo: ['arqueiro'], cerne: ['escudeiro'],
 };
 export const isForgedLook = (cls: HeroClass, style?: WeaponStyle) => !!style && !!FORGED_FOR[style]?.includes(cls);
 

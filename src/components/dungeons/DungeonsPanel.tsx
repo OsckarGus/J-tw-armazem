@@ -1,10 +1,11 @@
+import { SquadButtons } from '../heroes/SquadButtons';
 import { useEffect, useRef, useState } from 'react';
 import type { BattlePlan, Hero } from '../../types';
 import { DUNGEONS, DUNGEON_RUNS_PER_DAY, TIER_NAME, type DungeonDef, type DungeonId } from '../../data/dungeons';
 import { MONSTERS, type MonsterKind } from '../../data/monsters';
-import { battleOptionsFor } from '../../game/battleOptions';
+import { battleOptionsFor, forecastPanic } from '../../game/battleOptions';
 import { RED_PORTAL, dungeonConfig, dungeonError, dungeonRewards, dungeonRuns, tierUnlocked } from '../../game/dungeons';
-import { MAX_PARTY } from '../../game/tower';
+import { MAX_PARTY, canJoin } from '../../game/tower';
 import { CHAPTERS } from '../../game/towerLore';
 import { ARENA_H, ARENA_W, BIOMES, BiomeScenery } from '../../render/biomes';
 import { gearOf } from '../../render/heroSprite';
@@ -48,7 +49,7 @@ function DungeonCard({ d, active, onPick }: { d: DungeonDef; active: boolean; on
 }
 
 /** Masmorras Diárias: três entradas por dia em cada uma, sem morte permanente. */
-export function DungeonsPanel({ heroes, party, plan, onToggle }: { heroes: Hero[]; party: string[]; plan: BattlePlan; onToggle: (id: string) => void }) {
+export function DungeonsPanel({ heroes, party, plan, onToggle, onPick }: { heroes: Hero[]; party: string[]; plan: BattlePlan; onToggle: (id: string) => void; onPick: (ids: string[]) => void }) {
   const { state, dispatch } = useGame();
   const [id, setId] = useState<DungeonId>('minas_minerio');
   const [tier, setTier] = useState(1);
@@ -57,7 +58,7 @@ export function DungeonsPanel({ heroes, party, plan, onToggle }: { heroes: Hero[
   const config = dungeonConfig(id, tier);
   const rewards = dungeonRewards(state, id, tier);
   const members = party.map((hid) => state.heroes.find((h) => h.id === hid)).filter((h): h is Hero => !!h);
-  const forecast = useForecast(members, config.floor, { ...battleOptionsFor(state, party, undefined, plan), config });
+  const forecast = useForecast(members, config.floor, { ...battleOptionsFor(state, party, undefined, plan), ...forecastPanic(state, party, config.floor), config });
   const error = dungeonError(state, id, tier, party);
   const names = [...new Set(config.waves.flat())].map((k) => MONSTERS[k].name).join(', ');
 
@@ -109,6 +110,7 @@ export function DungeonsPanel({ heroes, party, plan, onToggle }: { heroes: Hero[
               <HeroAvatar appearance={h.appearance} heroClass={h.heroClass} gear={gearOf(h)} rarity={h.rarity} scale={1} />
             </button>
           ))}
+          <SquadButtons can={(hid) => heroes.some((h) => h.id === hid && !canJoin(h, state))} onPick={onPick} />
           <button className="btn min-h-10 text-xs" aria-expanded={picking} onClick={() => setPicking(!picking)}>
             {picking ? 'Fechar lista' : `Escolher grupo (${party.length}/${MAX_PARTY})`}
           </button>

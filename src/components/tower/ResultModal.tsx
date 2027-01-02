@@ -1,3 +1,4 @@
+import { FLANK_INFO } from '../../game/flank';
 import { loreFor } from '../../game/towerLore';
 import { BETS } from '../../data/bets';
 import { intelText } from '../../game/tactics/investigation';
@@ -73,13 +74,14 @@ export function ResultModal() {
         {(r.rewards.gold > 0 || r.rewards.xp > 0 || bagEntries(r.rewards.items).length > 0) && (
           <div className="mt-4 flex flex-wrap justify-center gap-2 font-mono text-sm">
             {r.rewards.gold > 0 && <span className="chip py-1 text-amber-300"><Icon name="gold" /> +{r.rewards.gold}</span>}
-            {r.rewards.gems > 0 && <span className="chip py-1 text-fuchsia-300"><Icon name="gem" /> +{r.rewards.gems}</span>}
             {r.rewards.xp > 0 && <span className="chip py-1 text-cyan-300">XP +{r.rewards.xp} cada</span>}
             <ItemChips bag={r.rewards.items} prefix="+" names />
           </div>
         )}
         {r.intel && <p className="mt-1 text-sm text-indigo-200">Ninguém viu o grupo. Dossiê {r.intel}: {intelText(r.intel)}.</p>}
         {r.bet && <p className="mt-1 text-sm text-emerald-200">Aposta dos Administradores: {BETS[r.bet].name}. {r.outcome === 'victory' ? 'O prêmio já está somado.' : 'Desta vez, a mesa ganhou.'}</p>}
+        {r.flank && <p className={`mt-1 text-sm ${r.flank.won ? 'text-sky-200' : 'text-red-300'}`}>{FLANK_INFO[r.flank.kind].name}: {r.flank.won ? 'o 2º grupo venceu a frente dele.' : 'o 2º grupo perdeu a frente dele.'}</p>}
+        {!!r.notes?.length && <ul className="mt-3 space-y-1 border-y border-ink-700 py-2 text-sm text-slate-300">{r.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
         {r.firstClear && <p className="mt-2 text-sm text-emerald-300">Primeira conquista! Andar {r.floor + 1} desbloqueado.</p>}
         {r.upgraded && <p className="text-sm text-amber-200">{BUILDING_INFO[r.upgraded].name} subiu para o nível {state.island.buildings[r.upgraded]}.</p>}
 

@@ -1,8 +1,10 @@
+import { SquadButtons } from '../heroes/SquadButtons';
 import { useMemo, useState } from 'react';
 import { DIFFICULTIES } from '../../data/difficulty';
 import { BIOME_NAME, OPERATIONS, operationById } from '../../data/operations';
 import {
   MAX_ACTIVE_OPERATIONS, OPERATION_ENERGY_COST, OPERATION_MIN_ENERGY, draftOperation, heroOperationError, operationError, operationHp, operationPower, recommendedPower, successChance,
+  openOperations,
 } from '../../game/operations/operations';
 import { HOME_WORLDS } from '../../data/memories';
 import { homeError } from '../../game/homecoming';
@@ -55,7 +57,7 @@ export function OperationsPanel() {
     <div className="panel p-3">
       <div className="mb-1 flex items-center justify-between">
         <h2 className="font-bold text-cyan-200">Operações</h2>
-        <span className="font-mono text-xs text-slate-400">{state.operations.active.length}/{MAX_ACTIVE_OPERATIONS} em andamento</span>
+        <span className="font-mono text-xs text-slate-400">{openOperations(state)}/{MAX_ACTIVE_OPERATIONS} em andamento</span>
       </div>
       <p className="mb-3 text-xs text-slate-400">Expedições longas no tempo real, mesmo com o jogo fechado. Não há como chamar de volta, e quem cai morre de vez.</p>
 
@@ -104,8 +106,8 @@ export function OperationsPanel() {
             const on = lead === h.id;
             return (
               <button key={h.id} aria-pressed={on} onClick={() => { setTemplateId(`natal_${h.homeWorld}`); setPicked([h.id]); setConfirm(false); }} className="min-h-12 rounded-lg border bg-ink-900 p-2 text-left" style={{ borderColor: on ? world.color : `${world.color}66`, background: on ? `${world.color}1a` : undefined }}>
-                <span className="flex items-baseline justify-between gap-2"><span className="text-sm font-semibold" style={{ color: world.color }}>Resgate {world.of}</span><span className="font-mono text-xs text-cyan-300">12 h</span></span>
-                <span className="text-[11px] text-slate-400">{h.name} volta para casa com até 4 aliados</span>
+                <span className="flex items-baseline justify-between gap-2"><span className="text-sm font-semibold" style={{ color: world.color }}>História Pessoal</span><span className="font-mono text-xs text-cyan-300">12 h</span></span>
+                <span className="text-[11px] text-slate-400">{h.name} volta a {world.name} com até 4 aliados</span>
               </button>
             );
           })}
@@ -120,6 +122,7 @@ export function OperationsPanel() {
           <ItemChips bag={scaleBag(t.rewards.items, reward)} />
           <span className="chip py-1 text-cyan-300">XP {Math.round(t.rewards.xp * reward)}</span>
         </div>
+        {!t.solo && <div className="mt-3"><SquadButtons max={t.maxHeroes} can={(id) => heroes.some((x) => x.h.id === id && !x.error)} onPick={(ids) => { setConfirm(false); setPicked((lead ? [lead, ...ids.filter((x) => x !== lead)] : ids).slice(0, t.maxHeroes)); }} /></div>}
         <div className="mt-3 grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
           {heroes.map(({ h, error: why }) => {
             const sel = ids.includes(h.id);
@@ -135,7 +138,7 @@ export function OperationsPanel() {
                 <span className="min-w-0 flex-1 truncate">{h.name}</span>
                 <Stars rarity={h.rarity} size={8} />
                 <span className="font-mono text-slate-400">Nv.{h.level}</span>
-                <span className="font-mono text-yellow-300">{Math.floor(h.energy)}</span>
+                <span className="font-mono text-yellow-300">EN {Math.floor(h.energy)}</span>
               </button>
             );
           })}

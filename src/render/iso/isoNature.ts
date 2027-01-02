@@ -1,4 +1,8 @@
+import type { IslandTheme } from '../../types';
+import type { Weather } from '../weather';
 import { isoShadow } from './shadow';
+import { SKINS } from './themes';
+import { mix } from '../palette';
 import { Pix, blit, grain, lit, rgb, type IsoSprite, type Ramp } from './pix';
 
 type Ctx = CanvasRenderingContext2D;
@@ -52,12 +56,26 @@ export function stump(p: Pix, x: number, y: number) {
 
 // ---------------------------------------------------------------- árvores (copa em volume, prontas em cache)
 
+const WIND: Record<Weather, number> = { limpo: 0.25, neblina: 0.1, chuva: 0.5, vento: 1 };
+let force = WIND.limpo;
+/** Vento do clima neste quadro (0 a 1): balança copas e estandartes. */
+export const setWind = (w: Weather) => void (force = WIND[w]);
+export const windForce = () => force;
+/** Quanto a copa pende agora, em pixels (-2 a 2). */
+export const swayAt = (t: number, x: number) => Math.round((Math.sin(t * (1.1 + force * 1.6) + x * 0.1) + force * 0.4) * (0.55 + force * 1.1));
+
+/** Folhagem no tom do tema. */
+export const leafRamp = (ramp: Ramp, theme: IslandTheme): Ramp => {
+  const [hex, k] = SKINS[theme].leaf;
+  return k ? ramp.map((c) => mix(c, hex, k)) : ramp;
+};
+
 const TW = 40;
 const TH = 56;
 const trees = new Map<string, IsoSprite>();
 
-function tree(kind: number, seed: number, sway: number): IsoSprite {
-  const key = `${kind}|${seed}|${sway}`;
+function tree(kind: number, seed: number, sway: number, theme: IslandTheme): IsoSprite {
+  const key = `${theme}|${kind}|${seed}|${sway}`;
   let s = trees.get(key);
   if (s) return s;
   const p = new Pix(TW, TH);
@@ -68,7 +86,7 @@ function tree(kind: number, seed: number, sway: number): IsoSprite {
     const w = j < 2 ? 4 : 2.5;
     for (let i = -Math.ceil(w); i <= w; i++) p.set(Math.round(cx + i), foot - j, lit(rgb('#7a4d28'), i < -1 ? 1.2 : i > 1 ? 0.62 : 0.9));
   }
-  const ramp = LEAF[kind];
+  const ramp = leafRamp(LEAF[kind], theme);
   if (kind === 1) {
     // pinheiro: saias sobrepostas, de baixo para cima
     for (let k = 0; k < 5; k++) {
@@ -108,18 +126,20 @@ function tree(kind: number, seed: number, sway: number): IsoSprite {
 /** Variante fixa de cada árvore, pela posição no mapa. */
 const seedOf = (x: number, y: number) => (Math.round(x) * 7 + Math.round(y) * 13) % 4;
 
-export const treeSprite = (x: number, y: number, kind: number, sway = 0) => tree(kind, seedOf(x, y), sway);
+export const treeSprite = (x: number, y: number, kind: number, sway = 0, theme: IslandTheme = 'livre') => tree(kind, seedOf(x, y), sway, theme);
 
-export function drawTree(ctx: Ctx, sx: number, sy: number, x: number, y: number, kind: number, t: number) {
+export function drawTree(ctx: Ctx, sx: number, sy: number, x: number, y: number, kind: number, t: number, theme: IslandTheme = 'livre') {
   isoShadow(ctx, sx, sy, 15, 24);
-  blit(ctx, treeSprite(x, y, kind, Math.sin(t * 1.3 + x * 0.1) > 0.7 ? 1 : 0), sx, sy);
+  blit(ctx, treeSprite(x, y, kind, swayAt(t, x), theme), sx, sy);
 }
 
 // ---------------------------------------------------------------- lampião
 
-const lamps = new Map<boolean, IsoSprite>();
-export function lampSprite(on: boolean): IsoSprite {
-  let s = lamps.get(on);
+const lamps = new Map<string, IsoSprite>();
+export function lampSprite(on: boolean, theme: IslandTheme = 'livre'): IsoSprite {
+  const key = `${theme}|${on}`;
+  const [core, flame] = SKINS[theme].torch;
+  let s = lamps.get(key);
   if (s) return s;
   const p = new Pix(18, 48);
   p.ball(9, 43, 5, 2.6, ROCK, 1, 0);
@@ -127,8 +147,8 @@ export function lampSprite(on: boolean): IsoSprite {
   p.rect(8, 16, 1, 27, '#5b6170');
   p.rect(6, 15, 6, 1, '#3b3f4a');
   // cabeça de vidro com chapéu
-  p.rect(5, 6, 8, 9, on ? '#fbbf24' : '#8fa3b8');
-  p.rect(6, 8, 6, 5, on ? '#fde68a' : '#b3c2d1');
+  p.rect(5, 6, 8, 9, on ? flame : '#8fa3b8');
+  p.rect(6, 8, 6, 5, on ? core : '#b3c2d1');
   p.rect(5, 6, 1, 9, '#3b3f4a');
   p.rect(12, 6, 1, 9, '#22252d');
   p.rect(9, 6, 1, 9, on ? '#b45309' : '#5b6170');
@@ -136,16 +156,16 @@ export function lampSprite(on: boolean): IsoSprite {
   p.rect(5, 3, 8, 2, '#3b3f4a');
   p.rect(8, 1, 2, 2, '#5b6170');
   s = { canvas: p.outline('#14161c').canvas(), ax: 9, ay: 44 };
-  lamps.set(on, s);
+  lamps.set(key, s);
   return s;
 }
 
 /** Altura (px lógicos) da chama do lampião sobre o chão. */
 export const LAMP_H = 17;
 
-export function drawLamp(ctx: Ctx, sx: number, sy: number, on: boolean, t: number) {
+export function drawLamp(ctx: Ctx, sx: number, sy: number, on: boolean, t: number, theme: IslandTheme = 'livre') {
   isoShadow(ctx, sx, sy, 5, 16);
-  blit(ctx, lampSprite(on), sx, sy);
+  blit(ctx, lampSprite(on, theme), sx, sy);
   if (on) {
     ctx.fillStyle = '#fffbeb';
     ctx.fillRect(sx - 0.5, sy - LAMP_H + (Math.sin(t * 9 + sx) > 0.3 ? 0.5 : 0), 1, 1.5);

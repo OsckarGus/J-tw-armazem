@@ -112,6 +112,9 @@ function stepHero(hero: Hero, t0: number, t1: number, ctx: StepCtx): Hero {
     const f = workMin * lvl * hungry;
 
     if (h.laborUntil && workMin > 0 && h.laborDay !== dayKey(t1)) h = { ...withLoyalty(h, LOYALTY.laborDay), laborDay: dayKey(t1) };
+    if (task.building === 'training' || task.building === 'maze') h.training = (h.training ?? 0) + workMin;
+    if (task.building === 'maze' && workMin > 0) h.unarmed = (h.unarmed ?? 0) + workMin;
+    if (task.building === 'library' && h.heroClass === 'mago' && workMin > 0) h.studied = (h.studied ?? 0) + workMin;
     ctx.work.set(h.id, { building: task.building, min: workMin });
     if (lodge) {
       cozy = avail * lvl;

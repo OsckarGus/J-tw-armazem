@@ -3,7 +3,7 @@ import { SANITY, sanityMax, sanityState } from '../../game/sanity';
 import { Bar } from '../ui/Bar';
 
 const LOOK = { estavel: { name: 'estável', color: '#a78bfa' }, abalado: { name: 'abalado', color: '#e879f9' }, panico: { name: 'em pânico', color: '#f43f5e' } };
-const HELP = `Sobe: descanso sem tarefa (+${SANITY.restPerHour} por hora no Lobby), Chuva Revigorante (+${SANITY.rainOfRevive}), Banquete (+${SANITY.banquet}) e Elixir (+${SANITY.elixir}).\n`
+const HELP = `Sobe: descanso sem tarefa (+${SANITY.restPerHour} por hora na Ilha), Chuva Revigorante (+${SANITY.rainOfRevive}), Banquete (+${SANITY.banquet}) e Elixir (+${SANITY.elixir}).\n`
   + `Desce: ver um aliado morrer (${SANITY.allyDeath}), perder um Parceiro (${SANITY.partnerDeath}), ser o principal na Síntese (${SANITY.synthesisMain}) faltar Ração (${SANITY.missingRation}) e encarar um Administrador do Andar 51 em diante (${SANITY.bossDread}).\n`
   + 'Abaixo de 25, pode hesitar no combate. Em 0, a mente cede.';
 

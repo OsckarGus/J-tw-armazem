@@ -1,3 +1,5 @@
+import { awardMarks } from './personalSkill';
+import { RIVALRY, pairRivalry } from './rivalry';
 import { guidedClimb } from './tutorial';
 import { recordInfinite } from './infinite';
 import { betRewards, expeditionBet } from './bets';
@@ -27,6 +29,8 @@ import { LOYALTY, withLoyalty } from './loyalty';
 
 export const MAX_PARTY = 5;
 export const MIN_ENERGY = 25;
+/** Parte do XP do andar que cabe ao segundo grupo da Operação Dividida. */
+export const FLANK_XP = 0.5;
 export const MAX_BUILDING_LEVEL = 5;
 
 /** Crescimento por andar depois do 50; calibrado por simulação (`v80.balance.test.ts`). */
@@ -40,11 +44,13 @@ const lateScale = (floor: number) =>
   earlyScale(50) * Math.pow(LATE_GROWTH.salt, Math.min(floor, 60) - 50) * Math.pow(LATE_GROWTH.arc3, Math.max(0, Math.min(floor, 75) - 60)) * Math.pow(LATE_GROWTH.arc4, Math.max(0, Math.min(floor, 100) - 75)) * Math.pow(LATE_GROWTH.infinite, Math.max(0, floor - 100));
 const earlyScale = (floor: number) =>
   Math.pow(1.12, Math.min(floor, 10) - 1) * Math.pow(1.095, Math.max(0, Math.min(floor, 25) - 10)) * Math.pow(1.035, Math.max(0, floor - 25));
+/** O Primeiro, no Andar 100: força extra para nenhum grupo Nv.80 passar, nem com todos os bônus (`v90.balance.test.ts`). */
+export const SUMMIT = { hp: 1.45, atk: 1.03 };
 export interface FloorConfig {
   floor: number;
   waves: MonsterKind[][];
   /** Fecha o andar: chefe do capítulo (andar múltiplo de 5) ou elite. */
-  final: { kind: MonsterKind | BossKind; boss: boolean; twins?: boolean };
+  final: { kind: MonsterKind | BossKind; boss: boolean; twins?: boolean; hp?: number; atk?: number };
   scale: number;
   /** Vida extra dos inimigos (Portal Vermelho). */
   hpMult?: number;
@@ -63,7 +69,7 @@ export function floorConfig(floor: number): FloorConfig {
     waves.push(Array.from({ length: size }, () => pick(rng, pool)));
   }
   const final = boss ? { kind: ALL_CHAPTERS[chapter].boss, boss: true } : { kind: CHAPTER_ELITE[chapter], boss: false };
-  return { floor, waves, final: final.kind === 'gemeos' ? { ...final, twins: true } : final, scale: floorScale(floor), chapter };
+  return { floor, waves, final: final.kind === 'gemeos' ? { ...final, twins: true } : floor === LORE_MAX_FLOOR ? { ...final, ...SUMMIT } : final, scale: floorScale(floor), chapter };
 }
 
 /** Chefes da Torre Infinita são ecos dos que já caíram. */
@@ -97,6 +103,9 @@ export function floorRewards(floor: number, first: boolean, difficulty: Difficul
     },
   };
 }
+
+/** O que a Torre paga de verdade. Gemas só vêm do mundo real (V9.0): o corte é aqui, não em `floorRewards`. */
+export const towerPayout = (r: Rewards): Rewards => ({ ...r, gems: 0 });
 
 export const upgradeTarget = (floor: number): 'training' | 'library' | 'kitchen' => (['training', 'library', 'kitchen'] as const)[(floor - 1) % 3];
 
@@ -156,7 +165,10 @@ export function endInvestigation(state: GameState, auto = false, now = Date.now(
   const e = state.expedition;
   if (e?.phase !== 'investigacao' || !e.investigation) return state;
   const intel = intelOf(e.investigation);
-  if (intel) return resolveExpedition(state, 'victory', [], auto, now, [], [], intel);
+  if (intel) {
+    const s = awardMarks(resolveExpedition(state, 'victory', [], auto, now, [], [], intel, towerPayout), e.heroIds, 'investigou sem ser visto', now);
+    return pairRivalry(s, e.heroIds, RIVALRY.win, now);
+  }
   return addLog({ ...state, expedition: { ...e, phase: 'battle', ambush: true } }, `O grupo foi descoberto no Andar ${e.floor}. Emboscada!`, 'danger', now);
 }
 
@@ -186,26 +198,30 @@ export function resolveExpedition(
   limitBreaks: LimitBreak[] = [],
   /** Dossiê do andar de Investigação vencido sem luta. */
   intel?: IntelKind,
+  /** O que se paga da conta do andar. O jogo sempre passa `towerPayout`; sem isso sai a conta cheia, que a V5 gravou em teste. */
+  pay: (r: Rewards) => Rewards = (r) => r,
 ): GameState {
   const exp = state.expedition;
   if (!exp) return state;
-  const { floor } = exp;
+  const { floor, flank } = exp;
+  /** Todos os que subiram, nas duas frentes. */
+  const team = [...exp.heroIds, ...(flank?.heroIds ?? [])];
   // Primeira subida do tutorial: a Isel tira quem cair. Ninguém morre, ninguém vai ao Memorial.
   const rescued = exp.guided ? deadIds.filter((id) => exp.heroIds.includes(id)) : [];
-  const dead = new Set(exp.guided ? [] : deadIds);
+  const dead = new Set(exp.guided ? [] : [...deadIds, ...(flank?.result.deadIds ?? [])]);
   const victory = outcome === 'victory';
   const first = victory && floor > state.tower.bestCleared;
   const bet = expeditionBet(exp);
   const base = floorRewards(floor, first, state.settings.difficulty);
-  const rewards: Rewards = victory ? withTitleGold(state, bet ? betRewards(base, floor) : base) : { gold: 0, gems: 0, items: {}, xp: outcome === 'defeat' ? 0 : 5 * floor };
+  const rewards: Rewards = victory ? withTitleGold(state, pay(bet ? betRewards(base, floor) : base)) : { gold: 0, gems: 0, items: {}, xp: outcome === 'defeat' ? 0 : 5 * floor };
   if (intel) rewards.gold = Math.round(rewards.gold * INVESTIGATION.gold);
   if (victory && floorMode(floor) === 'extracao') rewards.items = { ...rewards.items, pedra_promocao: (rewards.items.pedra_promocao ?? 0) + 1 };
   const survivorIds: string[] = [];
 
   let s = applyLimitBreaks(state, limitBreaks, floorPlace(floor), now);
-  if (first) s = recordFloor(s, floor, exp.heroIds.filter((id) => !dead.has(id)), now);
+  if (first) s = recordFloor(s, floor, team.filter((id) => !dead.has(id)), now);
   const heroes = s.heroes.map((h) => {
-    if (!exp.heroIds.includes(h.id) || dead.has(h.id)) return h;
+    if (!team.includes(h.id) || dead.has(h.id)) return h;
     if (rescued.includes(h.id)) return { ...calmDown(h), energy: 0, satiety: clamp(h.satiety - 30, 0, 100) };
     survivorIds.push(h.id);
     let hero: Hero = {
@@ -214,10 +230,10 @@ export function resolveExpedition(
       satiety: clamp(h.satiety - 15, 0, 100),
       floorsSurvived: [...h.floorsSurvived, { floor, at: now, victory }],
     };
-    const r = gainHeroXp(hero, rewards.xp);
+    const r = gainHeroXp(hero, flank?.heroIds.includes(h.id) ? Math.round(rewards.xp * FLANK_XP) : rewards.xp);
     hero = r.hero;
     if (victory && !h.floorsSurvived.some((f) => f.victory && f.floor === floor)) hero = addFeat(hero, floorFeat(floor, now));
-    if (lowHpIds.includes(h.id)) hero = addScar(hero, floorPlace(floor), now);
+    if (lowHpIds.includes(h.id) || flank?.result.lowHpIds.includes(h.id)) hero = addScar(hero, floorPlace(floor), now);
     if (victory) {
       hero = withLoyalty(hero, LOYALTY.win);
       const credit = creditVictory(hero, now);
@@ -238,7 +254,7 @@ export function resolveExpedition(
     }
   }
 
-  const result: ExpeditionResult = { floor, outcome, deadIds: [...dead], survivorIds, rewards, firstClear: first, upgraded, auto, at: now, relicIds: [], ...(intel ? { intel } : {}), ...(bet ? { bet } : {}), ...(rescued.length ? { exhaustedIds: rescued, guided: true } : {}) };
+  const result: ExpeditionResult = { floor, outcome, deadIds: [...dead], survivorIds, rewards, firstClear: first, upgraded, auto, at: now, relicIds: [], ...(intel ? { intel } : {}), ...(bet ? { bet } : {}), ...(flank ? { flank: { kind: flank.kind, won: flank.result.phase === 'victory' } } : {}), ...(rescued.length ? { exhaustedIds: rescued, guided: true } : {}) };
   s = {
     ...addRewards(s, rewards),
     heroes,
@@ -257,13 +273,14 @@ export function resolveExpedition(
   if (victory) s = { ...s, lobby: { ...s.lobby, lastLoot: rewards.items } };
   s = dreadBoss(s, floor, survivorIds, exp.intel, now);
   s = killHeroes(s, [...dead], { floor, witnessIds: survivorIds }, now);
-  if (victory) s = celebrateLobby(s, exp.heroIds, dead.size, first, now);
+  if (victory) s = celebrateLobby(s, team, dead.size, first, now);
   s = { ...s, lastResult: { ...result, relicIds: s.relics.slice(state.relics.length).filter((r) => dead.has(r.heroId)).map((r) => r.id) } };
   if (rescued.length) s = addLog(s, `A Isel puxou ${rescued.map((id) => state.heroes.find((h) => h.id === id)?.name ?? '?').join(', ')} pelo colarinho antes do fim. "Só desta vez. Na próxima, a Torre não devolve."`, 'warn', now);
   if (intel) s = addLog(s, `Dossiê ${intel} do próximo chefe: ${intelText(intel)}.`, 'success', now);
+  if (flank) s = addLog(s, flank.result.phase === 'victory' ? (flank.kind === 'flanco' ? 'O 2º grupo segurou o flanco.' : 'O 2º grupo entregou os suprimentos.') : 'A outra frente caiu.', flank.result.phase === 'victory' ? 'success' : 'danger', now);
   if (auto) s = addLog(s, 'Conexão com a Torre perdida durante a batalha. O combate foi decidido sem você.', 'warn', now);
   if (victory) {
-    s = addLog(s, `Andar ${floor} conquistado! +${rewards.gold} Ouro${rewards.gems ? `, +${rewards.gems} Gemas` : ''}, ${bagText(rewards.items)}.`, 'success', now);
+    s = addLog(s, `Andar ${floor} conquistado! +${rewards.gold} Ouro, ${bagText(rewards.items)}.`, 'success', now);
     if (bet) s = addLog(s, `Aposta "${BETS[bet].name}" vencida. Os Administradores pagaram o combinado.`, 'success', now);
     if (first) s = addLog(s, `Andar ${floor + 1} desbloqueado.`, 'system', now);
     if (first && floor === LORE_MAX_FLOOR) s = addLog(s, 'A Torre se abriu sem fim. A Torre Infinita começa no Andar 101, e as Crônicas dos Sobreviventes estão no Códice.', 'success', now);

@@ -1,7 +1,7 @@
 import type { HomeWorldId, Rewards } from '../types';
 import { HOME_WORLDS, HOME_WORLD_IDS } from './memories';
 
-export type OperationBiome = 'floresta' | 'ruinas' | 'neve' | 'costa' | 'mundo_natal';
+export type OperationBiome = 'floresta' | 'ruinas' | 'neve' | 'costa' | 'mundo_natal' | 'fenda';
 export type OperationBlock = 'viagem' | 'acampamento' | 'combate' | 'descoberta' | 'elite';
 
 export interface OperationTemplate {
@@ -9,7 +9,7 @@ export interface OperationTemplate {
   name: string;
   desc: string;
   biome: OperationBiome;
-  hours: 2 | 4 | 8 | 12;
+  hours: 1 | 2 | 4 | 8 | 12;
   /** true = Provação Solitária (exatamente 1 herói). */
   solo: boolean;
   minHeroes: number;
@@ -19,11 +19,13 @@ export interface OperationTemplate {
   /** Peso de cada tipo de bloco de 15 min. */
   weights: Record<Exclude<OperationBlock, 'elite'>, number> & { elite?: number };
   rewards: Rewards;
-  /** Missão de Resgate: o mundo natal de quem a puxa (V8.0). */
+  /** História Pessoal: o mundo natal de quem a puxa (V8.0). */
   home?: HomeWorldId;
+  /** Só o Sistema abre esta missão (V9.0). */
+  forced?: boolean;
 }
 
-export const BIOME_NAME: Record<OperationBiome, string> = { floresta: 'Floresta', ruinas: 'Ruínas', neve: 'Neve', costa: 'Costa', mundo_natal: 'Mundo natal' };
+export const BIOME_NAME: Record<OperationBiome, string> = { floresta: 'Floresta', ruinas: 'Ruínas', neve: 'Neve', costa: 'Costa', mundo_natal: 'Mundo natal', fenda: 'Fenda' };
 
 const squad = { viagem: 34, acampamento: 16, combate: 38, descoberta: 12 };
 const trial = { viagem: 30, acampamento: 14, combate: 46, descoberta: 10 };
@@ -67,14 +69,22 @@ export const OPERATIONS: OperationTemplate[] = [
   },
 ];
 
-/** Missões de Resgate do Mundo Natal (V8.0), fora da lista comum: uma por mundo, no nível do Andar 70. */
+/** Missões da História Pessoal (V8.0), fora da lista comum: uma por mundo, no nível do Andar 70. */
 export const HOME_OPERATIONS: OperationTemplate[] = HOME_WORLD_IDS.map((id) => ({
-  id: `natal_${id}`, name: `Resgate ${HOME_WORLDS[id].of}`, biome: 'mundo_natal', hours: 12, solo: false, minHeroes: 1, maxHeroes: 5, power: 460, home: id,
+  id: `natal_${id}`, name: `História Pessoal: ${HOME_WORLDS[id].name}`, biome: 'mundo_natal', hours: 12, solo: false, minHeroes: 1, maxHeroes: 5, power: 460, home: id,
   weights: { viagem: 30, acampamento: 16, combate: 40, descoberta: 14 },
   desc: 'O Altar abre o caminho de volta uma única vez. Quem foi arrancado de casa pode terminar o que ficou para trás.',
   rewards: { gold: 5000, gems: 0, xp: 4000, items: { pedra_alma: 5, minerio_mitico: 1 } },
 }));
 
-export const operationById = (id: string) => OPERATIONS.find((o) => o.id === id) ?? HOME_OPERATIONS.find((o) => o.id === id);
+/** Missão Forçada (V9.0), fora da lista. O perigo e as horas de cada uma ficam gravados na própria operação. */
+export const RIFT_ID = 'fenda';
+export const RIFT_OPERATION: OperationTemplate = {
+  id: RIFT_ID, name: 'Fenda do Sistema', biome: 'fenda', hours: 1, solo: true, minHeroes: 1, maxHeroes: 1, power: 0, weights: trial, forced: true,
+  desc: 'O Sistema escolheu sozinho. Só um herói, e nenhum aviso.',
+  rewards: { gold: 800, gems: 0, xp: 500, items: { minerio_ferro: 12, minerio_cristal: 3, pedra_promocao: 1 } },
+};
+
+export const operationById = (id: string) => (id === RIFT_ID ? RIFT_OPERATION : undefined) ?? OPERATIONS.find((o) => o.id === id) ?? HOME_OPERATIONS.find((o) => o.id === id);
 /** Nome do lugar para o Memorial. */
-export const operationPlace = (t: OperationTemplate) => (t.solo ? `Provação Solitária: ${BIOME_NAME[t.biome]}` : t.name);
+export const operationPlace = (t: OperationTemplate) => (t.forced ? t.name : t.solo ? `Provação Solitária: ${BIOME_NAME[t.biome]}` : t.name);

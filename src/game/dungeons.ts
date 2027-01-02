@@ -1,4 +1,6 @@
-import type { BattlePlan, ExpeditionResult, GameState, LimitBreak, Rewards } from '../types';
+import { aftermath, mergeReports } from './aftermath';
+import { applyGear } from './durability';
+import type { BattleReport, BattlePlan, ExpeditionResult, GameState, LimitBreak, Rewards } from '../types';
 import { DIFFICULTIES } from '../data/difficulty';
 import { DUNGEON_RUNS_PER_DAY, dungeonById, dungeonName, type DungeonId } from '../data/dungeons';
 import { CHAPTER_ELITE, CHAPTER_MONSTERS, type MonsterKind } from '../data/monsters';
@@ -14,7 +16,7 @@ import { CHAPTERS } from './towerLore';
 import { affectSanity, calmDown } from './sanity';
 import { checkTitles, withTitleGold, wonPortalTitle } from './titles';
 import { clamp, hashString, mulberry32, pick, randInt } from './rng';
-import { MAX_PARTY, canJoin, floorRewards, floorScale, rememberPlan, resolveExpedition, withPlan, type FloorConfig } from './tower';
+import { MAX_PARTY, canJoin, floorRewards, floorScale, rememberPlan, resolveExpedition, towerPayout, withPlan, type FloorConfig } from './tower';
 
 export const DUNGEON_WAVES = 3;
 /** Parte dos itens que o grupo ainda traz numa derrota. */
@@ -150,9 +152,12 @@ export function resolveDungeon(state: GameState, outcome: ExpeditionResult['outc
 }
 
 /** Encerra a batalha em andamento pela regra certa: Masmorra, Prova de Promoção ou Torre. */
-export function resolveBattle(state: GameState, outcome: ExpeditionResult['outcome'], deadIds: string[], auto = false, now = Date.now(), lowHpIds: string[] = [], limitBreaks: LimitBreak[] = [], clutchIds: string[] = []): GameState {
-  const exp = state.expedition;
-  const s = exp?.trial ? resolveTrial(state, outcome, auto, now, lowHpIds, limitBreaks) : exp?.dungeon ? resolveDungeon(state, outcome, deadIds, auto, now, limitBreaks) : resolveExpedition(state, outcome, deadIds, auto, now, lowHpIds, limitBreaks);
+export function resolveBattle(before: GameState, outcome: ExpeditionResult['outcome'], deadIds: string[], auto = false, now = Date.now(), lowHpIds: string[] = [], limitBreaks: LimitBreak[] = [], clutchIds: string[] = [], report?: BattleReport): GameState {
+  const exp = before.expedition;
+  const full = mergeReports(report, exp?.flank?.result.report);
+  const { state, broken } = applyGear(before, full?.gear);
+  const closed = exp?.trial ? resolveTrial(state, outcome, auto, now, lowHpIds, limitBreaks) : exp?.dungeon ? resolveDungeon(state, outcome, deadIds, auto, now, limitBreaks) : resolveExpedition(state, outcome, deadIds, auto, now, lowHpIds, limitBreaks, undefined, towerPayout);
+  const s = exp ? aftermath(closed, exp, outcome, deadIds, full, broken, now) : closed;
   if (!exp || outcome !== 'victory') return checkTitles(s, now);
   const up = s.heroes.filter((h) => exp.heroIds.includes(h.id) && !deadIds.includes(h.id));
   return checkTitles(s, now, {

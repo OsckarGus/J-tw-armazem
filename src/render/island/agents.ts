@@ -1,9 +1,9 @@
-import { ALEMBICS } from '../../game/islandMap';
+import { HOME_LAYOUT, layoutOf, type IslandLayout } from '../../game/islandLayout';
 import type { BuildingId, GameState, Hero } from '../../types';
-import { ANVIL, BONFIRE, BUILDINGS, CAULDRON, PLAZA, PORTAL, bridgeRoute, isWalkable, randomWalkPoint, type Point } from './layout';
+import { BONFIRE, PLAZA, PORTAL, bridgeRoute, isWalkable, randomWalkPoint, type Point } from './layout';
 import type { EmoteKind } from './props';
 import { traitAdd } from '../../game/heroes';
-import { awayReason } from '../../game/availability';
+import { expeditionIds, awayReason } from '../../game/availability';
 import { heightAt } from '../iso/isoGrid';
 import { isoDepth, worldToIso } from '../iso/projection';
 
@@ -67,7 +67,7 @@ export class AgentSystem {
   constructor(private ev: AgentEvents = {}) {}
 
   private spawn(h: Hero): Agent {
-    const p = randomWalkPoint();
+    const p = this.stroll();
     return {
       id: h.id, x: p.x, y: p.y, tx: p.x, ty: p.y, path: [], home: null, mode: 'idle', intent: 'wander', timer: rnd(0.2, 2),
       facing: Math.random() < 0.5 ? 1 : -1, walkT: 0, actT: Math.random() * 3, emote: null, partner: null,
@@ -75,10 +75,38 @@ export class AgentSystem {
     };
   }
 
+  /** Onde cada prédio está (muda quando o Mestre troca lotes). */
+  layout: IslandLayout = HOME_LAYOUT;
+  private free(x: number, y: number) {
+    return isWalkable(x, y, this.layout);
+  }
+  private stroll() {
+    return randomWalkPoint(Math.random, this.layout);
+  }
+
+  /** Prédios mudaram de lote: quem ficou dentro de uma parede sai andando, e quem trabalha vai ao posto novo. */
+  private relocate(next: IslandLayout) {
+    const old = this.layout;
+    this.layout = next;
+    for (const a of this.agents.values()) {
+      if (a.marchIndex >= 0 || a.mode === 'held') continue;
+      if (a.work) {
+        const s = next.sites[a.work].slots[a.slot];
+        if (a.mode !== 'door' && next.sites[a.work].plot !== old.sites[a.work].plot) this.walkTo(a, s.x, s.y, 'work');
+      } else if (!this.free(a.x, a.y)) {
+        Object.assign(a, this.stroll());
+        this.setIdle(a, 0.5);
+      }
+    }
+  }
+
   sync(state: GameState) {
+    const layout = layoutOf(state);
+    if (layout.key !== this.layout.key) this.relocate(layout);
     const exp = state.expedition;
     const inBattle = exp?.phase === 'battle';
-    const party = new Set(exp?.heroIds ?? []);
+    const climbers = expeditionIds(state);
+    const party = new Set(climbers);
     const visible = state.heroes.filter((h) => h.alive && !(inBattle && party.has(h.id)) && awayReason(state, h.id) !== 'operacao');
     const ids = new Set(visible.map((h) => h.id));
     for (const id of [...this.agents.keys()]) if (!ids.has(id)) this.release(id, true);
@@ -98,7 +126,7 @@ export class AgentSystem {
       }
       if (a.mode === 'held') continue;
       if (key && party.has(h.id)) {
-        if (a.marchIndex < 0) this.startMarch(a, exp!.heroIds.indexOf(h.id));
+        if (a.marchIndex < 0) this.startMarch(a, climbers.indexOf(h.id));
         continue;
       }
       if (a.marchIndex >= 0) {
@@ -112,7 +140,7 @@ export class AgentSystem {
         a.work = want;
         if (want) {
           a.slot = this.freeSlot(want, a.id);
-          const s = BUILDINGS[want].slots[a.slot];
+          const s = this.layout.sites[want].slots[a.slot];
           // quem está entrando pela porta aparece direto no posto
           if (a.mode !== 'door') this.walkTo(a, s.x, s.y, 'work');
         } else {
@@ -158,7 +186,7 @@ export class AgentSystem {
 
   private freeSlot(b: BuildingId, self: string) {
     const used = new Set([...this.agents.values()].filter((x) => x.work === b && x.id !== self).map((x) => x.slot));
-    const n = BUILDINGS[b].slots.length;
+    const n = this.layout.sites[b].slots.length;
     for (let i = 0; i < n; i++) if (!used.has(i)) return i;
     return Math.floor(Math.random() * n);
   }
@@ -194,10 +222,10 @@ export class AgentSystem {
     if (h && h.satiety < 25 && Math.random() < 0.3) a.emote = { kind: 'food', t: 0, dur: 1.5 };
     if ((tired && r < 0.6) || (!tired && r > 0.82)) return this.goRest(a);
     if (r < 0.28 + social * 0.08 && this.tryChat(a)) return;
-    const p = randomWalkPoint();
+    const p = this.stroll();
     const nx = a.x + (p.x - a.x) * 0.6;
     const ny = a.y + (p.y - a.y) * 0.6;
-    if (isWalkable(nx, ny)) this.walkTo(a, nx, ny, 'wander');
+    if (this.free(nx, ny)) this.walkTo(a, nx, ny, 'wander');
     else this.walkTo(a, p.x, p.y, 'wander');
   }
 
@@ -217,7 +245,7 @@ export class AgentSystem {
     const o = pickOne(others);
     let mx = (a.x + o.x) / 2;
     let my = (a.y + o.y) / 2;
-    if (!isWalkable(mx - 6, my) || !isWalkable(mx + 6, my)) ({ x: mx, y: my } = randomWalkPoint());
+    if (!this.free(mx - 6, my) || !this.free(mx + 6, my)) ({ x: mx, y: my } = this.stroll());
     a.partner = o.id;
     o.partner = a.id;
     a.seat = -1;
@@ -291,11 +319,11 @@ export class AgentSystem {
             a.facing = 1;
             if (Math.floor(a.actT / 0.32) !== Math.floor((a.actT - dt) / 0.32) && Math.floor(a.actT / 0.32) % 2 === 0) this.ev.hit?.(a.slot);
           } else if (a.work === 'forge') {
-            a.facing = toward(a, ANVIL);
+            a.facing = toward(a, this.layout.anvil);
           } else if (a.work === 'alchemy') {
-            a.facing = toward(a, ALEMBICS[0]);
+            a.facing = toward(a, this.layout.alembics[0]);
           } else if (a.work === 'kitchen') {
-            a.facing = toward(a, CAULDRON);
+            a.facing = toward(a, this.layout.cauldron);
             if (!a.emote && Math.random() < dt * 0.08) a.emote = { kind: 'food', t: 0, dur: 1.4 };
           } else {
             if (a.work === 'mansion' && !a.emote && Math.random() < dt * 0.2) a.emote = { kind: 'zzz', t: 0, dur: 1.6 };
@@ -306,7 +334,7 @@ export class AgentSystem {
           a.timer -= dt;
           if (a.timer <= 0) {
             if (a.work) {
-              const s = BUILDINGS[a.work].slots[a.slot];
+              const s = this.layout.sites[a.work].slots[a.slot];
               a.x = s.x;
               a.y = s.y;
               a.mode = 'work';
@@ -418,7 +446,7 @@ export class AgentSystem {
   drop(id: string, x: number, y: number) {
     const a = this.agents.get(id);
     if (!a) return;
-    if (isWalkable(x, y)) {
+    if (this.free(x, y)) {
       a.x = x;
       a.y = y;
     } else if (a.home) {
@@ -428,7 +456,7 @@ export class AgentSystem {
     }
     a.emote = { kind: 'sweat', t: 0, dur: 1 };
     if (a.work) {
-      const s = BUILDINGS[a.work].slots[a.slot];
+      const s = this.layout.sites[a.work].slots[a.slot];
       this.walkTo(a, s.x, s.y, 'work');
     } else this.setIdle(a, 1);
   }

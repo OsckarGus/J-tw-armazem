@@ -12,9 +12,12 @@ export function HomeWorldSection({ hero }: { hero: Hero }) {
   const total = world.fragments.length;
   const next = PASSIVE_AT.find((n) => n > hero.memories);
   const needs: [boolean, string][] = [
-    [hero.rarity >= HOME_NEEDS.rarity, `${HOME_NEEDS.rarity}★ ou mais`],
+    [hero.rarity >= HOME_NEEDS.rarity, `${HOME_NEEDS.rarity}★`],
+    [hero.level >= HOME_NEEDS.level, `Nv.${HOME_NEEDS.level}`],
     [loyaltyOf(hero) >= HOME_NEEDS.loyalty, `Lealdade ${HOME_NEEDS.loyalty}`],
     [hero.memories >= HOME_NEEDS.memories, `${HOME_NEEDS.memories} memórias`],
+    [false, `Completar a missão em ${world.name}`],
+    [false, 'Despertar: teto 100 e +10% em tudo'],
   ];
   return (
     <section>
@@ -34,10 +37,10 @@ export function HomeWorldSection({ hero }: { hero: Hero }) {
         </div>
       )}
       {hero.alive && hero.awakened ? (
-        <p className="mt-2 text-xs text-amber-200"><Icon name="crown" /> Mundo salvo. Despertar Definitivo.</p>
-      ) : hero.alive && hero.rarity >= 5 && (
+        <p className="mt-2 text-xs text-amber-200"><Icon name="crown" /> História Pessoal completa. Teto 100.</p>
+      ) : hero.alive && hero.rarity >= 6 && (
         <div className="mt-2 rounded-md border border-ink-700 p-2 text-xs">
-          <div className="font-semibold text-slate-200">Missão de Resgate</div>
+          <div className="font-semibold text-slate-200">História Pessoal</div>
           <ul className="mt-1 space-y-0.5">
             {needs.map(([ok, text]) => <li key={text} className={ok ? 'text-emerald-300' : 'text-slate-400'}><Icon name={ok ? 'boxOn' : 'box'} /> <IconText>{text}</IconText></li>)}
           </ul>

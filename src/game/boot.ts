@@ -4,7 +4,6 @@ import { LOBBY_TIME_SCALE, advanceTime } from './simulation';
 import { resolveOperations } from './operations/operations';
 import { worldTick } from './worldTick';
 import { addLog } from './jarvis';
-import { awayReason } from './availability';
 import { resolveBattle } from './dungeons';
 import { simulateBattle } from './battle/engine';
 import { battleOptionsFor } from './battleOptions';
@@ -51,11 +50,19 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
   }
 
   if (raw && (raw.version ?? 1) < 8) {
-    s = addLog(s, 'Atualização 7.0 instalada: cada herói agora tem Potencial Oculto, mundo natal e Sanidade; o Lobby tem Patente, Fé, Capitão e uma praça com Fada e Barco Mercador. Na Torre há grade 3×3, doutrinas e andares com objetivo. Nas Masmorras III ou maiores pode surgir um Portal Vermelho. Há um Laboratório de Alquimia na ilha, armas Míticas com nome próprio e títulos. Um dia sem nenhuma missão real ativa a Zona de Penalidade. ATENÇÃO: subir de estrela agora exige vencer uma Prova Solitária, e quem perde morre.', 'system', now);
+    s = addLog(s, 'Atualização 7.0 instalada: cada herói agora tem Potencial Oculto, mundo natal e Sanidade; a Ilha tem Patente, Fé, Capitão e uma praça com Fada e Barco Mercador. Na Torre há grade 3×3, doutrinas e andares com objetivo. Nas Masmorras III ou maiores pode surgir um Portal Vermelho. Há um Laboratório de Alquimia na ilha, armas Míticas com nome próprio e títulos. Um dia sem nenhuma missão real ativa a Zona de Penalidade. ATENÇÃO: subir de estrela agora exige vencer uma Prova Solitária, e quem perde morre.', 'system', now);
   }
 
   if (raw && (raw.version ?? 1) < 9) {
-    s = addLog(s, 'Atualização 8.0 instalada: a Torre vai até o Andar 100 e depois não tem fim, com andares de Investigação e Cerco e Apostas dos Administradores a partir do 51. No Lobby o tempo passa 3× mais rápido, os prédios mudam de cara a cada estágio, e a Patente libera Marcenaria, Mansão e Labirinto. Heróis agora têm Lealdade: quem tem pouca pode trair e ir a Julgamento, e quem tem muita pode salvar o próprio Mundo Natal. Na Câmara de Síntese há Pedras de Alma. A Isel pode rever o tutorial com você no Lobby.', 'system', now);
+    s = addLog(s, 'Atualização 8.0 instalada: a Torre vai até o Andar 100 e depois não tem fim, com andares de Investigação e Cerco e Apostas dos Administradores a partir do 51. Na Ilha o tempo passa 3× mais rápido, os prédios mudam de cara a cada estágio, e a Patente libera Marcenaria, Mansão e Labirinto. Heróis agora têm Lealdade: quem tem pouca pode trair e ir a Julgamento, e quem tem muita pode salvar o próprio Mundo Natal. Na Câmara de Síntese há Pedras de Alma. A Isel pode rever o tutorial com você na Ilha.', 'system', now);
+  }
+
+  if (raw && (raw.version ?? 1) < 10) {
+    s = addLog(s, 'Atualização 9.0 instalada: 7★ param no Nv.80 até concluir a História Pessoal, que leva ao 100. Heróis despreparados entram em Pânico, e o Sistema pode puxar alguém para uma Missão Forçada. A Ilha agora é personalizável, a luta ganhou tela nova, e há 3 esquadrões com Operação Dividida. Armas têm durabilidade e quebram na luta; rivais podem se atacar. O Mestre tem Proficiência de Ofício, e cada herói, uma Habilidade Pessoal. Gemas agora só vêm das suas missões reais.', 'system', now);
+  }
+
+  if (raw && (raw.version ?? 1) < 10 && raw.heroes?.some((h) => h.alive && h.rarity === 7 && !h.awakened)) {
+    s = addLog(s, 'A Torre selou o Nv.80 dos 7★. A História Pessoal abre o caminho até o 100.', 'warn', now);
   }
 
   // Quem voltou de uma Operação no meio da ausência descansa na ilha pelo resto do tempo.
@@ -79,10 +86,10 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
   // Investigação interrompida: se não tinha acabado limpa, conta como descoberta.
   s = endInvestigation(s, true, now);
   if (s.expedition?.phase === 'battle') {
-    const party = s.heroes.filter((h) => awayReason(s, h.id) === 'torre');
+    const party = s.heroes.filter((h) => s.expedition!.heroIds.includes(h.id));
     const r = simulateBattle(party, s.expedition.floor, s.expedition.seed, battleOptionsFor(s, s.expedition.heroIds));
     const outcome = r.phase === 'victory' ? 'victory' : r.phase === 'defeat' ? 'defeat' : 'fled';
-    s = resolveBattle(s, outcome, r.deadIds, true, now, r.lowHpIds, r.limitBreaks, r.clutchIds);
+    s = resolveBattle(s, outcome, r.deadIds, true, now, r.lowHpIds, r.limitBreaks, r.clutchIds, r.report);
   }
 
   return worldTick(s, now);

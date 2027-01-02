@@ -56,7 +56,7 @@ src/
   types.ts            Tipos do domínio. GameState é o save inteiro.
   data/               Conteúdo estático: perguntas, missões, heróis, itens, masmorras, traços, habilidades, monstros, receitas, dificuldade,
                       potencial, mundos natais (memories), monumentos e patentes, alquimia, míticos, títulos, penalidade, tipos de andar (floorModes),
-                      Apostas, tutorial
+                      Apostas, tutorial, techniques, personalSkills, decor, quotes
   game/               REGRAS PURAS (sem React, sem DOM). Tudo testado com Vitest.
     state.ts          SAVE_VERSION, createInitialState, validateSave, normalizeState (migração de saves)
     boot.ts           Ao abrir: normaliza, progresso offline, batalha interrompida, worldTick
@@ -88,16 +88,25 @@ src/
     carpentry.ts, squad.ts, perception.ts  Marcenaria, Mansão (titulares) e Labirinto; bestiary.ts = Manuais Táticos
     loyalty.ts        Lealdade; judgment.ts = espiões e Julgamento; departure.ts = quem sai da ilha
     soulStones.ts     Decompor, Pedra de Promoção por Almas e Ritual; homecoming.ts = Mundo Natal e Despertar Definitivo
+    panic.ts          Pânico: novato, grupo fraco e Sanidade; Capitão e treino acalmam. forced.ts = Missão Forçada (Fendas)
+    islandLayout.ts   Ilha personalizável: lotes, enfeites, tema (`buildingRect`)
+    squads.ts         Três esquadrões; flank.ts = Operação Dividida (segundo grupo fora da tela)
+    technique.ts      Técnicas e Luta Desarmada; personalSkill.ts = Habilidades Pessoais F → EX por marcas de provação
+    craft.ts          Proficiência de Ofício do Mestre
+    durability.ts     Desgaste, quebra, conserto e Tônico; battle/arms.ts = armas, saque e rivais dentro da luta
+    rivalry.ts        Rivalidade e reconciliação; aftermath.ts = o que a luta deixou (marcas, rivais, crimes)
+    gemShop.ts        Onde as Gemas valem: cura na hora e Bênção do Mestre
     mythic.ts         Itens Míticos (batismo, passivas por vitória); titles.ts = títulos do Mestre e dos heróis
     tower.ts (1–100 + Infinita), towerLore.ts, codex.ts, gacha.ts, heroes.ts, forge.ts, bonds.ts,
     personal.ts, discipline.ts, mastery.ts, missions.ts, master.ts, jarvis.ts (log), rng.ts
   store/              reducer.ts (ações → funções de game/), GameProvider (IndexedDB, autosave, tick 2 s), db.ts
   render/             Desenho em Canvas 2D: heroSprite, monsterSprite, dungeon (arena), biomes, particles,
                       projection (profundidade), elements, weather (clima do dia), operationScene, tacticScene,
-                      aura, summonScene, ritualScene, lighting (LightLayer), forgeMinigame, craftMinigames, floorModeProps,
+                      aura, ritualScene, lighting (LightLayer), forgeMinigame, craftMinigames, floorModeProps,
                       sprites/ (heroGrid, heroicGrid, portraitGrid, monsterGrid: grades puras),
                       island/ (layout, terrain = água, nature = céu, props, agents, IslandScene),
-                      iso/ (projection, isoGrid = elevação, isoTerrain, isoNature, isoBuildings, isoPlaza, fairy, model, pix, shadow)
+                      hd2d/ (cena da Torre em perspectiva, qualidade, invocação), face/ (rostos e expressões),
+                      iso/ (themes, isoDecor, projection, isoGrid = elevação, isoTerrain, isoNature, isoBuildings, isoPlaza, fairy, model, pix, shadow)
   components/         UI React por área (missions, master, heroes, summon, island, tower, dungeons, inventory, chambers,
                       operations, tactics, codex, forge, minigames, save, ui)
 ```
@@ -146,10 +155,18 @@ src/
 - `floorScale` até o Andar 50 é fixo: há resultados gravados que dependem dele. Mexa só em `LATE_GROWTH`.
 - Heróis antigos nunca viram espiões: `hero.spy` só nasce na invocação. `hero.loyalty` ausente vale 60 (`loyaltyOf`).
 - O jogo usa `ALL_CHAPTERS`, `ALL_LORE` e `ALL_CONNECTIONS`; as listas sem `ALL_` param no Andar 50 por causa dos testes antigos.
+- 7★ não Desperto trava no Nv.80 (`heroLevelCap`); quem já tinha passado fica onde estava.
+- Posição de prédio sai de `buildingRect` (`islandLayout.ts`), não de `BUILDINGS`: o jogador troca lotes.
+- Nenhuma ação revive herói. `v90.test.ts` tem um exemplo de cada ação em `ACTIONS`: ação nova sem exemplo não compila.
+- `isAway` conta o segundo grupo da Operação Dividida (`expedition.flank`).
+- Durabilidade ausente = cheia. Arma quebrada não soma bônus; `applyGear` grava o desgaste depois da luta.
+- Gemas da Torre são zeradas em `towerPayout`, não em `floorRewards`. Quem chamar `resolveExpedition` no jogo precisa passar `towerPayout`:
+  sem ele sai a conta cheia, que um teste da V5 gravou.
+- `RARE_BREWS` fica fora de `ALCHEMY_RECIPES` porque um teste da V7 percorre a lista; use `ALL_BREWS`.
 - Sem `tactic`, a Torre deve dar o mesmo resultado da V4.0 (impressões digitais em `v50.test.ts`).
 
 ## Documentação
-Especificações de cada versão em `docs/spec/`. **Tarefa atual: V9.0, em `docs/spec/v9.0-prompt-claude-code.md`** (branch
-`v9.0-edicao-suprema`). A V8.0 está em `docs/spec/v8.0.md`.
+Especificações de cada versão em `docs/spec/`. A atual é a V9.0, em `docs/spec/v9.0.md` (pedido em
+`v9.0-prompt-claude-code.md`). A V8.0 está em `docs/spec/v8.0.md`.
 A V7 está em `docs/spec/v7.0.md`, a V6 em `docs/spec/v6.0.md`, a V5 em `docs/spec/v5.0.md` e a V4 em
 `docs/spec/v4.0.md` (os pedidos originais são os `*-prompt-claude-code.md`, na mesma pasta).

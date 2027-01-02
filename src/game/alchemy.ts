@@ -1,24 +1,25 @@
 import type { AlchemyJob, GameState } from '../types';
-import { ALCHEMY_RECIPES, ALCHEMY_YIELD } from '../data/alchemy';
+import { ALL_BREWS, ALCHEMY_YIELD } from '../data/alchemy';
 import { ITEMS, type ItemId } from '../data/items';
+import { craftLock, craftMargin, rareRefused } from './craft';
 import { QUALITY_NAME, qualityFromStrikes, type StrikeResult } from './forgeQuality';
 import { addItems, canSpend, scaleBag, spend } from './inventory';
 import { addLog } from './jarvis';
 import { NOTES } from './minigames/rhythm';
 
-export const alchemyRecipe = (id: string) => ALCHEMY_RECIPES.find((r) => r.id === id);
+export const alchemyRecipe = (id: string) => ALL_BREWS.find((r) => r.id === id);
 
 export function brewError(state: GameState, id: ItemId): string | null {
   const r = alchemyRecipe(id);
   if (!r) return 'Receita desconhecida.';
   if (state.alchemy?.job) return 'Os caldeirões já estão ocupados.';
-  return canSpend(state, r.cost) ? null : 'Faltam ingredientes.';
+  return craftLock(state, r.minCraft) ?? (canSpend(state, r.cost) ? null : 'Faltam ingredientes.');
 }
 
 /** Começa um preparo: paga os ingredientes; o alquimista designado faz o resto. */
 export function startBrew(state: GameState, id: ItemId, strikes: StrikeResult[], now = Date.now()): GameState {
-  if (brewError(state, id)) return state;
-  const job: AlchemyJob = { recipeId: id, progress: 0, quality: qualityFromStrikes(strikes, NOTES) };
+  if (brewError(state, id) || rareRefused(state, alchemyRecipe(id)!.minCraft, strikes)) return state;
+  const job: AlchemyJob = { recipeId: id, progress: 0, quality: qualityFromStrikes(strikes, NOTES, craftMargin(state)) };
   const manned = state.heroes.some((h) => h.alive && h.task?.building === 'alchemy');
   const s = { ...spend(state, alchemyRecipe(id)!.cost)!, alchemy: { job } };
   return addLog(s, `Preparo no Laboratório: ${ITEMS[id].name} (${QUALITY_NAME[job.quality]}).${manned ? '' : ' Designe um herói para o Laboratório para começar.'}`, 'info', now);

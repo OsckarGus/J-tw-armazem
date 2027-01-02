@@ -1,3 +1,12 @@
+import { gemCure, type GemCure } from '../game/gemShop';
+import { repairItem, type GearRef } from '../game/durability';
+import { reconcile } from '../game/rivalry';
+import { setSpare } from '../game/forge';
+import type { BattleReport } from '../types';
+import { gainCraft } from '../game/craft';
+import { startSplit } from '../game/flank';
+import { moveToSquad, type SquadNumber } from '../game/squads';
+import { confirmStyle, type StyleStep } from '../game/islandLayout';
 import type { Verdict } from '../types';
 import { judge } from '../game/judgment';
 import { craftPromotionStone, decompose, recall } from '../game/soulStones';
@@ -36,7 +45,8 @@ import { duel } from '../game/plaza';
 import { deliverRequest } from '../game/requests';
 import { bribeFairy } from '../game/fairy';
 import { buyOffer } from '../game/merchant';
-import { useElixir } from '../game/sanity';
+import { useElixir, type ElixirId } from '../game/sanity';
+import { announcePanic, calmText } from '../game/panic';
 import { usePower } from '../game/powers';
 import type { StrikeResult } from '../game/forgeQuality';
 import { createInitialState } from '../game/state';
@@ -53,8 +63,9 @@ export type Action =
   | { type: 'SUMMON'; source: SummonSource; hero: Hero }
   /** `ms` em tempo de Lobby. */
   | { type: 'ASSIGN'; heroId: string; building: BuildingId; ms: number }
-  | { type: 'CANCEL_TASK' | 'USE_TOME' | 'FEED' | 'USE_ELIXIR'; heroId: string }
-  | { type: 'START_EXPEDITION'; floor: number; heroIds: string[]; plan?: BattlePlan }
+  | { type: 'CANCEL_TASK' | 'USE_TOME' | 'FEED'; heroId: string }
+  | { type: 'USE_ELIXIR'; heroId: string; item?: ElixirId }
+  | { type: 'START_EXPEDITION'; floor: number; heroIds: string[]; plan?: BattlePlan; flankIds?: string[] }
   | { type: 'START_DUNGEON'; id: DungeonId; tier: number; heroIds: string[]; plan?: BattlePlan }
   | { type: 'TACTIC_BEGIN'; floor: number; heroIds: string[]; result: TacticResult | null }
   | { type: 'TACTIC_FINISH'; result: TacticResult }
@@ -64,11 +75,14 @@ export type Action =
   | { type: 'EXPEDITION_BATTLE' }
   /** Sem `choice`: encerra o mapa (ou abandona, o que conta como descoberto). */
   | { type: 'INVESTIGATE'; choice: SectorChoice | null }
-  | { type: 'RESOLVE_EXPEDITION'; outcome: ExpeditionResult['outcome']; deadIds: string[]; lowHpIds: string[]; limitBreaks?: LimitBreak[]; clutchIds?: string[] }
+  | { type: 'RESOLVE_EXPEDITION'; outcome: ExpeditionResult['outcome']; deadIds: string[]; lowHpIds: string[]; limitBreaks?: LimitBreak[]; clutchIds?: string[]; report?: BattleReport }
+  | { type: 'REPAIR_ITEM'; piece: GearRef; tonic?: boolean }
+  | { type: 'SET_SPARE'; heroId: string; itemId: string | null }
+  | { type: 'RECONCILE'; a: string; b: string }
   | { type: 'CLEAR_RESULT' }
   | { type: 'START_TRIAL'; heroId: string }
   | { type: 'SYNTHESIZE'; mainId: string; fodderIds: string[]; op: SynthOp; roll: number }
-  | { type: 'FORGE_START'; recipeId: string; forHeroId: string | null; quality: ItemQuality; mythicName?: string }
+  | { type: 'FORGE_START'; recipeId: string; forHeroId: string | null; quality: ItemQuality; mythicName?: string; strikes?: StrikeResult[] }
   | { type: 'FORGE_UPGRADE'; itemId: string; strikes: StrikeResult[] }
   | { type: 'FORGE_CANCEL' }
   | { type: 'EQUIP_ITEM'; heroId: string; itemId: string }
@@ -76,7 +90,8 @@ export type Action =
   | { type: 'UNEQUIP_RELIC'; heroId: string }
   | { type: 'PERSONAL_ADD'; title: string; description: string; pillar: Pillar; difficulty: 1 | 2 | 3 }
   | { type: 'PERSONAL_REMOVE' | 'PERSONAL_COMPLETE'; id: string }
-  | { type: 'SPEND_MASTER_ENERGY' }
+  /** `calmed`: quem saiu do Pânico com esta Ordem, para o registro. */
+  | { type: 'SPEND_MASTER_ENERGY'; calmed?: string[] }
   | { type: 'USE_POWER'; id: PowerId; targetId: string | null }
   | { type: 'SET_DIFFICULTY'; difficulty: Difficulty }
   | { type: 'SET_GRAPHICS'; graphics: GameState['settings']['graphics'] }
@@ -84,10 +99,11 @@ export type Action =
   | { type: 'MASTERY_RESPEC' }
   | { type: 'SET_CAPTAIN'; heroId: string | null }
   | { type: 'BUILD_MONUMENT'; id: MonumentId; quality?: ItemQuality }
+  | { type: 'ISLAND_STYLE'; steps: StyleStep[] }
   | { type: 'EVOLVE_BUILDING'; building: BuildingId; strikes: StrikeResult[] }
   | { type: 'BREW'; id: ItemId; strikes: StrikeResult[] }
   | { type: 'CANCEL_BREW' | 'SERVE_BANQUET' }
-  | { type: 'PREPARE_BANQUET'; strikes: StrikeResult[] }
+  | { type: 'PREPARE_BANQUET'; strikes: StrikeResult[]; master?: boolean }
   | { type: 'CARPENTRY_START'; recipeId: string; forHeroId: string | null; strikes: StrikeResult[] }
   | { type: 'CARPENTRY_CANCEL' | 'MANUAL_CANCEL' }
   | { type: 'MANUAL_START'; boss: ChapterBossKind }
@@ -97,15 +113,20 @@ export type Action =
   | { type: 'RECALL'; heroId: string }
   | { type: 'JUDGE'; verdict: Verdict }
   | { type: 'TOGGLE_SQUAD'; heroId: string }
+  | { type: 'MOVE_SQUAD'; heroId: string; to: SquadNumber | null }
   | { type: 'DUEL'; a: string; b: string }
   | { type: 'DELIVER_REQUEST' | 'BUY_OFFER'; id: string }
+  | { type: 'GEM_CURE'; heroId: string; cure: GemCure }
   | { type: 'BRIBE_FAIRY'; revealId: string | null }
   | { type: 'TUTORIAL'; step: 'next' | 'skip' | 'replay' | 'grid' }
   | { type: 'RESET' };
 
 export function reducer(state: GameState | null, action: Action): GameState | null {
   if (action.type === 'LOAD') return action.state;
-  return state && tutorialTick(apply(state, action));
+  if (!state) return null;
+  const next = apply(state, action);
+  const fights = next.expedition?.phase === 'battle' && (state.expedition?.phase !== 'battle' || state.expedition.startedAt !== next.expedition.startedAt);
+  return tutorialTick(fights ? announcePanic(next, Date.now()) : next);
 }
 
 function apply(state: GameState, action: Exclude<Action, { type: 'LOAD' }>): GameState {
@@ -140,10 +161,11 @@ function apply(state: GameState, action: Exclude<Action, { type: 'LOAD' }>): Gam
     case 'USE_TOME':
       return readTome(state, action.heroId, now);
     case 'USE_ELIXIR':
-      return useElixir(state, action.heroId, now);
+      return useElixir(state, action.heroId, now, action.item);
     case 'FEED':
       return feedHero(state, action.heroId);
     case 'START_EXPEDITION':
+      if (action.flankIds?.length) return startSplit(state, action.floor, action.heroIds, action.flankIds, tacticFor(state, action.floor, action.heroIds), now, action.plan);
       return startExpedition(state, action.floor, action.heroIds, tacticFor(state, action.floor, action.heroIds), now, action.plan);
     case 'START_DUNGEON':
       return startDungeon(state, action.id, action.tier, action.heroIds, now, action.plan);
@@ -162,7 +184,13 @@ function apply(state: GameState, action: Exclude<Action, { type: 'LOAD' }>): Gam
     case 'INVESTIGATE':
       return action.choice ? investigateSector(state, action.choice) : checkTitles(endInvestigation(state, false, now), now);
     case 'RESOLVE_EXPEDITION':
-      return resolveBattle(state, action.outcome, action.deadIds, false, now, action.lowHpIds, action.limitBreaks, action.clutchIds);
+      return resolveBattle(state, action.outcome, action.deadIds, false, now, action.lowHpIds, action.limitBreaks, action.clutchIds, action.report);
+    case 'REPAIR_ITEM':
+      return repairItem(state, action.piece, action.tonic, now);
+    case 'SET_SPARE':
+      return setSpare(state, action.heroId, action.itemId, now);
+    case 'RECONCILE':
+      return reconcile(state, action.a, action.b, now);
     case 'CLEAR_RESULT':
       return { ...state, lastResult: null };
     case 'START_TRIAL':
@@ -170,9 +198,9 @@ function apply(state: GameState, action: Exclude<Action, { type: 'LOAD' }>): Gam
     case 'SYNTHESIZE':
       return synthesize(state, action.mainId, action.fodderIds, action.op, now, action.roll);
     case 'FORGE_START':
-      return startForgeJob(state, action.recipeId, action.forHeroId, action.quality, now, action.mythicName);
+      return gainCraft(state, startForgeJob(state, action.recipeId, action.forHeroId, action.quality, now, action.mythicName, action.strikes), action.strikes, now);
     case 'FORGE_UPGRADE':
-      return upgradeItem(state, action.itemId, action.strikes, now);
+      return gainCraft(state, upgradeItem(state, action.itemId, action.strikes, now), action.strikes, now);
     case 'FORGE_CANCEL':
       return cancelForgeJob(state);
     case 'EQUIP_ITEM':
@@ -188,7 +216,7 @@ function apply(state: GameState, action: Exclude<Action, { type: 'LOAD' }>): Gam
     case 'PERSONAL_COMPLETE':
       return completePersonalMission(state, action.id, now);
     case 'SPEND_MASTER_ENERGY':
-      return spendMasterEnergy(state);
+      return (action.calmed ?? []).reduce((s, name) => addLog(s, calmText(name), 'success', now), spendMasterEnergy(state));
     case 'USE_POWER':
       return usePower(state, action.id, action.targetId, now);
     case 'SET_DIFFICULTY':
@@ -203,18 +231,20 @@ function apply(state: GameState, action: Exclude<Action, { type: 'LOAD' }>): Gam
       return setCaptain(state, action.heroId, now);
     case 'BUILD_MONUMENT':
       return buildMonument(state, action.id, now, action.quality);
+    case 'ISLAND_STYLE':
+      return confirmStyle(state, action.steps);
     case 'EVOLVE_BUILDING':
-      return evolveBuilding(state, action.building, action.strikes, now);
+      return gainCraft(state, evolveBuilding(state, action.building, action.strikes, now), action.strikes, now);
     case 'BREW':
-      return startBrew(state, action.id, action.strikes, now);
+      return gainCraft(state, startBrew(state, action.id, action.strikes, now), action.strikes, now);
     case 'CANCEL_BREW':
       return cancelBrew(state);
     case 'PREPARE_BANQUET':
-      return prepareBanquet(state, action.strikes, now);
+      return gainCraft(state, prepareBanquet(state, action.strikes, now, action.master), action.strikes, now);
     case 'SERVE_BANQUET':
       return serveBanquet(state, now);
     case 'CARPENTRY_START':
-      return startCarpentry(state, action.recipeId, action.forHeroId, action.strikes, now);
+      return gainCraft(state, startCarpentry(state, action.recipeId, action.forHeroId, action.strikes, now), action.strikes, now);
     case 'CARPENTRY_CANCEL':
       return cancelCarpentry(state);
     case 'MANUAL_START':
@@ -230,15 +260,19 @@ function apply(state: GameState, action: Exclude<Action, { type: 'LOAD' }>): Gam
     case 'JUDGE':
       return judge(state, action.verdict, now);
     case 'MAZE_SESSION':
-      return startSession(state, action.strikes, now);
+      return gainCraft(state, startSession(state, action.strikes, now), action.strikes, now);
     case 'TOGGLE_SQUAD':
       return toggleSquad(state, action.heroId, now);
+    case 'MOVE_SQUAD':
+      return moveToSquad(state, action.heroId, action.to, now);
     case 'DUEL':
       return duel(state, action.a, action.b, now);
     case 'DELIVER_REQUEST':
       return deliverRequest(state, action.id, now);
     case 'BUY_OFFER':
       return buyOffer(state, action.id, now);
+    case 'GEM_CURE':
+      return gemCure(state, action.heroId, action.cure, now);
     case 'BRIBE_FAIRY':
       return bribeFairy(state, action.revealId, now);
     case 'TUTORIAL':

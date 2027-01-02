@@ -1,3 +1,6 @@
+import { BLESSING_COST } from '../gemShop';
+import type { IconName } from '../../render/icons';
+import { awardMarks } from '../personalSkill';
 import { withTitleGold } from '../titles';
 import type { GameState, Gift, GiftItem, Hero, Operation, OperationReport, OperationSnapshot } from '../../types';
 import { DIFFICULTIES } from '../../data/difficulty';
@@ -87,11 +90,15 @@ export function heroOperationError(state: GameState, hero: Hero): string | null 
   return null;
 }
 
+/** As Fendas do Sistema não ocupam vaga. */
+export const openOperations = (state: GameState) => state.operations.active.filter((o) => !o.forced).length;
+
 /** Motivo pelo qual a operação não pode começar, ou null. */
 export function operationError(state: GameState, templateId: string, heroIds: string[], now = Date.now()): string | null {
   const t = operationById(templateId);
   if (!t) return 'Operação desconhecida.';
-  if (state.operations.active.length >= MAX_ACTIVE_OPERATIONS) return `No máximo ${MAX_ACTIVE_OPERATIONS} operações ao mesmo tempo.`;
+  if (t.forced) return 'Só o Sistema abre uma Fenda.';
+  if (openOperations(state) >= MAX_ACTIVE_OPERATIONS) return `No máximo ${MAX_ACTIVE_OPERATIONS} operações ao mesmo tempo.`;
   if (new Set(heroIds).size !== heroIds.length) return 'Herói repetido.';
   if (heroIds.length < t.minHeroes || heroIds.length > t.maxHeroes) {
     return t.solo ? 'A Provação é para exatamente 1 herói.' : `Escolha de ${t.minHeroes} a ${t.maxHeroes} heróis.`;
@@ -104,7 +111,7 @@ export function operationError(state: GameState, templateId: string, heroIds: st
   }
   if (t.home) {
     const h = state.heroes.find((x) => x.id === heroIds[0])!;
-    return h.homeWorld === t.home ? homeError(h, now) : 'Este não é o mundo natal de quem lidera o resgate.';
+    return h.homeWorld === t.home ? homeError(h, now) : 'Este não é o mundo natal de quem lidera a missão.';
   }
   return null;
 }
@@ -153,8 +160,9 @@ function combatDamage(op: Operation, t: OperationTemplate, alive: OperationSnaps
  * uma Ração ou Poção enviada nesse intervalo o salva.
  */
 export function operationTimeline(op: Operation, until: number): OpEvent[] {
-  const t = operationById(op.templateId);
-  if (!t) return [];
+  const base = operationById(op.templateId);
+  if (!base) return [];
+  const t = op.power === undefined ? base : { ...base, power: op.power };
   const hp: Record<string, number> = Object.fromEntries(op.snapshot.map((h) => [h.heroId, 1]));
   const nameOf = (id: string) => op.snapshot.find((h) => h.heroId === id)?.name ?? '?';
   const alive = () => op.snapshot.filter((h) => hp[h.heroId] > 0);
@@ -180,11 +188,12 @@ export function operationTimeline(op: Operation, until: number): OpEvent[] {
       if (g.item === 'pergaminho') {
         guardUntil = g.at + SCROLL_BLOCKS * BLOCK_MS;
         push(g.at, 'suprimento', 'Um pergaminho se abre no ar e cobre o grupo com um escudo azul (−40% de dano por 1 hora).', undefined, g.item);
-      } else if (g.item === 'pocao') {
+      } else if (g.item === 'pocao' || g.item === 'bencao_mestre') {
         const target = up.find((h) => h.heroId === g.targetId);
         if (!target) continue;
-        heal(target.heroId, POTION_HEAL);
-        push(g.at, 'suprimento', `Um frasco vermelho desce até ${target.name} (+60% de vida).`, target.heroId, g.item);
+        const bless = g.item === 'bencao_mestre';
+        heal(target.heroId, bless ? 1 : POTION_HEAL);
+        push(g.at, 'suprimento', bless ? `Uma luz dourada cobre ${target.name}: a Bênção do Mestre fecha todas as feridas.` : `Um frasco vermelho desce até ${target.name} (+60% de vida).`, target.heroId, g.item);
       } else {
         for (const h of up) heal(h.heroId, RATION_HEAL);
         push(g.at, 'suprimento', 'Um caixote do Mestre caiu do céu: curativos e comida quente (+35% de vida).');
@@ -257,9 +266,12 @@ export function operationPower(snapshot: OperationSnapshot[]): number {
   return Math.round((mean * Math.pow(p.length, 0.35)) / 4);
 }
 
+/** Quanto cada dificuldade pede a mais de poder. */
+export const OPERATION_RISK = { normal: 1, pesadelo: 1.3, inferno: 1.7 };
+
 /** Poder que costuma trazer todos de volta: ameaça base, mais o desgaste das horas e a dificuldade. */
 export function recommendedPower(t: OperationTemplate, difficulty: Operation['difficulty']): number {
-  return Math.round(t.power * { 2: 1, 4: 1.2, 8: 1.45, 12: 1.5 }[t.hours] * { normal: 1, pesadelo: 1.3, inferno: 1.7 }[difficulty] * (t.weights.elite ? 1.2 : 1));
+  return Math.round(t.power * { 1: 1, 2: 1, 4: 1.2, 8: 1.45, 12: 1.5 }[t.hours] * OPERATION_RISK[difficulty] * (t.weights.elite ? 1.2 : 1));
 }
 
 /** Chance (0 a 1) de todos voltarem vivos: roda a linha do tempo real com 10 sementes, como a previsão da Torre. */
@@ -274,12 +286,23 @@ export function successChance(op: Operation): number {
 
 // ---------------------------------------------------------------- presentes
 
+/** Nome, ícone e se vai para um herói só. */
+export const GIFT_LOOK: Record<GiftItem, { name: string; icon: IconName; color: string; single: boolean }> = {
+  racao: { ...ITEMS.racao, single: false },
+  pocao: { ...ITEMS.pocao, single: true },
+  pergaminho: { ...ITEMS.pergaminho, single: false },
+  elixir_sanidade: { ...ITEMS.elixir_sanidade, single: true },
+  bencao_mestre: { name: 'Bênção do Mestre', icon: 'spark', color: '#fde68a', single: true },
+};
+
 /** Motivo pelo qual o presente não pode ser enviado, ou null. */
 export function giftError(state: GameState, opId: string, item: GiftItem, targetId: string | null, now: number): string | null {
   const op = state.operations.active.find((o) => o.id === opId);
   if (!op || now < op.startedAt || now >= op.endsAt) return 'A operação não está em andamento.';
   if (op.gifts.length >= MAX_GIFTS) return `Limite de ${MAX_GIFTS} presentes por operação.`;
-  if (itemCount(state, item) < 1) return `Falta ${ITEMS[item].name} no inventário.`;
+  if (item === 'bencao_mestre') {
+    if (state.currency.gems < BLESSING_COST) return `Faltam Gemas (${BLESSING_COST}).`;
+  } else if (itemCount(state, item) < 1) return `Falta ${ITEMS[item].name} no inventário.`;
   const hp = operationHp(op, now);
   const up = op.heroIds.filter((id) => hp[id] > 0);
   if (!up.length) return 'Não há mais ninguém para receber.';
@@ -290,20 +313,20 @@ export function giftError(state: GameState, opId: string, item: GiftItem, target
     return targetId && up.includes(targetId) && !sane(targetId) ? null : 'Escolha um herói abalado.';
   }
   if (up.every((id) => hp[id] >= 1)) return 'Ninguém está ferido agora.';
-  if (item === 'pocao' && !(targetId && up.includes(targetId) && hp[targetId] < 1)) return 'Escolha um herói ferido.';
+  if ((item === 'pocao' || item === 'bencao_mestre') && !(targetId && up.includes(targetId) && hp[targetId] < 1)) return 'Escolha um herói ferido.';
   return null;
 }
 
-/** Envia 1 item do inventário para a operação. */
+/** Envia 1 item do inventário, ou a Bênção paga em Gemas, para a operação. */
 export function sendGift(state: GameState, opId: string, item: GiftItem, targetId: string | null = null, now = Date.now()): GameState {
   if (giftError(state, opId, item, targetId, now)) return state;
-  const gift: Gift = { at: now, item, targetId: item === 'pocao' || item === 'elixir_sanidade' ? targetId : null };
+  const gift: Gift = { at: now, item, targetId: GIFT_LOOK[item].single ? targetId : null };
   let s: GameState = {
-    ...spend(state, { [item]: 1 })!,
+    ...spend(state, item === 'bencao_mestre' ? { gems: BLESSING_COST } : { [item]: 1 })!,
     operations: { ...state.operations, active: state.operations.active.map((o) => (o.id === opId ? { ...o, gifts: [...o.gifts, gift] } : o)) },
   };
   if (item === 'elixir_sanidade') s = affectSanity(s, targetId!, SANITY.elixir, now);
-  return addLog(s, `${ITEMS[item].name}: presente enviado para a operação.`, 'success', now);
+  return addLog(s, `${GIFT_LOOK[item].name}: presente enviado para a operação.`, 'success', now);
 }
 
 // ---------------------------------------------------------------- desfecho
@@ -335,6 +358,7 @@ function resolveOne(state: GameState, op: Operation): GameState {
     operations: { active, reports: [...state.operations.reports, report].slice(-MAX_REPORTS) },
   };
   s = killHeroes(s, deadIds, { floor: Math.min(50, state.tower.unlocked), name: operationPlace(t), witnessIds: survivorIds }, at);
+  if (op.forced) s = awardMarks(s, survivorIds, 'voltou de uma Fenda', at);
   if (home) s = finishHomecoming(s, home, at);
   return survivorIds.length
     ? addLog(s, `${t.name} concluída: ${survivorIds.length} de ${op.heroIds.length} ${survivorIds.length > 1 ? 'voltaram' : 'voltou'}. +${r.gold} Ouro, ${bagText(r.items)}, +${r.xp} XP.`, 'success', at)

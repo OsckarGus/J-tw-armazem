@@ -33,6 +33,7 @@ export const ICONS = {
   moon: ['..XXX...', '.XXX....', 'XXX.....', 'XXX.....', 'XXX....X', 'XXXX..XX', '.XXXXXX.', '..XXXX..'],
   wind: ['...XX...', '..X..X..', '.....X..', 'XXXXX...', '........', 'XXXXXX..', '......X.', '....XX..'],
   fog: ['.XXXXX..', '........', 'XXXXXXX.', '........', '..XXXXXX', '........', 'XXXXX...', '........'],
+  warn: ['...XX...', '..XXXX..', '..XYYX..', '.XXYYXX.', '.XXYYXX.', 'XXXXXXXX', 'XXXYYXXX', 'XXXXXXXX'],
   skull: ['.XXXXXX.', 'XXXXXXXX', 'XYYXXYYX', 'XYYXXYYX', 'XXXXXXXX', '.XXYYXX.', '.XXXXXX.', '.X.XX.X.'],
   boot: ['..XXX...', '..XXX...', '..XXX...', '..XXX...', '..XXXX..', '.XXXXXXX', '.XXXXXXX', '.YYYYYYY'],
   fire: ['...X....', '...XX...', '..XXX.X.', '.XXXXXX.', '.XXYYXX.', 'XXYYYYXX', '.XYYYYX.', '..XXXX..'],

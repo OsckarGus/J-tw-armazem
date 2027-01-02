@@ -1,3 +1,5 @@
+import { personalMods } from './personalSkill';
+import { isBroken } from './durability';
 import { MYTHIC_PASSIVES } from '../data/mythic';
 import { heroTitle } from '../data/titles';
 import type { Appearance, Hero, HeroClass, Rarity, StatMods, Stats, TraitId } from '../types';
@@ -7,12 +9,21 @@ import { POTENTIAL } from '../data/potential';
 import { LIBRARY_SPELLS, SKILLS } from '../data/skills';
 import type { AwayReason } from './availability';
 import { homeWorldOf } from './potential';
-import { pick, randRange, type Rng } from './rng';
+import { hashString, pick, randRange, type Rng } from './rng';
+import { techniqueBonus } from './technique';
+import { SUMMON_QUOTES } from '../data/quotes';
 
 /** Teto de nível da estrela (1★ 10 … 7★ 80). Para subir, promova a estrela na Síntese. */
 export const baseLevelCap = (rarity: number) => LEVEL_CAP_BY_RARITY[Math.max(1, Math.min(7, rarity)) as Rarity];
-/** Teto do herói: o da estrela mais o bônus do Potencial. */
-export const heroLevelCap = (h: Pick<Hero, 'rarity' | 'potential' | 'awakened'>) => (h.awakened ? maxLevelCap(h) : promoteLevel(h));
+/** Todo 7★ para aqui até completar a História Pessoal, qualquer que seja o Potencial (V9.0). */
+export const SEALED_LEVEL = 80;
+const sealable = (h: Pick<Hero, 'rarity' | 'awakened'>) => h.rarity === 7 && !h.awakened;
+/** Teto do herói: o da estrela mais o bônus do Potencial; 80 para 7★ e 100 para Despertos. */
+export const heroLevelCap = (h: Pick<Hero, 'rarity' | 'potential' | 'awakened'>) => (h.awakened ? maxLevelCap(h) : sealable(h) ? SEALED_LEVEL : promoteLevel(h));
+/** O teto que fica gravado: nunca abaixo do nível já alcançado, e 7★ sem Despertar não guarda teto maior que 80. */
+export const keptLevelCap = (h: Pick<Hero, 'rarity' | 'potential' | 'awakened' | 'level'>, old = 0) => Math.max(heroLevelCap(h), h.level, sealable(h) ? 0 : old);
+/** Parado no selo do Nv.80, à espera da História Pessoal. */
+export const isSealed = (h: Pick<Hero, 'rarity' | 'awakened' | 'level'>) => sealable(h) && h.level >= SEALED_LEVEL;
 /** Nível que libera a promoção: o teto da estrela, mesmo para quem despertou. */
 export const promoteLevel = (h: Pick<Hero, 'rarity' | 'potential'>) => baseLevelCap(h.rarity) + POTENTIAL[h.potential].capBonus;
 /** Teto absoluto: 100 para Despertos, 80 para os outros (o Potencial ainda soma ao teto da estrela). */
@@ -152,8 +163,9 @@ export function heroMods(hero: Hero): StatMods {
   };
   if (hero.marks?.some((m) => m.kind === 'trauma')) add({ atk: -0.1 });
   for (const id of hero.hiddenPassives ?? []) add(HIDDEN_PASSIVES[id]?.mods);
-  for (const item of [hero.equipment.weapon, hero.equipment.armor]) for (const id of item.passives ?? []) add(MYTHIC_PASSIVES[id]?.mods);
+  for (const item of [hero.equipment.weapon, hero.equipment.armor]) for (const id of isBroken(item) ? [] : item.passives ?? []) add(MYTHIC_PASSIVES[id]?.mods);
   add(heroTitle(hero)?.mods);
+  add(personalMods(hero));
   return out;
 }
 
@@ -166,7 +178,7 @@ export function effectiveStats(hero: Hero): Stats {
   // Despertar de Sobrevivência: só os atributos base
   if (hero.marks?.some((m) => m.kind === 'despertar')) for (const k of Object.keys(s) as (keyof Stats)[]) s[k] *= 1.1;
   for (const item of [hero.equipment.weapon, hero.equipment.armor, hero.equipment.relic]) {
-    if (!item) continue;
+    if (!item || ('durability' in item && isBroken(item))) continue;
     for (const [k, v] of Object.entries(item.bonus)) s[k as keyof Stats] += v ?? 0;
   }
   const { crit: _crit, ...mods } = heroMods(hero);
@@ -174,9 +186,30 @@ export function effectiveStats(hero: Hero): Stats {
   s.hp = Math.round(s.hp * traitMult(hero, 'hp'));
   s.atk *= traitMult(hero, 'atk');
   s.def *= traitMult(hero, 'def');
+  s[hero.heroClass === 'mago' ? 'int' : 'atk'] *= 1 + techniqueBonus(hero);
   if (hero.awakened) for (const k of Object.keys(s) as (keyof Stats)[]) s[k] *= 1 + AWAKENED_BONUS;
   return s;
 }
+
+/** Atributos de classe ganhos por nível: estrelas altas crescem mais (7★ = 2,2× de um 1★), e o Potencial pesa. */
+function growthOf(hero: Hero): Stats {
+  const mult = (1 + (hero.rarity - 1) * 0.2) * POTENTIAL[hero.potential ?? 'D'].growth;
+  const g = { ...CLASS_INFO[hero.heroClass].growth };
+  for (const k of Object.keys(g) as (keyof Stats)[]) g[k] *= mult;
+  return g;
+}
+
+/** Atributos finais que o herói teria no teto de nível de hoje (80 para 7★ sem Despertar, 100 para Despertos). */
+export function statCeiling(hero: Hero): Stats {
+  const left = Math.max(0, keptLevelCap(hero, hero.levelCap) - hero.level);
+  const g = growthOf(hero);
+  const stats = { ...hero.stats };
+  for (const k of Object.keys(stats) as (keyof Stats)[]) stats[k] += g[k] * left;
+  return effectiveStats({ ...hero, stats });
+}
+
+/** Frase que o herói diz ao ser invocado: sempre a mesma, pelo id. */
+export const summonQuote = (h: Pick<Hero, 'id' | 'heroClass'>) => SUMMON_QUOTES[h.heroClass][hashString(`frase:${h.id}`) % SUMMON_QUOTES[h.heroClass].length];
 
 /** PWR mostrado nas listas. */
 export const heroPower = (h: Hero) => {
@@ -190,9 +223,7 @@ export const heroXpToNext = (level: number) => Math.round(40 * Math.pow(level, 1
 export function gainHeroXp(hero: Hero, xp: number): { hero: Hero; levels: number } {
   let { level, xp: cur } = hero;
   const stats = { ...hero.stats };
-  const growth = CLASS_INFO[hero.heroClass].growth;
-  // Estrelas altas crescem mais por nível (7★ = 2,2x de um 1★).
-  const rMult = (1 + (hero.rarity - 1) * 0.2) * POTENTIAL[hero.potential ?? 'D'].growth;
+  const growth = growthOf(hero);
   let levels = 0;
   cur += xp;
   const cap = hero.levelCap ?? maxLevelCap(hero);
@@ -200,7 +231,7 @@ export function gainHeroXp(hero: Hero, xp: number): { hero: Hero; levels: number
     cur -= heroXpToNext(level);
     level++;
     levels++;
-    for (const k of Object.keys(stats) as (keyof Stats)[]) stats[k] += growth[k] * rMult;
+    for (const k of Object.keys(stats) as (keyof Stats)[]) stats[k] += growth[k];
   }
   // No teto, o XP excedente é descartado (barra cheia) até a Síntese elevar o limite.
   if (level >= cap) cur = Math.min(cur, heroXpToNext(level) - 1);

@@ -19,6 +19,10 @@ export class WaterLayer {
   private high: Uint8Array;
   private acc = 1;
   private noise: Float32Array;
+  /** Só as células com água: a terra nunca muda. */
+  private wet: Int32Array;
+  /** Qualidade Baixa: metade dos quadros e sem a faixa de brilho. */
+  low = false;
 
   constructor() {
     this.canvas = document.createElement('canvas');
@@ -33,23 +37,24 @@ export class WaterLayer {
     this.riverImg = this.riverCtx.createImageData(GW, GH);
     const ground = getIslandMap().ground;
     this.high = Uint8Array.from(ground, (g, i) => (g >= Ground.River && heightAt((i % GW) * CELL + 1, ((i / GW) | 0) * CELL + 1) > 0 ? 1 : 0));
+    this.wet = Int32Array.from([...ground.keys()].filter((i) => !isLand(ground[i]) || ground[i] === Ground.Bridge));
     const rng = mulberry32(5);
     this.noise = Float32Array.from({ length: GW * GH }, () => rng());
   }
 
+  /** Tom da água no tema da Ilha. */
+  tint: [number, number, number] = [1, 1, 1];
+
   update(dt: number, t: number) {
+    const [kr, kg, kb] = this.tint;
     this.acc += dt;
-    if (this.acc < 0.08) return;
+    if (this.acc < (this.low ? 0.18 : 0.08)) return;
     this.acc = 0;
     const m = getIslandMap();
     const sea = this.img.data;
-    for (let i = 0; i < GW * GH; i++) {
+    for (const i of this.wet) {
       const p = i * 4;
       const d = this.high[i] ? this.riverImg.data : sea;
-      if (isLand(m.ground[i]) && m.ground[i] !== Ground.Bridge) {
-        d[p + 3] = 0;
-        continue;
-      }
       const dist = m.shoreDist[i];
       const nz = this.noise[i];
       if (m.ground[i] >= Ground.River) {
@@ -58,9 +63,9 @@ export class WaterLayer {
         const gy = (i / GW) | 0;
         const flow = Math.sin(gy * 0.9 - t * 7 + Math.sin(gx * 2.3) * 1.6);
         const k = flow > 0.88 ? 90 : flow > 0.4 ? 22 : 0;
-        d[p] = 58 + k;
-        d[p + 1] = 142 + k * 0.8;
-        d[p + 2] = 204 + k * 0.5;
+        d[p] = (58 + k) * kr;
+        d[p + 1] = (142 + k * 0.8) * kg;
+        d[p + 2] = (204 + k * 0.5) * kb;
         d[p + 3] = 255;
         continue;
       }
@@ -78,13 +83,18 @@ export class WaterLayer {
         const k = wave > 0.92 ? 12 : 0;
         r = 30 + k; g = 82 + k; b = 150 + k;
       }
+      // faixa de sol (ou de lua) que passeia pelo mar
+      const gleam = this.low || nz < 0.72 ? 0 : Math.sin((i % GW) * 0.045 - ((i / GW) | 0) * 0.03 - t * 0.35);
+      if (gleam > 0.82 && nz > 0.9 - (gleam - 0.82)) {
+        r += 46; g += 46; b += 40;
+      }
       // brilhos
       if (nz > 0.9985 && Math.sin(t * 3 + nz * 1000) > 0.7) {
         r = 235; g = 245; b = 255;
       }
-      d[p] = r;
-      d[p + 1] = g;
-      d[p + 2] = b;
+      d[p] = r * kr;
+      d[p + 1] = g * kg;
+      d[p + 2] = b * kb;
       d[p + 3] = 255;
     }
     this.ctx.putImageData(this.img, 0, 0);

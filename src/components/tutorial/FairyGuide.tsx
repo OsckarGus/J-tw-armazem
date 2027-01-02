@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { TUTORIAL, TUTORIAL_STEPS } from '../../data/tutorial';
+import { TUTORIAL, TUTORIAL_STEPS, stepText } from '../../data/tutorial';
 import { canAdvance } from '../../game/tutorial';
 import { drawFairyBody } from '../../render/iso/fairy';
+import { OrnateFrame } from '../ui/OrnateFrame';
 import { useGame } from '../../store/GameProvider';
 import { useUI } from '../../store/UIContext';
 
@@ -64,22 +65,23 @@ export function FairyGuide() {
   const box = useTarget(here ? info.target : TAB_TARGET[info.tab]);
   const at = TUTORIAL_STEPS.indexOf(t.step);
   const last = t.step === 'fim';
+  const newest = state.heroes.filter((h) => h.alive).at(-1);
   return (
     <>
       {box && <div aria-hidden className={`pointer-events-none fixed rounded-xl border-2 border-emerald-300 shadow-[0_0_14px_#34d399] motion-safe:animate-pulse ${here ? 'z-20' : 'z-30'}`} style={{ left: box.x - 4, top: box.y - 4, width: box.w + 8, height: box.h + 8 }} />}
-      <section role="status" aria-label="Tutorial da Isel" className="fixed inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 rounded-xl border border-emerald-500/50 bg-ink-900 p-3 shadow-2xl sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-96">
+      <OrnateFrame tone="jade" role="status" aria-label="Tutorial da Isel" className="fixed inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 p-3.5 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-96">
         <div className="flex gap-3">
           <IselPortrait />
           <div className="min-w-0">
             <div className="flex items-baseline gap-2"><span className="font-semibold text-emerald-200">Isel</span><span className="font-mono text-[11px] text-slate-400">{at + 1}/{TUTORIAL_STEPS.length}</span></div>
-            <p className="text-sm text-slate-200">{info.text}</p>
+            <p className="text-sm text-slate-200">{stepText(t.step, newest?.equipment.weapon.name)}</p>
           </div>
         </div>
         <div className="mt-2 flex items-center justify-end gap-2">
-          {!last && <button className="px-2 py-1 text-xs text-slate-400 hover:text-slate-200" onClick={() => dispatch({ type: 'TUTORIAL', step: 'skip' })}>Pular tutorial</button>}
+          {!last && <button className="min-h-10 px-2 text-xs text-slate-400 hover:text-slate-200" onClick={() => dispatch({ type: 'TUTORIAL', step: 'skip' })}>Pular tutorial</button>}
           {canAdvance(t) && <button className="btn btn-primary" onClick={() => dispatch({ type: 'TUTORIAL', step: 'next' })}>{last ? 'Encerrar' : t.step === 'lobby' && !t.replay ? 'Entendi' : 'Próximo'}</button>}
         </div>
-      </section>
+      </OrnateFrame>
     </>
   );
 }

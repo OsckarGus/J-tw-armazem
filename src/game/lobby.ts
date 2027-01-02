@@ -1,3 +1,5 @@
+import { RIVALRY, addRivalry } from './rivalry';
+import { leaveSquads } from './squads';
 import type { GameState, Hero, ItemQuality, LobbyRank, LobbyState, MemorialEntry, MonumentId } from '../types';
 import { LOBBY_RANKS, MONUMENTS, MONUMENT_FAITH, RANK_ORDER, monumentById } from '../data/monuments';
 import { heldReason, onIsland } from './availability';
@@ -29,7 +31,7 @@ export const initialLobby = (): LobbyState => ({
   requests: [], requestsDay: null,
   fairy: { day: '', hintsUsed: [] },
   merchant: { day: '', bought: [] },
-  squad: [],
+  squad: [], squad2: [], squad3: [],
   judgments: [],
 });
 
@@ -52,15 +54,15 @@ export function addRankPoints(state: GameState, delta: number, now: number): Gam
   const reached = rankOf(rankPoints);
   const s = { ...state, lobby: { ...state.lobby, rankPoints } };
   if (rankAtLeast(s.lobby.rank, reached)) return s;
-  const up = addLog({ ...s, lobby: { ...s.lobby, rank: reached } }, `O Lobby subiu para a Patente ${reached}! Novas vagas e ofertas liberadas.`, 'success', now);
+  const up = addLog({ ...s, lobby: { ...s.lobby, rank: reached } }, `A Ilha subiu para a Patente ${reached}! Novas vagas e ofertas liberadas.`, 'success', now);
   const cap = up.lobby.captain.heroId;
-  return cap ? addFeatTo(up, [cap], { at: now, kind: 'patente', text: `Liderou o Lobby até a Patente ${reached}.` }) : up;
+  return cap ? addFeatTo(up, [cap], { at: now, kind: 'patente', text: `Liderou a Ilha até a Patente ${reached}.` }) : up;
 }
 
 /** Cada morte (Torre, Operação ou Prova) pesa na Fé e na patente. */
 export function mournLobby(state: GameState, deadIds: string[], now: number): GameState {
   let s = addRankPoints(addFaith(state, FAITH.death * deadIds.length), RANK_POINTS.death * deadIds.length, now);
-  if (s.lobby.squad.some((id) => deadIds.includes(id))) s = { ...s, lobby: { ...s.lobby, squad: s.lobby.squad.filter((id) => !deadIds.includes(id)) } };
+  s = { ...s, lobby: leaveSquads(s.lobby, deadIds) };
   if (s.lobby.captain.heroId && deadIds.includes(s.lobby.captain.heroId)) {
     s = addLog({ ...s, lobby: { ...s.lobby, captain: { heroId: null, proven: false, wins: 0 } } }, 'O Capitão de Campo caiu. O posto está vago.', 'danger', now);
   }
@@ -87,7 +89,9 @@ export function setCaptain(state: GameState, heroId: string | null, now = Date.n
   if (state.expedition || heroId === state.lobby.captain.heroId) return state;
   const h = state.heroes.find((x) => x.id === heroId && x.alive);
   if ((heroId && !h) || (h && heldReason(state, h))) return state;
-  const s = { ...state, lobby: { ...state.lobby, captain: { heroId, proven: false, wins: 0 } } };
+  const old = state.lobby.captain.heroId;
+  let s: GameState = { ...state, lobby: { ...state.lobby, captain: { heroId, proven: false, wins: 0 } } };
+  if (old && h) s = addRivalry(s, old, h.id, RIVALRY.captain, now);
   return addLog(s, h ? `${h.name} é o novo Capitão de Campo.` : 'O posto de Capitão ficou vago.', 'info', now);
 }
 

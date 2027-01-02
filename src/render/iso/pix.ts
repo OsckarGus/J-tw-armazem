@@ -32,7 +32,11 @@ export function grain(x: number, y: number, seed = 0): number {
 }
 
 /** Cor do texel (u, v), ou 0 para transparente. */
-export type Shader = (u: number, v: number) => number;
+export interface Shader {
+  (u: number, v: number): number;
+  /** Cor já pronta: o material do tema não mexe nela. */
+  raw?: boolean;
+}
 
 /** Tons do escuro ao claro, para volumes arredondados. */
 export type Ramp = readonly string[];

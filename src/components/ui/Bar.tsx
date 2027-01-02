@@ -2,7 +2,7 @@ interface Props {
   value: number;
   max: number;
   color: string;
-  label?: string;
+  label?: React.ReactNode;
   showText?: boolean;
   className?: string;
 }

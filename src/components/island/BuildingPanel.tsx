@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import type { BuildingId } from '../../types';
-import { ALCHEMY_RECIPES, ALCHEMY_YIELD } from '../../data/alchemy';
+import { ALL_BREWS, ALCHEMY_YIELD } from '../../data/alchemy';
 import { ITEMS, type ItemId } from '../../data/items';
 import { alchemyRecipe, brewError } from '../../game/alchemy';
-import { BANQUET_RATIONS, BANQUET_SATIETY, banquetSanity, bestBanquet } from '../../game/buildings';
+import { craftLock } from '../../game/craft';
+import { Icon } from '../ui/Icon';
+import { MASTER_BANQUET, BANQUET_RATIONS, BANQUET_SATIETY, banquetSanity, bestBanquet } from '../../game/buildings';
 import { QUALITY_COLOR, QUALITY_NAME } from '../../game/forgeQuality';
 import { itemCount } from '../../game/inventory';
 import { BUILDING_INFO, buildingLevel } from '../../game/simulation';
@@ -47,19 +49,22 @@ export function BuildingPanel({ building, onClose }: { building: BuildingId; onC
 
 function Banquet() {
   const { state, dispatch } = useGame();
-  const [cooking, setCooking] = useState(false);
+  const [cooking, setCooking] = useState<'comum' | 'mestre' | null>(null);
   const rations = itemCount(state, 'racao');
-  const stored = itemCount(state, 'banquete');
+  const feasts = state.island.masterBanquets?.length ?? 0;
+  const stored = feasts + itemCount(state, 'banquete');
+  const locked = craftLock(state, MASTER_BANQUET.minCraft);
   const best = bestBanquet(state);
   if (cooking) {
     return (
       <CraftMinigame
-        title="Preparar Banquete"
+        title={cooking === 'mestre' ? 'Banquete do Mestre' : 'Preparar Banquete'}
         game="cozinha"
-        onCancel={() => setCooking(false)}
+        rare={cooking === 'mestre'}
+        onCancel={() => setCooking(null)}
         onDone={(strikes) => {
-          dispatch({ type: 'PREPARE_BANQUET', strikes });
-          setCooking(false);
+          dispatch({ type: 'PREPARE_BANQUET', strikes, ...(cooking === 'mestre' ? { master: true } : {}) });
+          setCooking(null);
         }}
       />
     );
@@ -69,10 +74,11 @@ function Banquet() {
       <h3 className="label mb-1">Banquete</h3>
       <p className="text-xs text-slate-400">Todos na ilha ganham {BANQUET_SATIETY} de saciedade e de {banquetSanity('comum')} a {banquetSanity('lendaria')} de sanidade, conforme a qualidade.</p>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
-        <button className="btn min-h-11 text-sm" disabled={rations < BANQUET_RATIONS} onClick={() => setCooking(true)}><ItemIcon id="racao" /> Preparar ({rations}/{BANQUET_RATIONS} Rações)</button>
+        <button className="btn min-h-11 text-sm" disabled={rations < BANQUET_RATIONS} onClick={() => setCooking('comum')}><ItemIcon id="racao" /> Preparar ({rations}/{BANQUET_RATIONS} Rações)</button>
         <button className="btn btn-gold min-h-11 text-sm" disabled={!best} onClick={() => dispatch({ type: 'SERVE_BANQUET' })}>
-          <ItemIcon id="banquete" /> {best ? <>Servir <span style={{ color: QUALITY_COLOR[best] }}>{QUALITY_NAME[best]}</span> ({stored})</> : 'Nenhum pronto'}
+          <ItemIcon id="banquete" /> {best ? <>Servir {feasts > 0 && 'do Mestre '}<span style={{ color: QUALITY_COLOR[best] }}>{QUALITY_NAME[best]}</span> ({stored})</> : 'Nenhum pronto'}
         </button>
+        <button className="btn min-h-11 text-sm sm:col-span-2" disabled={!!locked || rations < MASTER_BANQUET.rations} title="Além do efeito comum, +5 de Sanidade e +5 de Lealdade para todos na ilha" onClick={() => setCooking('mestre')}><Icon name="crown" /> Banquete do Mestre {locked ? `(Ofício Nv.${MASTER_BANQUET.minCraft})` : `(${rations}/${MASTER_BANQUET.rations} Rações)`}</button>
       </div>
     </section>
   );
@@ -88,6 +94,7 @@ function Alchemy({ manned }: { manned: boolean }) {
       <CraftMinigame
         title={`Preparo: ${ITEMS[brewing].name}`}
         game="alquimia"
+        rare={!!alchemyRecipe(brewing)?.minCraft}
         onCancel={() => setBrewing(null)}
         onDone={(strikes) => {
           dispatch({ type: 'BREW', id: brewing, strikes });
@@ -110,7 +117,7 @@ function Alchemy({ manned }: { manned: boolean }) {
         </div>
       )}
       <ul className="space-y-2">
-        {ALCHEMY_RECIPES.map((r) => {
+        {ALL_BREWS.map((r) => {
           const err = brewError(state, r.id);
           return (
             <li key={r.id} className="flex items-center gap-3 rounded-lg border border-ink-700 bg-ink-900 p-2.5">
@@ -119,7 +126,7 @@ function Alchemy({ manned }: { manned: boolean }) {
                 <div className="text-sm font-semibold">{ITEMS[r.id].name} <span className="text-xs font-normal text-slate-500">você tem {itemCount(state, r.id)}</span></div>
                 <div className="mt-1 flex flex-wrap items-center gap-1 font-mono text-xs"><ItemChips bag={r.cost} /><span className="text-slate-500">{r.work} min de trabalho</span></div>
               </div>
-              <button className="btn min-h-11 shrink-0 text-xs" disabled={!!err} title={err ?? undefined} onClick={() => setBrewing(r.id)}>Preparar</button>
+              <button className="btn min-h-11 shrink-0 text-xs" disabled={!!err} title={err ?? undefined} onClick={() => setBrewing(r.id)}>{craftLock(state, r.minCraft) ? `Ofício Nv.${r.minCraft}` : 'Preparar'}</button>
             </li>
           );
         })}

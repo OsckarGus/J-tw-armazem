@@ -1,5 +1,7 @@
 import type { Appearance, HeroClass } from '../../types';
 import { overlay, set, type Grid } from '../pixel';
+import { spriteHairBack, spriteHairFront, spriteHairOver, spriteHead } from '../face/head';
+import { faceOf } from '../face/traits';
 import { FRAME_COUNT, isForgedLook, type Anim, type FrameSpec } from './heroGrid';
 
 /**
@@ -141,6 +143,25 @@ const ATTACK: Record<HeroClass, [Strike, Strike, Strike, Strike]> = {
   escudeiro: [{ near: [1, 6], far: [-4, 3], angle: -90 }, { near: [10, 4], far: [-5, 5], angle: -90 }, { near: [8, 5], far: [-3, 2], angle: -90 }, { near: [5, 7], far: [-2, 8], angle: -90 }],
 };
 
+/** Postura de cada classe, somada à pose: é ela que dá a silhueta. Só para quem tem rosto próprio. */
+const STANCE: Record<HeroClass, { drop: number; lean: number; near: Pt; far: Pt; feet: Pose['feet']; angle: number }> = {
+  guerreiro: { drop: 1, lean: 0, near: [2, -1], far: [-2, 0], feet: [[6, 0], [-6, 0]], angle: -90 },
+  escudeiro: { drop: 1, lean: 1, near: [-1, -4], far: [-1, 0], feet: [[5, 0], [-7, 0]], angle: -90 },
+  arqueiro: { drop: 0, lean: -1, near: [4, -3], far: [1, -2], feet: [[2, 0], [-2, 0]], angle: -90 },
+  mago: { drop: 0, lean: 0, near: [3, -5], far: [1, -3], feet: [[3, 0], [-3, 0]], angle: -90 },
+  assassino: { drop: 4, lean: 3, near: [-3, -2], far: [0, -2], feet: [[8, 0], [-6, 0]], angle: -62 },
+};
+function stand(p: Pose, cls: HeroClass, anim: Anim): Pose {
+  if (anim !== 'idle' && anim !== 'walk') return p;
+  const s = STANCE[cls];
+  const walk = anim === 'walk';
+  return {
+    ...p, drop: p.drop + Math.round(s.drop * (walk ? 0.6 : 1)), lean: p.lean + s.lean,
+    near: [p.near[0] + s.near[0], p.near[1] + s.near[1]], far: [p.far[0] + s.far[0], p.far[1] + s.far[1]],
+    feet: walk ? p.feet : s.feet, angle: cls === 'assassino' ? s.angle : p.angle,
+  };
+}
+
 function poseOf(cls: HeroClass, anim: Anim, frame: number, calm: boolean): Pose {
   const n = FRAME_COUNT[anim];
   const f = ((frame % n) + n) % n;
@@ -274,30 +295,56 @@ const along = ([hx, hy]: Pt, deg: number) => {
 };
 
 /** Lâmina com fio claro, meio e sulco escuro, ponta fina, guarda e pomo. */
-function blade(g: Grid, hand: Pt, deg: number, len: number, wide: number, m: Metal) {
+function blade(g: Grid, hand: Pt, deg: number, len: number, wide: number, m: Metal, t = -1) {
   const at = along(hand, deg);
+  const sun = t === 4 ? 1.5 : 0;
   if (deg === -90) len = Math.min(len, Math.max(6, hand[1] - 5));
   for (let d = -4; d <= 2; d += 0.5) { const [x, y] = at(d); set(g, Math.round(x), Math.round(y), d < -3 ? m.g : m.k); }
   for (let d = 3; d <= 3 + len; d += 0.4) {
     const w = d > len ? Math.max(0, wide - 1) : wide;
+    const n = Math.round(d);
+    // 0: lascada; 2 e 5: fio ondulado ou serrilhado; 3: runas; 6: cores que correm
+    const bend = t === 2 && wide < 2 ? Math.sin(d * 1.3) * 0.9 : t === 3 && wide < 2 ? (d / len) ** 2 * -2 : t === 4 && wide < 2 ? Math.sin((d / len) * 3) * -2 : 0;
     for (let s = 0; s <= w; s += 0.5) {
-      const [x, y] = at(d, s - w / 2);
-      set(g, Math.round(x), Math.round(y), s < 0.6 && w ? 'e' : s > w - 0.6 && w > 1 ? m.v : m.w);
+      if (t === 0 && s > w - 0.9 && n % 4 === 1) continue;
+      const [x, y] = at(d, s - w / 2 + bend + (t === 5 && s > w - 0.6 && n % 3 === 0 ? 1 : 0));
+      const edge = s < 0.6 && w;
+      const rune = (t === 3 && n % 4 === 2 && !edge) || (t === 6 && n % 3 === 0);
+      set(g, Math.round(x), Math.round(y), rune ? (t === 6 ? m.v : m.g) : edge ? (t === 0 ? m.v : 'e') : s > w - 0.6 && w > 1 ? m.v : m.w);
     }
   }
-  for (let s = -wide - 0.5; s <= wide + 0.5; s += 0.5) { const [x, y] = at(3, s); set(g, Math.round(x), Math.round(y), m.g); }
+  for (let s = -wide - 0.5 - sun; s <= wide + 0.5 + sun; s += 0.5) { const [x, y] = at(3, s); set(g, Math.round(x), Math.round(y), m.g); }
 }
 
-function staff(g: Grid, hand: Pt, deg: number, forged: boolean, m: Metal) {
+/** Ponta de cada cajado inicial, do Torto ao Báculo Prismático (9 de largura). */
+const STAFF_HEAD: string[][] = [
+  ['.........', '...kkk...', '..kw.kk..', '.....kk..', '....wk...', '...kk....', '....k....', '....k....'],
+  ['.........', '..ww.ww..', '.wvwwvw..', '..wgkgw..', '...kgk...', '..wkkk...', '...kk....', '....k....'],
+  ['....e....', '...eww...', '...eww...', '..eewwv..', '..ewwvv..', '.g.wvv.g.', '.gg.v.gg.', '..ggggg..'],
+  ['..g...g..', '.g..e..g.', 'g..eww..g', 'g.eewwv.g', 'g..wwv..g', '.g..v..g.', '..ggggg..', '....g....'],
+  ['g.ggggg.g', '.gvvvvvg.', 'gvwwwwwvg', 'gvwwewwvg', 'gvwwwwwvg', '.gvvvvvg.', '..ggggg..', 'g...g...g'],
+  ['.v..e..v.', '.vv.w.vv.', '..vewwv..', '..eewwv..', '..ewwvv..', '.gvwvvvg.', '..gg.gg..', '...ggg...'],
+  ['....e....', 'g..www..g', '.gewwvvg.', 'eewwwvvvv', '.gwwvvvg.', 'g..vvv..g', '...gvg...', '....g....'],
+];
+
+function staff(g: Grid, hand: Pt, deg: number, forged: boolean, m: Metal, t = -1) {
   const at = along(hand, deg);
   const up = deg > -60 ? 8 : deg < -100 ? 11 : Math.min(19, Math.max(8, hand[1] - 6));
   for (let d = -13; d <= up; d += 0.5) {
     const [x, y] = at(d);
     if (y > FLOOR) continue;
-    set(g, Math.round(x), Math.round(y), m.k);
+    const warp = t === 0 ? Math.round(Math.sin(d * 0.55)) : 0;
+    set(g, Math.round(x) + warp, Math.round(y), m.k);
+    if (t >= 4) set(g, Math.round(x) + 1, Math.round(y), m.v);
     if (d % 6 === 0) set(g, Math.round(x), Math.round(y), 'L');
   }
   const [cx, cy] = at(up + 2).map(Math.round);
+  const head = STAFF_HEAD[t];
+  if (head) {
+    const map: Record<string, string> = { w: m.w, v: m.v, g: m.g, k: m.k, e: 'e' };
+    head.forEach((row, j) => [...row].forEach((c, i) => c !== '.' && set(g, cx - 4 + i, cy - 5 + j, map[c])));
+    return;
+  }
   const r = forged ? 3 : 2.4;
   for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) {
     const d = Math.hypot(x, y);
@@ -307,16 +354,24 @@ function staff(g: Grid, hand: Pt, deg: number, forged: boolean, m: Metal) {
   if (forged) for (const [x, y] of [[-4, -2], [4, -2], [0, -4]]) set(g, cx + x, cy + y, m.g);
 }
 
-function bow(g: Grid, [hx, hy]: Pt, forged: boolean, pull: number, m: Metal) {
-  const h = forged ? 13 : 11;
+function bow(g: Grid, [hx, hy]: Pt, forged: boolean, pull: number, m: Metal, t = -1) {
+  const h = t >= 0 ? [10, 9, 12, 12, 12, 13, 13][t] : forged ? 13 : 11;
   const y0 = Math.min(Math.round(hy), FLOOR - h);
   const x0 = Math.round(hx);
-  const xAt = (y: number) => Math.round(x0 + 1 - 5 * (Math.abs(y) / h) ** 2);
+  const xAt = (y: number) => {
+    const k = Math.abs(y) / h;
+    // galho torto, pontas recurvas, raio em zigue-zague
+    const own = t === 0 ? Math.sin(y * 0.9) * 0.9 : t === 3 || t === 6 ? (k > 0.8 ? (k - 0.8) * 16 : 0) : t === 4 ? (Math.abs(y) % 4 < 2 ? 1 : -0.6) : 0;
+    return Math.round(x0 + 1 - 5 * k ** 2 + own);
+  };
   for (let y = -h; y <= h; y++) {
     const tip = Math.abs(y) >= h - 1;
     set(g, xAt(y), y0 + y, tip ? m.g : m.k);
     if (!tip) set(g, xAt(y) + 1, y0 + y, Math.abs(y) < 3 ? 'L' : forged ? m.w : 'L');
     if (tip) set(g, xAt(y) + 1, y0 + y - Math.sign(y), m.g);
+    // folhas do galho, espinhos do arco sangrento e runas do élfico
+    if ((t === 0 && (y === -6 || y === 5)) || (t === 5 && !tip && Math.abs(y) % 4 === 2)) { set(g, xAt(y) + 2, y0 + y, m.w); set(g, xAt(y) + 3, y0 + y - 1, m.w); }
+    if (t >= 3 && !tip && Math.abs(y) % 5 === 3) set(g, xAt(y), y0 + y, m.g);
   }
   const tx = xAt(h) - 1;
   const back = tx - Math.round(pull * 6);
@@ -328,11 +383,37 @@ function bow(g: Grid, [hx, hy]: Pt, forged: boolean, pull: number, m: Metal) {
   }
 }
 
-function shield(g: Grid, [hx, hy]: Pt, forged: boolean, m: Metal) {
-  const w = forged ? 13 : 11;
-  const h = forged ? 18 : 15;
+/** Escudos iniciais: tábuas, bronze redondo, torre, égide, asas, espinhos e prisma. */
+function startShield(g: Grid, x0: number, y0: number, w: number, h: number, t: number, m: Metal) {
+  const [mx, my] = [(w - 1) / 2, (h - 1) / 2];
+  const round = (y: number) => mx - Math.sqrt(Math.max(0, 1 - ((y - my) / (my + 0.4)) ** 2)) * (mx + 0.3);
+  const kite = (y: number) => Math.max(y === 0 ? 1 : 0, (y - h * 0.55) * 0.85);
+  for (let y = 0; y < h; y++) {
+    const cut = Math.ceil(t === 0 ? 0 : t === 1 ? round(y) : t === 2 ? (y === 0 || y === h - 1 ? 1 : 0) : t === 6 ? Math.max(0, Math.abs(y - my) - 4) : kite(y));
+    for (let x = cut; x < w - cut; x++) {
+      const [dx, dy] = [Math.abs(x - mx), Math.abs(y - h * (t === 1 ? 0.46 : 0.42))];
+      const rim = x === cut || x === w - 1 - cut || y === 0 || y === h - 1;
+      let c = x < w * 0.3 ? 'e' : x > w * 0.68 ? m.v : m.w;
+      if (t === 0) { if (x % 4 === 3) continue; c = (y === 3 || y === h - 4) ? m.g : (x * 5 + y) % 7 === 0 ? m.v : m.w; if (y === 0 && x % 4 === 1) continue; }
+      else if (t === 1) c = rim ? m.g : dx + dy < 2.4 ? 'e' : Math.hypot(dx, dy) > 3.6 && Math.hypot(dx, dy) < 4.6 ? m.v : c;
+      else if (t === 2) c = rim ? m.v : y % 6 === 3 ? m.g : dx < 1 ? m.v : c;
+      else if (t === 3) c = rim ? m.g : dx < 0.6 || (dx + dy > 3 && dx + dy < 4.2) ? m.g : c;
+      else if (t === 4) c = rim ? 'e' : dx + dy < 2.6 ? 'e' : y > 2 && (y + Math.round(dx)) % 4 === 0 ? m.g : c;
+      else if (t === 5) c = rim ? m.v : dx < 0.6 || Math.abs(dy - dx) < 0.7 ? m.g : c;
+      else c = rim ? m.g : [m.w, m.v, m.g, m.k, 'e'][Math.floor((x + y) / 3) % 5];
+      set(g, x0 + x, y0 + y, c);
+    }
+  }
+  if (t === 4) for (const s of [-1, w]) for (let k = 0; k < 4; k++) set(g, x0 + s + (s < 0 ? -(k >> 1) : k >> 1), y0 + 1 + k, 'e');
+  if (t === 5) for (const y of [2, 7]) for (const s of [-1, w]) { set(g, x0 + s, y0 + y, m.g); set(g, x0 + s, y0 + y + 1, m.v); }
+}
+
+function shield(g: Grid, [hx, hy]: Pt, forged: boolean, m: Metal, t = -1) {
+  const w = t >= 0 ? [11, 13, 11, 13, 13, 13, 13][t] : forged ? 13 : 11;
+  const h = t >= 0 ? [14, 13, 19, 17, 17, 18, 17][t] : forged ? 18 : 15;
   const x0 = Math.round(hx - w / 2) + 1;
   const y0 = Math.min(Math.round(hy - h / 2), FLOOR - h);
+  if (t >= 0) return startShield(g, x0, y0, w, h, t, m);
   for (let y = 0; y < h; y++) {
     const cut = Math.max(y === 0 ? 1 : 0, Math.ceil((y - h * 0.58) * 0.85));
     for (let x = cut; x < w - cut; x++) {
@@ -378,10 +459,13 @@ const LIMBS: Record<HeroClass, { sleeve: Tone; fore: Tone; glove: Tone; pants: T
 
 export function buildHeroicGrid(a: Appearance, cls: HeroClass, f: FrameSpec): Grid {
   const g = blank();
-  const p = poseOf(cls, f.anim, f.frame, !!f.calm);
+  const own = f.gear?.id ? faceOf(f.gear.id) : null;
+  const ex = f.gear?.expr ?? 'normal';
+  const t = f.gear?.tier ?? -1;
+  const p = own ? stand(poseOf(cls, f.anim, f.frame, !!f.calm), cls, f.anim) : poseOf(cls, f.anim, f.frame, !!f.calm);
   const m = LIMBS[cls];
   const forged = isForgedLook(cls, f.gear?.weapon);
-  const metal = forged ? FORGED : BASIC;
+  const metal = forged || t >= 0 ? FORGED : BASIC;
   const scars = f.gear?.scars ?? '';
   const cx = 14 + p.shift;
   const top = cx + p.lean;
@@ -395,7 +479,8 @@ export function buildHeroicGrid(a: Appearance, cls: HeroClass, f: FrameSpec): Gr
   cape(g, top, 17 + y, Math.min(FLOOR - 2, 41 + y), p.cape);
   const drawn = f.anim !== 'sit';
   arm(g, farS, farH, [m.sleeve[1], m.sleeve[1], m.sleeve[2]], [m.fore[1], m.fore[1], m.fore[2]], m.glove, !drawn ? undefined : (w) => {
-    if (cls === 'assassino') blade(w, farH, f.anim === 'attack' && f.frame % 4 === 2 ? 0 : p.angle === -90 ? 60 : p.angle, forged ? 9 : 7, 1, metal);
+    // a Faca Cega vem sozinha: a outra mão fica vazia
+    if (cls === 'assassino' && t !== 0) blade(w, farH, f.anim === 'attack' && f.frame % 4 === 2 ? 0 : p.angle === -90 ? 60 : own && p.angle === -62 ? 50 : p.angle, forged ? 9 : 7, 1, metal, t);
     if (cls === 'escudeiro') blade(w, farH, f.anim === 'idle' || f.anim === 'walk' ? 115 : -120, 11, 1, metal);
   });
   leg(g, [cx - 2, hipY], [cx + p.feet[1][0], FLOOR + p.feet[1][1]], [m.pants[1], m.pants[1], m.pants[2]], m.boot);
@@ -423,14 +508,21 @@ export function buildHeroicGrid(a: Appearance, cls: HeroClass, f: FrameSpec): Gr
   // pescoço, cabeça e cabelo
   const hx = Math.round(top - 4);
   const hy = 7 + y;
+  if (own && cls !== 'assassino') {
+    const back = blank();
+    spriteHairBack(back, own, hx, hy, p.cape);
+    if (HAT[cls]) for (let r = 0; r < HAT[cls]!.crop + y; r++) back[r]?.fill('.');
+    stamp(g, back, 'j');
+  }
   const face = blank();
   for (let i = 0; i < 5; i++) { set(face, hx + 3 + i, hy + 10, 's'); set(face, hx + 3 + i, hy + 11, 's'); }
-  overlay(face, HEAD, hy, hx);
-  if (f.blink || f.anim === 'hit') for (const row of [5, 6]) for (let x = 0; x < 10; x++) if ('eE'.includes(HEAD[row][x])) set(face, hx + x, hy + row, row === 5 ? 'S' : 'E');
+  overlay(face, own ? spriteHead(own, ex, !!f.blink || f.anim === 'hit') : HEAD, hy, hx);
+  if (!own && (f.blink || f.anim === 'hit')) for (const row of [5, 6]) for (let x = 0; x < 10; x++) if ('eE'.includes(HEAD[row][x])) set(face, hx + x, hy + row, row === 5 ? 'S' : 'E');
   stamp(g, face, 's');
   const hat = HAT[cls];
   const hair = blank();
   overlay(hair, HAIR[a.hairStyle % 6], hy - 3, hx - 2);
+  if (own) spriteHairFront(hair, own, hx, hy);
   if (hat) for (let r = 0; r < hat.crop + y; r++) hair[r]?.fill('.');
   if (cls === 'assassino') for (const r of hair) r.fill('.');
   stamp(g, hair, 'j');
@@ -438,6 +530,11 @@ export function buildHeroicGrid(a: Appearance, cls: HeroClass, f: FrameSpec): Gr
     const part = blank();
     overlay(part, hat.rows, hat.y + y, hat.x + hx - 10);
     stamp(g, part, cls === 'escudeiro' ? 'V' : 'd');
+  }
+  if (own && cls !== 'assassino') {
+    const over = blank();
+    spriteHairOver(over, own, hx, hy, cls);
+    stamp(g, over, 'j');
   }
 
   // ombreiras: do Guerreiro, do Escudeiro ou da Armadura de Placas
@@ -451,15 +548,15 @@ export function buildHeroicGrid(a: Appearance, cls: HeroClass, f: FrameSpec): Gr
   };
   pauldron(farS[0] - 1);
   arm(g, nearS, nearH, m.sleeve, m.fore, m.glove, !drawn ? undefined : (w) => {
-    if (cls === 'guerreiro') blade(w, nearH, p.angle, forged ? 20 : 17, forged ? 3 : 2, metal);
-    else if (cls === 'mago') staff(w, nearH, p.angle, forged, metal);
-    else if (cls === 'assassino') blade(w, nearH, p.angle === -90 ? -70 : p.angle, forged ? 10 : 8, 1, metal);
-    else if (cls === 'arqueiro') bow(w, nearH, forged, p.pull ?? 0, metal);
+    if (cls === 'guerreiro') blade(w, nearH, p.angle, t >= 0 ? [14, 15, 18, 20, 19, 20, 20][t] : forged ? 20 : 17, t >= 0 ? [2, 2, 2, 4, 3, 3, 3][t] : forged ? 3 : 2, metal, t);
+    else if (cls === 'mago') staff(w, nearH, p.angle, forged, metal, t);
+    else if (cls === 'assassino') blade(w, nearH, p.angle === -90 ? -70 : p.angle, t >= 0 ? [7, 8, 10, 9, 10, 11, 11][t] : forged ? 10 : 8, 1, metal, t);
+    else if (cls === 'arqueiro') bow(w, nearH, forged, p.pull ?? 0, metal, t);
   }, cls === 'arqueiro' ? null : 'd');
   pauldron(nearS[0] - 1);
   if (cls === 'escudeiro' && drawn) {
     const part = blank();
-    shield(part, nearH, forged, metal);
+    shield(part, nearH, forged, metal, t);
     stamp(g, part, 'V');
   }
   if (scars) marks(g, scars, hx, hy, [farS[0] + p.far[0] * 0.4, farS[1] + 5]);

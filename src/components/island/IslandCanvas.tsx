@@ -1,8 +1,8 @@
 import { taskError } from '../../game/simulation';
 import { useEffect, useRef } from 'react';
-import type { BuildingId } from '../../types';
+import type { BuildingId, IslandStyle, PlotId } from '../../types';
 import { useGame } from '../../store/GameProvider';
-import { IslandScene, type IslandSpot } from '../../render/island/IslandScene';
+import { IslandScene, type IslandEdit, type IslandSpot } from '../../render/island/IslandScene';
 import { powerError } from '../../game/powers';
 import type { MasterTool } from './MasterToolbar';
 import { ISO_CANVAS, isoToWorld } from '../../render/iso/projection';
@@ -19,16 +19,20 @@ interface Props {
   /** Fada, barco ou praça tocados. */
   onSpot: (s: IslandSpot) => void;
   onMarchDone: () => void;
+  /** Modo Personalizar Ilha: aparência em teste, seleção e toques. */
+  editing?: { style: IslandStyle; edit: IslandEdit; onPlot: (p: PlotId) => void; onDecor: (spot: string) => void } | null;
 }
 
 const DRAG_THRESHOLD = 6;
 
-export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDone, onSpot, tool, onToolDone }: Props) {
+export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDone, onSpot, tool, onToolDone, editing = null }: Props) {
   const { stateRef, dispatch } = useGame();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<IslandScene | null>(null);
   const cb = useRef({ onHeroClick, onAssign, onBuildingClick, onMarchDone, onSpot });
   cb.current = { onHeroClick, onAssign, onBuildingClick, onMarchDone, onSpot };
+  const editRef = useRef(editing);
+  editRef.current = editing;
   const toolRef = useRef(tool);
   toolRef.current = tool;
 
@@ -43,8 +47,11 @@ export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDo
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       scene.tool = toolRef.current;
-      scene.update(dt, stateRef.current);
-      scene.draw(ctx, stateRef.current);
+      const ed = editRef.current;
+      scene.edit = ed?.edit ?? null;
+      const shown = ed ? { ...stateRef.current, islandStyle: ed.style } : stateRef.current;
+      scene.update(dt, shown);
+      scene.draw(ctx, shown);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -80,6 +87,14 @@ export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDo
     if (!s) return;
     const p = toIso(e);
     s.pointer = { ...p, down: true };
+    const ed = editRef.current;
+    if (ed) {
+      const plot = ed.edit.tab === 'predios' ? s.plotAt(p.x, p.y) : null;
+      const spot = ed.edit.tab === 'enfeites' ? s.decorAt(p.x, p.y) : null;
+      if (plot) ed.onPlot(plot);
+      if (spot) ed.onDecor(spot);
+      return;
+    }
     if (toolRef.current !== 'mao') return usePowerAt(s, p);
     const a = s.agents.hitTest(p.x, p.y);
     press.current = { id: a?.id ?? null, x: p.x, y: p.y, dragging: false };
@@ -92,6 +107,7 @@ export function IslandCanvas({ onHeroClick, onAssign, onBuildingClick, onMarchDo
     const p = toIso(e);
     const pr = press.current;
     s.pointer = { ...p, down: !!pr };
+    if (editRef.current) return;
     if (!pr) {
       const a = s.agents.hitTest(p.x, p.y);
       s.hoverId = a?.id ?? null;

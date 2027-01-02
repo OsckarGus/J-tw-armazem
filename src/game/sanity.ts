@@ -1,3 +1,5 @@
+import { sanityLossMult } from './personalSkill';
+import { ITEMS } from '../data/items';
 import type { GameState, Hero } from '../types';
 import { awayText } from './availability';
 import { addFeat } from './feats';
@@ -24,7 +26,7 @@ export const PANIC_FLEE_HP = 0.5;
 /** Teto de Sanidade: 100, ou 110 com o título Inquebrável. */
 export const sanityMax = (h: Pick<Hero, 'titles'>) => (h.titles?.equipped === 'inquebravel' ? 110 : 100);
 
-export const changeSanity = (h: Hero, delta: number): Hero => ({ ...h, sanity: clamp(h.sanity + delta, 0, sanityMax(h)) });
+export const changeSanity = (h: Hero, delta: number): Hero => ({ ...h, sanity: clamp(h.sanity + (delta < 0 ? delta * sanityLossMult(h) : delta), 0, sanityMax(h)) });
 
 export const sanityState = (h: Pick<Hero, 'sanity'>): 'estavel' | 'abalado' | 'panico' => (h.sanity >= 50 ? 'estavel' : h.sanity >= 25 ? 'abalado' : 'panico');
 
@@ -70,17 +72,21 @@ export function expireMarks(state: GameState, now: number): GameState {
 /** O pânico vale por uma batalha; sair dela vivo conta como crise superada. */
 export const calmDown = (h: Hero): Hero => (h.marks.some((m) => m.kind === 'panico') ? { ...h, marks: h.marks.filter((m) => m.kind !== 'panico'), crises: (h.crises ?? 0) + 1 } : h);
 
-export function elixirError(state: GameState, heroId: string): string | null {
+/** O Elixir Maior (V9.0) vale quase dois. */
+export const ELIXIRS = { elixir_sanidade: SANITY.elixir, elixir_maior: 60 } as const;
+export type ElixirId = keyof typeof ELIXIRS;
+
+export function elixirError(state: GameState, heroId: string, item: ElixirId = 'elixir_sanidade'): string | null {
   const h = state.heroes.find((x) => x.id === heroId);
   if (!h?.alive) return 'Escolha um herói vivo.';
   const away = awayText(state, h);
   if (away) return away;
-  if (itemCount(state, 'elixir_sanidade') < 1) return 'Falta Elixir de Sanidade no inventário.';
+  if (itemCount(state, item) < 1) return `Falta ${ITEMS[item].name} no inventário.`;
   return h.sanity >= 100 ? `${h.name} já está com a mente em paz.` : null;
 }
 
-export function useElixir(state: GameState, heroId: string, now = Date.now()): GameState {
-  if (elixirError(state, heroId)) return state;
-  const s = affectSanity(spend(state, { elixir_sanidade: 1 })!, heroId, SANITY.elixir, now);
-  return addLog(s, `${s.heroes.find((h) => h.id === heroId)!.name} bebeu um Elixir de Sanidade (+${SANITY.elixir}).`, 'success', now);
+export function useElixir(state: GameState, heroId: string, now = Date.now(), item: ElixirId = 'elixir_sanidade'): GameState {
+  if (elixirError(state, heroId, item)) return state;
+  const s = affectSanity(spend(state, { [item]: 1 })!, heroId, ELIXIRS[item], now);
+  return addLog(s, `${s.heroes.find((h) => h.id === heroId)!.name} bebeu um ${ITEMS[item].name} (+${ELIXIRS[item]}).`, 'success', now);
 }

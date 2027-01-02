@@ -1,3 +1,6 @@
+import { craftMargin } from '../../game/craft';
+import { useGame } from '../../store/GameProvider';
+import { CraftLevelBar } from './CraftLevelBar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { QUALITY_COLOR, QUALITY_NAME, STRIKES, qualityFromStrikes, type StrikeResult } from '../../game/forgeQuality';
 import { AlignRun } from '../../game/minigames/align';
@@ -12,6 +15,8 @@ interface Props {
   title: string;
   /** Construção (viga) ou preparo no ritmo. */
   game: 'obra' | 'labirinto' | CraftMood;
+  /** Receita rara: não sai sem o minigame. */
+  rare?: boolean;
   onDone: (strikes: StrikeResult[]) => void;
   onCancel: () => void;
 }
@@ -27,7 +32,8 @@ const TRACK_LABEL = { alquimia: ['Verde', 'Roxo'], cozinha: ['Amarela', 'Vermelh
 const seed = () => Math.floor(Math.random() * 1e9);
 
 /** Alinhamento de Estrutura ou Ritmo, com a opção de fazer sem minigame (Comum). */
-export function CraftMinigame({ title, game, onDone, onCancel }: Props) {
+export function CraftMinigame({ title, game, rare, onDone, onCancel }: Props) {
+  const { state } = useGame();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const total = game === 'obra' ? STRIKES : game === 'labirinto' ? TRAPS : NOTES;
   const [play] = useState(() => {
@@ -49,7 +55,7 @@ export function CraftMinigame({ title, game, onDone, onCancel }: Props) {
   startedRef.current = started;
   const finished = strikes.length >= total;
   const maze = game === 'labirinto';
-  const quality = qualityFromStrikes(strikes, total);
+  const quality = qualityFromStrikes(strikes, total, craftMargin(state));
 
   const tap = useCallback((track: Track) => {
     if (!startedRef.current) return;
@@ -104,6 +110,7 @@ export function CraftMinigame({ title, game, onDone, onCancel }: Props) {
       <div className="p-4 text-center">
         <h2 className="text-lg font-bold text-amber-200">{title}</h2>
         <p className="mb-2 text-xs text-slate-400">{HINT[game]}</p>
+        <CraftLevelBar className="mb-2" />
         <canvas
           ref={canvasRef}
           width={CRAFT_W}
@@ -133,7 +140,7 @@ export function CraftMinigame({ title, game, onDone, onCancel }: Props) {
               ))}
               <button className="btn min-h-12" onClick={leave}>{begun ? 'Encerrar' : 'Cancelar'}</button>
             </div>
-            {!begun && <button className="btn mt-2 min-h-11 w-full text-xs" onClick={() => onDone([])}>Fazer sem minigame ({maze ? 'bônus menor' : 'qualidade Comum'})</button>}
+            {!begun && !rare && <button className="btn mt-2 min-h-11 w-full text-xs" onClick={() => onDone([])}>Fazer sem minigame ({maze ? 'bônus menor' : 'qualidade Comum'})</button>}
             <p className="mt-2 text-[11px] text-slate-500">{play.kind === 'obra' ? 'Toque, clique, Espaço ou Enter.' : 'Toque em cada lado, ou use as setas, A e D, ou só Espaço.'} Depois de começar, o que faltar conta como erro.</p>
           </>
         )}

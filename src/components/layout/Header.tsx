@@ -7,6 +7,7 @@ import { rationDays } from '../../game/lobby';
 import { ITEM_ORDER } from '../../data/items';
 import { MASTER_TITLES } from '../../data/titles';
 import { Icon } from '../ui/Icon';
+import { RiftBanner } from './RiftBanner';
 
 const fmt = (n: number) => (n >= 10000 ? `${(n / 1000).toFixed(1)}k` : String(Math.floor(n)));
 
@@ -60,6 +61,7 @@ export function Header() {
           </button>
         </div>
       </div>
+      <RiftBanner />
     </header>
   );
 }

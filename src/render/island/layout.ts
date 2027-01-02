@@ -1,3 +1,4 @@
+import { HOME_LAYOUT, type IslandLayout } from '../../game/islandLayout';
 import { mulberry32 } from '../../game/rng';
 import { BONFIRE, BRIDGES, BUILDINGS, HILL, ISLAND_H, ISLAND_W, MONUMENT_SLOTS, PATHS, PLAZA, PORTAL, RIVER_HALF, RIVER, inRect, nearSector, onBridge, riverX, type Point } from '../../game/islandMap';
 
@@ -211,15 +212,15 @@ export function groundAt(x: number, y: number): Ground {
   return m.ground[gy * GW + gx] as Ground;
 }
 
-export const isWalkable = (x: number, y: number) =>
-  isLand(groundAt(x, y)) && !inRect(HILL, x, y, -2) && !Object.values(BUILDINGS).some((b) => inRect(b.rect, x, y, -2) && b !== BUILDINGS.training);
+export const isWalkable = (x: number, y: number, layout: IslandLayout = HOME_LAYOUT) =>
+  isLand(groundAt(x, y)) && !inRect(HILL, x, y, -2) && !Object.values(layout.sites).some((b) => inRect(b.rect, x, y, -2) && b !== layout.sites.training);
 
-export function randomWalkPoint(rand: () => number = Math.random): { x: number; y: number } {
+export function randomWalkPoint(rand: () => number = Math.random, layout: IslandLayout = HOME_LAYOUT): { x: number; y: number } {
   const m = getIslandMap();
   for (let i = 0; i < 60; i++) {
     const x = ISLAND_W * (0.09 + rand() * 0.82);
     const y = ISLAND_H * (0.2 + rand() * 0.72);
-    if (!isWalkable(x, y) || groundAt(x, y) === Ground.Sand && rand() < 0.6) continue;
+    if (!isWalkable(x, y, layout) || groundAt(x, y) === Ground.Sand && rand() < 0.6) continue;
     // ninguém passeia parado em cima da ponte
     if (groundAt(x, y) === Ground.Bridge) continue;
     if (m.trees.some((t) => Math.hypot(t.x - x, t.y - y) < 8)) continue;

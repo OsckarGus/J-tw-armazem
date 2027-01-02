@@ -1,3 +1,6 @@
+import { GemCures } from './GemCures';
+import { PersonalSection } from './PersonalSection';
+import { RivalsSection } from './RivalsSection';
 import { perceptionOf } from '../../game/perception';
 import { IconText, StarCount } from '../ui/IconText';
 import { useState } from 'react';
@@ -6,7 +9,7 @@ import { promoteLabel, readyToPromote } from '../../game/promotion';
 import { useGame } from '../../store/GameProvider';
 import { CLASS_INFO, RARITY_INFO, TRAITS } from '../../data/heroData';
 import { SKILLS } from '../../data/skills';
-import { effectiveStats, heroLevelCap, heroStatus, heroXpToNext, nextSpell } from '../../game/heroes';
+import { heroLevelCap, summonQuote, heroStatus, isSealed, heroXpToNext, nextSpell } from '../../game/heroes';
 import { LOYALTY, loyaltyOf } from '../../game/loyalty';
 import { awayReason, heldReason } from '../../game/availability';
 import { Modal } from '../ui/Modal';
@@ -25,14 +28,12 @@ import { HeroPortrait } from './HeroPortrait';
 import { TaskButtons } from './TaskButtons';
 import { EquipmentSection } from './EquipmentSection';
 import { BondsSection } from './BondsSection';
-import type { Stats } from '../../types';
+import { StatsPanel } from './StatsPanel';
 import { Icon, CLASS_ICON } from '../ui/Icon';
 import { itemCount } from '../../game/inventory';
 import { ItemIcon } from '../inventory/ItemChips';
 
-const STAT_LABEL: Record<keyof Stats, string> = { hp: 'HP', atk: 'ATQ', def: 'DEF', agi: 'AGI', int: 'INT' };
-
-const LOYALTY_HELP = `Sobe: pedido atendido (+${LOYALTY.request}), dia com Ração (+${LOYALTY.meal}), sobreviver a uma vitória na Torre (+${LOYALTY.win}) e descanso na Mansão (+${LOYALTY.mansionPerHour} por hora no Lobby).\nDesce: dia com fome (${LOYALTY.hungry}), pedido esquecido (${LOYALTY.forgotten}) e injustiça no tribunal.\nAbaixo de 25, pode trair. Com 80, pode voltar ao mundo natal.`;
+const LOYALTY_HELP = `Sobe: pedido atendido (+${LOYALTY.request}), dia com Ração (+${LOYALTY.meal}), sobreviver a uma vitória na Torre (+${LOYALTY.win}) e descanso na Mansão (+${LOYALTY.mansionPerHour} por hora na Ilha).\nDesce: dia com fome (${LOYALTY.hungry}), pedido esquecido (${LOYALTY.forgotten}) e injustiça no tribunal.\nAbaixo de 25, pode trair. Com 80, pode viver a História Pessoal.`;
 
 export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => void }) {
   const { state, dispatch } = useGame();
@@ -43,10 +44,10 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
 
   const r = RARITY_INFO[hero.rarity];
   const cls = CLASS_INFO[hero.heroClass];
-  const st = effectiveStats(hero);
   const away = awayReason(state, hero.id);
   const held = hero.alive ? heldReason(state, hero) : null;
   const spell = nextSpell(hero);
+  const sealed = isSealed(hero);
   const captain = state.lobby.captain.heroId === hero.id;
   const memorial = state.memorial.find((m) => m.heroId === hero.id);
 
@@ -74,6 +75,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
             </div>
             <h2 className="mt-2 text-center text-xl font-bold">{hero.name}</h2>
             {heroTitle(hero) && <div className="text-xs font-semibold text-amber-300">{heroTitle(hero)!.name}</div>}
+            <p className="my-1 text-center text-xs text-slate-400 italic">“{summonQuote(hero)}”</p>
             <div className="flex items-center gap-2"><Stars rarity={hero.rarity} size={16} className="justify-center" /><PotentialBadge hero={hero} long /></div>
             <div className="mt-1 flex flex-wrap justify-center gap-1.5 text-xs">
               {held && <span className="chip text-red-300">{held}</span>}
@@ -88,8 +90,9 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
           <div className="space-y-3 md:col-start-2 md:row-span-2 md:row-start-1">
             <div className="grid gap-2 sm:grid-cols-2">
               <div>
-                <Bar label={`Nível ${hero.level}/${hero.levelCap}`} value={hero.level >= hero.levelCap ? heroXpToNext(hero.level) : hero.xp} max={heroXpToNext(hero.level)} color={hero.level >= hero.levelCap ? '#f59e0b' : '#22d3ee'} />
-                {hero.alive && hero.levelCap !== heroLevelCap(hero) && <p className="mt-0.5 text-[11px] text-amber-200">{promoteLabel(hero)}</p>}
+                <Bar label={<>{sealed && <Icon name="lock" size={10} color="#fbbf24" />} Nível {hero.level}/{hero.levelCap}</>} value={hero.level >= hero.levelCap ? heroXpToNext(hero.level) : hero.xp} max={heroXpToNext(hero.level)} color={hero.level >= hero.levelCap ? '#f59e0b' : '#22d3ee'} />
+                {hero.alive && sealed && <p className="mt-0.5 text-[11px] font-semibold text-amber-300">Teto 80: conclua a História Pessoal</p>}
+                {hero.alive && !sealed && hero.levelCap !== heroLevelCap(hero) && <p className="mt-0.5 text-[11px] text-amber-200">{promoteLabel(hero)}</p>}
               </div>
               <Bar label="Energia" value={hero.energy} max={100} color="#facc15" />
               <Bar label="Saciedade" value={hero.satiety} max={100} color="#fb923c" />
@@ -97,16 +100,11 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
               <div title={LOYALTY_HELP}><Bar label="Lealdade" value={loyaltyOf(hero)} max={100} color="#f472b6" /></div>
             </div>
 
-            <div className="grid grid-cols-5 gap-1 text-center font-mono">
-              {(Object.keys(STAT_LABEL) as (keyof Stats)[]).map((k) => (
-                <div key={k} className="rounded-lg border border-ink-700 bg-ink-900 py-1.5">
-                  <div className="text-[10px] text-slate-500">{STAT_LABEL[k]}</div>
-                  <div className="text-sm text-slate-100">{Math.floor(st[k])}</div>
-                </div>
-              ))}
-            </div>
+            <StatsPanel hero={hero} />
 
             <p className="flex items-center gap-1.5 text-xs text-slate-300" title="Acha pistas e desarma armadilhas nas Investigações. Sobe com o nível e no Labirinto."><Icon name="eye" className="text-teal-300" /> Percepção <span className="font-mono text-slate-100">{Math.floor(perceptionOf(hero))}</span></p>
+
+            <PersonalSection hero={hero} />
 
             <section>
               <div className="label mb-1">Traços</div>
@@ -164,6 +162,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
             )}
 
             <BondsSection hero={hero} />
+            {hero.alive && <RivalsSection hero={hero} />}
 
             {hero.alive && !away && (
               <section className="space-y-2 border-t border-ink-700 pt-3">
@@ -178,6 +177,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
                 >
                   <Icon name="shield" /> {captain ? 'Dispensar do posto de Capitão' : 'Nomear Capitão de Campo'}
                 </button>
+                <GemCures hero={hero} />
                 <TaskButtons hero={hero} />
                 <div className="flex flex-wrap gap-2">
                   <button className="btn flex-1 text-xs" disabled={!itemCount(state, 'livro_habilidade')} onClick={() => dispatch({ type: 'USE_TOME', heroId: hero.id })}>
@@ -189,6 +189,9 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
                   <button className="btn flex-1 text-xs" disabled={!!elixirError(state, hero.id)} title={elixirError(state, hero.id) ?? undefined} onClick={() => dispatch({ type: 'USE_ELIXIR', heroId: hero.id })}>
                     <ItemIcon id="elixir_sanidade" /> Dar Elixir ({itemCount(state, 'elixir_sanidade')})
                   </button>
+                  {itemCount(state, 'elixir_maior') > 0 && <button className="btn flex-1 text-xs" disabled={!!elixirError(state, hero.id, 'elixir_maior')} title={elixirError(state, hero.id, 'elixir_maior') ?? undefined} onClick={() => dispatch({ type: 'USE_ELIXIR', heroId: hero.id, item: 'elixir_maior' })}>
+                    <ItemIcon id="elixir_maior" /> Dar Elixir Maior ({itemCount(state, 'elixir_maior')})
+                  </button>}
                 </div>
               </section>
             )}

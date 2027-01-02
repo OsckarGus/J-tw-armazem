@@ -1,3 +1,4 @@
+import { craftLock } from '../../game/craft';
 import { useState } from 'react';
 import { CLASS_INFO } from '../../data/heroData';
 import { WOOD_RECIPES, recipeById, type Recipe } from '../../data/forge';
@@ -25,6 +26,7 @@ export function CarpentrySection({ manned }: { manned: boolean }) {
       <CraftMinigame
         title={making.name}
         game="obra"
+        rare={!!making.minCraft}
         onCancel={() => setMaking(null)}
         onDone={(strikes) => {
           dispatch({ type: 'CARPENTRY_START', recipeId: making.id, forHeroId: forHero || null, strikes });
@@ -72,7 +74,7 @@ export function CarpentrySection({ manned }: { manned: boolean }) {
                   <p className="text-xs text-slate-400">{x.desc}</p>
                   <p className="font-mono text-xs text-emerald-300">{bonusText(x.bonus)}</p>
                 </div>
-                <button className="btn min-h-11 shrink-0 text-xs" disabled={!!err} title={err ?? undefined} onClick={() => setMaking(x)}>{wrong ? 'Classe errada' : 'Fabricar'}</button>
+                <button className="btn min-h-11 shrink-0 text-xs" disabled={!!err} title={err ?? undefined} onClick={() => setMaking(x)}>{craftLock(state, x.minCraft) ? `Ofício Nv.${x.minCraft}` : wrong ? 'Classe errada' : 'Fabricar'}</button>
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-1 font-mono text-xs"><span className="chip text-amber-300"><Icon name="gold" /> {gold}</span><ItemChips bag={bag as ItemBag} /><span className="text-slate-500">{x.work} min de trabalho</span></div>
             </li>

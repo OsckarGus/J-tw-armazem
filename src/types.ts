@@ -4,7 +4,7 @@ import type { MythicPassiveId } from './data/mythic';
 import type { HeroTitleId, MasterTitleId } from './data/titles';
 import type { Difficulty } from './data/difficulty';
 import type { DungeonId } from './data/dungeons';
-import type { ItemId } from './data/items';
+import type { ItemId, NewItemId } from './data/items';
 import type { ItemBag } from './game/inventory';
 
 export type Pillar = 'comunicacao' | 'disciplina' | 'foco' | 'vitalidade' | 'coragem' | 'intelecto';
@@ -41,7 +41,8 @@ export interface Appearance {
 }
 
 /** Visual da arma no sprite (V2.2: itens forjados mudam cor e formato). */
-export type WeaponStyle = 'basico' | 'aco' | 'runico' | 'pesado' | 'longo' | 'placas' | 'manto' | 'composto' | 'freixo' | 'carvalho';
+export type WeaponStyle = 'basico' | 'aco' | 'runico' | 'pesado' | 'longo' | 'placas' | 'manto' | 'composto' | 'freixo' | 'carvalho'
+  | 'damasco' | 'obsidiana' | 'teixo' | 'cerne' | 'escamas';
 
 /** Qualidade decidida no minigame de têmpera da Forja (V4.0). */
 export type ItemQuality = 'comum' | 'refinada' | 'obra_prima' | 'lendaria' | 'mitica';
@@ -56,8 +57,14 @@ export interface EquipItem {
   classes?: HeroClass[];
   /** Qualidade da têmpera (V4.0). Itens iniciais não têm. */
   quality?: ItemQuality;
+  /** O que resta de durabilidade (V9.0). Ausente = cheia; 0 = quebrada, sem bônus. Ler por `durabilityOf`. */
+  durability?: number;
+  /** Quem usava a peça antes de ela voltar ao baú (V9.0). */
+  from?: string;
   /** Quantas vezes já foi aprimorado. */
   upgrades?: number;
+  /** Proficiência do Mestre na hora da obra: +1% nos atributos por nível, já somado em `bonus` (V9.0). */
+  craft?: number;
   /** Nome próprio, vitórias na Torre e passivas de uma peça Mítica (V7.0). */
   customName?: string;
   victories?: number;
@@ -118,7 +125,7 @@ export interface Scar {
   at: number;
 }
 
-export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda' | 'masmorra' | 'memoria' | 'passiva' | 'despertar' | 'patente' | 'quebra_limite' | 'arma_evoluiu' | 'desperto';
+export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda' | 'masmorra' | 'memoria' | 'passiva' | 'despertar' | 'patente' | 'quebra_limite' | 'arma_evoluiu' | 'desperto' | 'pessoal';
 /** Um momento da história do herói (V5.0). */
 export interface Feat {
   at: number;
@@ -165,6 +172,16 @@ export interface Hero {
   hiddenPassives: string[];
   /** Percepção de nascença mais a treinada, de 0 a 100 (V8.0). Ausente = padrão da classe; ler por `perceptionOf`. */
   perception?: number;
+  /** Minutos de Ilha no Campo de Treino e no Labirinto (V9.0). Ausente = 0; ler por `trainingOf`. */
+  training?: number;
+  /** Minutos de Biblioteca de um Mago (V9.0): contam só para a técnica. */
+  studied?: number;
+  /** Minutos no Labirinto (V9.0): Luta Desarmada. */
+  unarmed?: number;
+  /** Arma reserva (V9.0), fora do baú: só a saca se a principal quebrar. */
+  spare?: EquipItem;
+  /** Habilidade Pessoal (V9.0): qual é sai do id. Ausente = rank F, sem marcas. */
+  personal?: { rank: PersonalRank; marks: number };
   /** Lealdade, de 0 a 100 (V8.0). Ausente = 60, o dos veteranos; ler por `loyaltyOf`. */
   loyalty?: number;
   /** Lobby a que serve em segredo. Nunca mostrar antes do julgamento. */
@@ -216,6 +233,21 @@ export interface LogEntry {
   t: number;
   text: string;
   tone: LogTone;
+}
+
+/** Lotes da Ilha, na ordem dos prédios de `islandMap.ts` (V9.0). */
+export type PlotId = 'p1' | 'p2' | 'p3' | 'p4' | 'p5' | 'p6' | 'p7' | 'p8';
+export type IslandTheme = 'livre' | 'niflheim' | 'eldorado';
+export type DecorKind = 'estandarte' | 'lanterna' | 'estatua' | 'canteiro' | 'arvore' | 'fonte' | 'caixotes' | 'braseiro' | 'runa';
+/** Enfeite num ponto da Ilha; a estátua guarda de quem é. */
+export type DecorId = Exclude<DecorKind, 'estatua'> | `estatua:${string}`;
+export interface IslandStyle {
+  theme: IslandTheme;
+  /** Em qual lote fica cada prédio. Ausente = o lote de sempre. */
+  plots: Partial<Record<BuildingId, PlotId>>;
+  /** Enfeite escolhido em cada ponto livre. */
+  decor: Record<string, DecorId>;
+  banner: string;
 }
 
 export interface MemorialEntry {
@@ -330,7 +362,22 @@ export interface Expedition {
   trial?: { heroId: string; toRarity: Rarity };
   /** Primeira subida do tutorial (V8.0): a Isel puxa quem cair, ninguém morre. */
   guided?: boolean;
+  /** Operação Dividida (V9.0): o segundo grupo e como a luta dele terminou. */
+  flank?: { heroIds: string[]; kind: FlankKind; result: { phase: 'victory' | 'defeat' | 'fled'; deadIds: string[]; time: number; lowHpIds: string[]; report?: BattleReport } };
 }
+/** O que a luta deixou nos heróis, além de mortes e cicatrizes (V9.0). */
+export interface BattleReport {
+  /** Durabilidade que sobrou das peças que gastaram, por dono. */
+  gear: Record<string, { weapon?: number; armor?: number; spare?: number }>;
+  /** De pé depois de passar abaixo de 10% da vida. */
+  near: string[];
+  /** Quem se voltou contra quem. */
+  feuds: { from: string; to: string }[];
+}
+/** Rank de uma Habilidade Pessoal. */
+export type PersonalRank = 'F' | 'E' | 'D' | 'C' | 'B' | 'A' | 'S' | 'EX';
+/** Segurar o Flanco (Chefe e Cerco) ou Escoltar Suprimentos (Escolta). */
+export type FlankKind = 'flanco' | 'suprimentos';
 
 /** Recompensa de batalhas e operações. O XP é por herói. */
 export interface Rewards {
@@ -348,6 +395,10 @@ export interface ExpeditionResult {
   rewards: Rewards;
   relicIds: string[];
   firstClear: boolean;
+  /** Operação Dividida: a frente do segundo grupo. */
+  /** Peças quebradas, ranks novos e brigas (V9.0), já em frases. */
+  notes?: string[];
+  flank?: { kind: FlankKind; won: boolean };
   /** Aposta dos Administradores vencida ou perdida nesta luta. */
   bet?: BetId;
   /** Andar de Investigação vencido sem luta: o Dossiê conquistado. */
@@ -391,6 +442,8 @@ export interface ForgeJob {
   forHeroId: string | null;
   /** Decidida no minigame de têmpera, antes de pagar. */
   quality: ItemQuality;
+  /** Proficiência do Mestre, se ele jogou o minigame (V9.0). */
+  craft?: number;
   /** Peça Mítica: nome do batismo. */
   customName?: string;
 }
@@ -443,8 +496,8 @@ export interface OperationSnapshot extends Stats {
   name: string;
 }
 
-/** Presente enviado pela Transmissão ao Vivo (V6.0). Só a Poção e o Elixir têm alvo. */
-export type GiftItem = 'racao' | 'pocao' | 'pergaminho' | 'elixir_sanidade';
+/** Presente enviado pela Transmissão ao Vivo (V6.0). Poção, Elixir e Bênção (paga em Gemas, V9.0) têm alvo. */
+export type GiftItem = 'racao' | 'pocao' | 'pergaminho' | 'elixir_sanidade' | 'bencao_mestre';
 export interface Gift {
   at: number;
   item: GiftItem;
@@ -468,6 +521,9 @@ export interface Operation {
   homeHeroId?: string;
   /** Presentes do Mestre, na ordem em que foram enviados. */
   gifts: Gift[];
+  /** Missão Forçada (V9.0): aberta pelo Sistema, com perigo próprio. */
+  forced?: true;
+  power?: number;
 }
 
 export interface OperationReport {
@@ -478,7 +534,7 @@ export interface OperationReport {
   deadIds: string[];
   woundedIds: string[];
   rewards: Rewards;
-  /** Desfecho da Missão de Resgate do Mundo Natal. */
+  /** Desfecho da História Pessoal. */
   home?: { heroId: string; outcome: 'desperto' | 'falhou' | 'caiu' };
   /** O jogador já viu o relatório. */
   seen: boolean;
@@ -514,6 +570,9 @@ export interface LobbyState {
   merchant: { day: string; bought: string[] };
   /** Titulares do 1º Esquadrão (V8.0). */
   squad: string[];
+  /** 2º e 3º Esquadrões (V9.0). Ausentes = vazios; ler por `squadIds`. */
+  squad2?: string[];
+  squad3?: string[];
   /** Julgamento à espera de veredito, os já encerrados e o dia do último sorteio (V8.0). */
   trial?: Trial;
   judgments: Judgment[];
@@ -522,11 +581,17 @@ export interface LobbyState {
   lastLoot?: ItemBag;
   /** Dia do último Ritual de Recordação. */
   recallDay?: string;
+  /** Última conversa de reconciliação de cada par (V9.0). */
+  reconciled?: Record<string, number>;
+  /** Quem venceu o último duelo de cada par (V9.0). */
+  duelWinners?: Record<string, string>;
+  /** Casos à espera de o tribunal ficar livre (V9.0). */
+  docket?: Trial[];
 }
 
 // ---------------------------------------------------------------- Julgamento (V8.0)
 
-export type Crime = 'loot' | 'sabotagem';
+export type Crime = 'loot' | 'sabotagem' | 'agressao' | 'assassinato';
 export type Verdict = 'perdoar' | 'rebaixar' | 'banir' | 'executar';
 export interface Trial {
   heroId: string;
@@ -535,6 +600,8 @@ export interface Trial {
   /** Tudo o que sumiu, e a parte que dá para recuperar. */
   taken: ItemBag;
   stolen: ItemBag;
+  /** Quem foi atacado (agressão e assassinato). */
+  victim?: string;
 }
 export interface Judgment {
   openedAt: number;
@@ -568,6 +635,10 @@ export interface GameState {
   /** Torre Infinita: maior andar e os dez melhores registros (V8.0). */
   infinite: { best: number; records: { floor: number; at: number; heroNames: string[] }[] };
   chronicle: ChronicleEvent[];
+  /** Última Missão Forçada do Sistema (V9.0). */
+  forced: { lastAt: number | null };
+  /** Aparência da Ilha: tema, lotes e enfeites (V9.0). */
+  islandStyle: IslandStyle;
   /** Dossiê guardado para o próximo chefe (V8.0). */
   intel: { floor: number; kind: IntelKind } | null;
   /** Tutorial da Isel (V8.0). */
@@ -579,7 +650,12 @@ export interface GameState {
   /** Só moedas. Recursos ficam em `inventory`. */
   currency: { gold: number; gems: number };
   /** Itens empilháveis (V6.0). */
-  inventory: Record<ItemId, number>;
+  /** Os itens da V9.0 não entram em saves antigos na migração: ler por `itemCount`. */
+  inventory: Record<Exclude<ItemId, NewItemId>, number> & Partial<Record<NewItemId, number>>;
+  /** Proficiência de Ofício do Mestre (V9.0). */
+  craft?: { xp: number };
+  /** Rivalidade por par (`bondKey`), de 0 a 100 (V9.0). Ler por `rivalryOf`. */
+  rivalries: Record<string, number>;
   missions: { day: string; list: Mission[] };
   log: LogEntry[];
   heroes: Hero[];
@@ -596,6 +672,8 @@ export interface GameState {
     quality?: Partial<Record<BuildingId, ItemQuality>>;
     /** Qualidade de cada Banquete guardado no inventário. */
     banquets?: ItemQuality[];
+    /** Banquetes do Mestre prontos (V9.0). */
+    masterBanquets?: ItemQuality[];
   };
   /** Preparo em andamento no Laboratório de Alquimia (V7.0). */
   alchemy?: { job: AlchemyJob | null };
@@ -616,7 +694,7 @@ export interface GameState {
   forge: { job: ForgeJob | null; crafted: number };
   /** Afinidade entre pares de heróis (chave "idA|idB" ordenada), em minutos juntos. */
   bonds: Record<string, number>;
-  settings: { difficulty: Difficulty; graphics: 'alto' | 'baixo' };
+  settings: { difficulty: Difficulty; graphics: 'ultra' | 'alto' | 'baixo' };
   /** Último uso de cada poder do Mestre (para a recarga). */
   powers: { lastUsed: Partial<Record<PowerId, number>> };
   /** Última grade usada, para repetir (V7.0). */

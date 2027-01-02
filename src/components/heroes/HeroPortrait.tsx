@@ -3,7 +3,7 @@ import type { Hero } from '../../types';
 import { chapterOf, type BiomeId } from '../../game/towerLore';
 import { auraColor } from '../../render/aura';
 import { makeWall } from '../../render/biomes';
-import { gearOf, heroPortrait } from '../../render/heroSprite';
+import { gearKey, gearOf, heroPortrait } from '../../render/heroSprite';
 import { prefersReducedMotion } from '../../render/lighting';
 import { mix } from '../../render/palette';
 import { portraitFrame } from '../../render/sprites/portraitGrid';
@@ -91,7 +91,7 @@ export function HeroPortrait({ hero }: { hero: Hero }) {
     };
     draw(performance.now());
     return () => cancelAnimationFrame(raf);
-  }, [appearance, heroClass, alive, rarity, biome, gear.weapon, gear.armor, gear.quality, gear.scars]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [appearance, heroClass, alive, rarity, biome, gearKey(gear)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <canvas ref={ref} width={W * SCALE} height={H * SCALE} role="img" aria-label={`Retrato de ${hero.name}`} className="pixel block w-full" style={{ aspectRatio: `${W}/${H}` }} />;
 }

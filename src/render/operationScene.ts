@@ -1,3 +1,4 @@
+import { QUALITY } from './hd2d/quality';
 import type { GiftItem, Hero, Operation } from '../types';
 import { CHAPTER_MONSTERS } from '../data/monsters';
 import { HOME_WORLDS } from '../data/memories';
@@ -43,6 +44,7 @@ const LOOK: Record<Exclude<OperationBiome, 'mundo_natal'>, { sky: [string, strin
   floresta: { sky: ['#5aa9d6', '#cfeccb'], far: '#3f7d4f', mid: '#24552f', ground: '#4b7a38', fleck: '#6aa24a' },
   ruinas: { sky: ['#7d8fb3', '#e6d3a8'], far: '#8c8064', mid: '#6b6250', ground: '#7d7050', fleck: '#978a63' },
   neve: { sky: ['#7fa6c9', '#e8f1f8'], far: '#a9bfd3', mid: '#5b7b8d', ground: '#dfe9f2', fleck: '#b8cbdc' },
+  fenda: { sky: ['#0a0614', '#4a1230'], far: '#2b1230', mid: '#1a0d22', ground: '#33172f', fleck: '#8f2740' },
   costa: { sky: ['#4fb0e0', '#fbe8c0'], far: '#2f7fb5', mid: '#8a7a5c', ground: '#dcc48a', fleck: '#c3a868' },
 };
 
@@ -81,6 +83,23 @@ function makeFar(b: OperationBiome, color: string) {
         for (let k = 0; k < 9; k++) px(c, x + k * (w / 20), y + k, w - k * (w / 10), 1, k < 2 ? mix(color, L.far, 0.35) : shade(L.far, -0.05 * k));
         px(c, x + w * 0.3, y - 9, 4, 9, L.far);
         px(c, x + w * 0.55, y - 5, 6, 5, L.far);
+      }
+    }
+    if (b === 'fenda') {
+      // rasgos de luz no vazio e lajes soltas
+      for (const [x, top, len] of [[48, 6, 92], [150, 20, 70], [262, 2, 104]]) {
+        for (let k = 0; k < len; k++) {
+          const w = 1 + Math.round(Math.sin((k / len) * Math.PI) * 6);
+          const at = x + Math.round(Math.sin(k * 0.35) * 3 + Math.sin(k * 0.11) * 5);
+          px(c, at - w - 2, top + k, w * 2 + 4, 1, rgba('#ff2d4d', 0.28));
+          px(c, at - w, top + k, w * 2, 1, '#e11d48');
+          px(c, at - Math.ceil(w / 2), top + k, Math.ceil(w), 1, '#ffd5dc');
+        }
+      }
+      for (const [x, y, w] of [[92, 40, 26], [196, 62, 32], [300, 34, 18], [14, 74, 24]]) {
+        px(c, x, y, w, 4, shade(L.far, 0.3));
+        px(c, x + 2, y + 4, w - 5, 4, L.far);
+        px(c, x + 6, y + 8, w - 14, 4, shade(L.far, -0.3));
       }
     }
     // cordilheiras: soma de senos com período de 320 px para emendar sem costura
@@ -141,6 +160,12 @@ function makeMid(b: OperationBiome, color: string) {
         if (broken) px(c, x + 8, top, 6, 7, 'rgba(0,0,0,0)');
         else px(c, x - 3, top - 5, 20, 5, shade(L.mid, 0.12));
         px(c, x + 2, top + 12, 5, 9, '#5f7d45');
+      } else if (b === 'fenda') {
+        // monólitos do Sistema, com a linha vermelha do contador
+        const top = base - h - 18;
+        for (let y = top; y < base; y++) px(c, x + Math.round((y - top) * (i % 2 ? 0.12 : -0.08)), y, 13, 1, L.mid);
+        for (let y = top; y < base; y++) px(c, x + Math.round((y - top) * (i % 2 ? 0.12 : -0.08)), y, 2, 1, shade(L.mid, 0.3));
+        for (let k = 0; k < 4; k++) px(c, x + 4, top + 9 + k * 6, 3 + ((i * 7 + k * 5) % 5), 1, '#fb7185');
       } else if (b === 'mundo_natal') {
         if (i % 2) {
           // casa queimada, com a luz acesa por dentro
@@ -230,8 +255,8 @@ export class OperationScene {
     this.biome = t.biome;
     this.color = t.home ? HOME_WORLDS[t.home].color : '';
     this.layers = layersOf(this.biome, this.color);
-    this.lights = quality === 'alto' ? new LightLayer(SCENE_W, SCENE_H) : null;
-    this.particles.density = quality === 'alto' ? 1 : 0.5;
+    this.lights = quality !== 'baixo' ? new LightLayer(SCENE_W, SCENE_H) : null;
+    this.particles.density = QUALITY[quality].particles;
   }
 
   /** Presente do Mestre chegando: caixote de paraquedas, frasco no alvo ou pergaminho que se abre. */
@@ -456,16 +481,25 @@ export class OperationScene {
     if (this.dropT > 3.5) return;
     const before = this.dropT;
     this.dropT += dt;
-    if (this.gift === 'pocao' || this.gift === 'elixir_sanidade') {
-      const [main, light, line] = this.gift === 'pocao' ? ['#f87171', '#fecaca', '248,113,113'] : ['#a78bfa', '#ddd6fe', '167,139,250'];
+    const bless = this.gift === 'bencao_mestre';
+    if (bless || this.gift === 'pocao' || this.gift === 'elixir_sanidade') {
+      const [main, light, line] = bless ? ['#fbbf24', '#fef3c7', '251,191,36'] : this.gift === 'pocao' ? ['#f87171', '#fecaca', '248,113,113'] : ['#a78bfa', '#ddd6fe', '167,139,250'];
       const p = (this.target && this.pos.get(this.target)) || { x: 140, y: GROUND + 24 };
       const y = p.y - 42 - (1 - Math.min(1, this.dropT / 1.4)) * 120;
+      if (bless && this.dropT < 2.6) {
+        // coluna de luz dourada sobre o herói
+        const w = Math.round(Math.min(1, this.dropT / 0.5) * 9);
+        ctx.fillStyle = `rgba(253,230,138,${0.45 * Math.min(1, (2.6 - this.dropT) / 0.8)})`;
+        ctx.fillRect(p.x - w, 0, w * 2, p.y);
+      }
       if (this.dropT < 1.4) {
+        if (!bless) {
         px(ctx, p.x - 2, y - 9, 4, 3, '#d6b48a');
         px(ctx, p.x - 2, y - 6, 4, 3, '#e2e8f0');
         px(ctx, p.x - 4, y - 3, 8, 8, '#e2e8f0');
         px(ctx, p.x - 3, y - 1, 6, 5, this.gift === 'pocao' ? '#ef4444' : '#8b5cf6');
         px(ctx, p.x - 2, y, 1, 2, light);
+        }
       } else {
         if (before < 1.4) this.particles.emit(p.x, p.y - 22, 30, [main, light, '#ffffff'], { speed: 45, life: 1.1 });
         const k = (this.dropT - 1.4) / 2.1;

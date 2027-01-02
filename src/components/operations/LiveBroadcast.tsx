@@ -1,8 +1,9 @@
+import { BLESSING_COST } from '../../game/gemShop';
+import { Icon } from '../ui/Icon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GiftItem, Hero } from '../../types';
-import { ITEMS } from '../../data/items';
 import { operationById } from '../../data/operations';
-import { MAX_GIFTS, giftError, operationTimeline } from '../../game/operations/operations';
+import { GIFT_LOOK, MAX_GIFTS, giftError, operationTimeline } from '../../game/operations/operations';
 import { prefersReducedMotion } from '../../render/lighting';
 import { OperationScene, SCENE_H, SCENE_SCALE, SCENE_W } from '../../render/operationScene';
 import { useGame } from '../../store/GameProvider';
@@ -17,9 +18,10 @@ const GIFTS: { item: GiftItem; hint: string }[] = [
   { item: 'pocao', hint: '+60% de vida para 1 herói' },
   { item: 'pergaminho', hint: '−40% de dano por 1 h' },
   { item: 'elixir_sanidade', hint: '+35 de sanidade para 1 herói' },
+  { item: 'bencao_mestre', hint: 'Cura toda a vida de 1 herói' },
 ];
 
-const SHORT: Record<GiftItem, string> = { racao: 'Ração', pocao: 'Poção', pergaminho: 'Pergaminho', elixir_sanidade: 'Elixir' };
+const SHORT: Record<GiftItem, string> = { racao: 'Ração', pocao: 'Poção', pergaminho: 'Pergaminho', elixir_sanidade: 'Elixir', bencao_mestre: 'Bênção do Mestre' };
 
 /** Transmissão ao Vivo: encena o último evento da linha do tempo no horário real. */
 export function LiveBroadcast({ operationId, onClose }: { operationId: string; onClose: () => void }) {
@@ -27,8 +29,8 @@ export function LiveBroadcast({ operationId, onClose }: { operationId: string; o
   const op = state.operations.active.find((o) => o.id === operationId);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<OperationScene | null>(null);
-  /** Poção ou Elixir aberto: esperando o toque na barra de quem vai receber. */
-  const [aiming, setAiming] = useState<'pocao' | 'elixir_sanidade' | null>(null);
+  /** Presente de um herói só, aberto: esperando o toque na barra de quem vai receber. */
+  const [aiming, setAiming] = useState<GiftItem | null>(null);
   const now = Date.now();
   // o TICK do jogo (2 s) re-renderiza; a linha do tempo só é refeita quando muda o minuto ou chega presente
   const minute = Math.floor(now / 10_000);
@@ -68,9 +70,9 @@ export function LiveBroadcast({ operationId, onClose }: { operationId: string; o
   const wounded = op.heroIds.filter((id) => (hp[id] ?? 1) > 0 && (hp[id] ?? 1) < 1);
   const sanityOf = (id: string) => state.heroes.find((h) => h.id === id)?.sanity ?? 100;
   const shaken = op.heroIds.filter((id) => (hp[id] ?? 1) > 0 && sanityOf(id) < 100);
-  const errorOf = (item: GiftItem) => giftError(state, op.id, item, item === 'pocao' ? wounded[0] ?? null : item === 'elixir_sanidade' ? shaken[0] ?? null : null, now);
+  const errorOf = (item: GiftItem) => giftError(state, op.id, item, item === 'elixir_sanidade' ? shaken[0] ?? null : GIFT_LOOK[item].single ? wounded[0] ?? null : null, now);
   const aim = aiming && !errorOf(aiming) ? aiming : null;
-  const targets = aim === 'pocao' ? wounded : aim ? shaken : [];
+  const targets = !aim ? [] : aim === 'elixir_sanidade' ? shaken : wounded;
   const send = (item: GiftItem, targetId: string | null) => {
     dispatch({ type: 'OPERATION_GIFT', id: op.id, item, targetId });
     sceneRef.current?.drop(item, targetId);
@@ -118,23 +120,23 @@ export function LiveBroadcast({ operationId, onClose }: { operationId: string; o
             <span className="label">Presentes do Mestre</span>
             <span className="font-mono text-slate-400">{op.gifts.length}/{MAX_GIFTS} enviados</span>
           </div>
-          <div className="mt-1 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+          <div className="mt-1 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
             {GIFTS.map(({ item, hint }) => {
               const error = errorOf(item);
-              const single = item === 'pocao' || item === 'elixir_sanidade' ? item : null;
+              const single = GIFT_LOOK[item].single ? item : null;
               const pressed = !!single && aim === single;
               return (
                 <button
                   key={item}
                   disabled={!!error}
                   aria-pressed={single ? pressed : undefined}
-                  title={error ?? ITEMS[item].name}
+                  title={error ?? GIFT_LOOK[item].name}
                   onClick={() => (single ? (op.heroIds.length === 1 ? send(item, op.heroIds[0]) : setAiming(pressed ? null : single)) : send(item, null))}
                   className={`flex min-h-16 flex-col items-start gap-0.5 rounded-md border p-2 text-left text-xs transition disabled:opacity-45 ${pressed ? 'border-red-400 bg-red-500/15' : 'border-ink-600 bg-ink-900 enabled:hover:border-cyan-400'}`}
                 >
                   <span className="flex w-full items-center justify-between">
-                    <ItemIcon id={item} />
-                    <span className="font-mono text-slate-300">×{itemCount(state, item)}</span>
+                    {item === 'bencao_mestre' ? <Icon name="spark" color="#fde68a" /> : <ItemIcon id={item} />}
+                    <span className="font-mono text-slate-300">{item === 'bencao_mestre' ? <><Icon name="gem" size={11} color="#f0abfc" /> {BLESSING_COST}</> : `×${itemCount(state, item)}`}</span>
                   </span>
                   <span className="font-semibold">{SHORT[item]}</span>
                   <span className="text-[11px] leading-tight text-slate-400">{hint}</span>
@@ -143,7 +145,7 @@ export function LiveBroadcast({ operationId, onClose }: { operationId: string; o
             })}
           </div>
           <p className="mt-1 text-[11px] text-slate-400" aria-live="polite">
-            {aim ? `Toque em quem vai beber ${aim === 'pocao' ? 'a Poção' : 'o Elixir'}.` : shared ?? 'Ração e Poção enviadas durante um combate também salvam quem acabou de cair.'}
+            {aim ? `Toque em quem vai receber: ${GIFT_LOOK[aim].name}.` : shared ?? 'Ração, Poção e Bênção enviadas durante um combate também salvam quem acabou de cair.'}
           </p>
         </div>
         <OperationLog events={events} startedAt={op.startedAt} className="max-h-48 md:max-h-[420px]" />

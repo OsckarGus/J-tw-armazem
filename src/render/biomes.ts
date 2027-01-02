@@ -4,6 +4,7 @@ import type { BiomeId } from '../game/towerLore';
 import { mulberry32 } from '../game/rng';
 import { rgba, shade } from './palette';
 import { Particles } from './particles';
+import { QUALITY } from './hd2d/quality';
 import { floorRows } from './projection';
 import type { GraphicsQuality, Light } from './lighting';
 
@@ -190,10 +191,10 @@ export class BiomeScenery {
   readonly def: BiomeDef;
   /** Cenário dos andares 51–100; `base` é o bioma de quem ele herda os detalhes. */
   private arc: ReturnType<typeof arcLook>;
-  private base: BiomeId;
+  protected base: BiomeId;
   private wall: HTMLCanvasElement;
   private floor: HTMLCanvasElement;
-  private ambient = new Particles();
+  protected ambient = new Particles();
   /** Luzes desenhadas neste quadro (coordenadas de tela). */
   readonly lights: Light[] = [];
 
@@ -203,6 +204,7 @@ export class BiomeScenery {
     this.base = this.arc?.like ?? id;
     this.wall = makeWall(id);
     this.floor = makeFloor(id);
+    this.ambient.density = QUALITY[quality].particles;
   }
 
   private light(x: number, y: number, r: number, intensity: number, color = this.def.light.torch, flicker = 0) {
@@ -211,7 +213,7 @@ export class BiomeScenery {
 
   /** Brilho pintado direto na parede: só na qualidade baixa (na alta, quem ilumina é a LightLayer). */
   private glow(ctx: Ctx, x: number, y: number, r: number, color: string, a: number) {
-    if (this.quality === 'alto') return;
+    if (this.quality !== 'baixo') return;
     const g = ctx.createRadialGradient(x, y, 1, x, y, r);
     g.addColorStop(0, rgba(color, a));
     g.addColorStop(1, rgba(color, 0));
@@ -271,7 +273,7 @@ export class BiomeScenery {
   }
 
   /** Decoração de piso que pulsa e ilumina, uma por bioma. */
-  private floorDecor(ctx: Ctx, x: number, y: number, t: number, i: number) {
+  protected floorDecor(ctx: Ctx, x: number, y: number, t: number, i: number) {
     if (x < -30 || x > ARENA_W + 30) return;
     const c = this.def.light.torch;
     const pulse = 0.5 + 0.5 * Math.sin(t * 2 + i * 1.7);
@@ -348,7 +350,7 @@ export class BiomeScenery {
     px(ctx, x, 47 - f, 1, 3, '#fde047');
   }
 
-  private decor(ctx: Ctx, x: number, t: number, i: number) {
+  protected decor(ctx: Ctx, x: number, t: number, i: number) {
     this.arc?.decor((a, b, w, h, c) => px(ctx, a, b, w, h, c), x, t, i, GROUND_TOP, (...l) => this.light(...l));
     switch (this.id) {
       case 'porto': {
@@ -566,7 +568,7 @@ export class BiomeScenery {
     }
   }
 
-  private water(ctx: Ctx, cam: number, t: number) {
+  protected water(ctx: Ctx, cam: number, t: number) {
     ctx.fillStyle = 'rgba(56,189,248,0.22)';
     ctx.fillRect(0, GROUND_TOP + 6, ARENA_W, ARENA_H - GROUND_TOP - 6);
     for (let i = 0; i < 26; i++) {
@@ -581,7 +583,7 @@ export class BiomeScenery {
   updateAmbient(real: number) {
     const a = this.ambient;
     // mais densas na qualidade alta, metade na baixa
-    const dt = real * (this.quality === 'alto' ? 1.8 : 0.5);
+    const dt = real * (this.quality !== 'baixo' ? 1.8 : 0.5);
     const r = Math.random;
     if (this.arc) {
       const m = this.arc.motes;

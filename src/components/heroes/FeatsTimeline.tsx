@@ -7,6 +7,7 @@ const LOOK: Record<FeatKind, { icon: IconName; color: string }> = {
   invocado: { icon: 'star', color: '#c4b5fd' },
   andar: { icon: 'tower', color: '#67e8f9' },
   chefe: { icon: 'skull', color: '#f87171' },
+  pessoal: { icon: 'up', color: '#fbbf24' },
   quase_morte: { icon: 'heart', color: '#fb923c' },
   promovido: { icon: 'star', color: '#fde047' },
   lendaria: { icon: 'sword', color: '#fbbf24' },

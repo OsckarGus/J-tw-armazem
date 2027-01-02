@@ -1,3 +1,4 @@
+import { QUALITY } from '../../render/hd2d/quality';
 import { Icon } from '../ui/Icon';
 import { useRef, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
@@ -65,11 +66,11 @@ export function SaveControls() {
 
       <section className="panel p-4">
         <h2 className="mb-1 font-semibold">Qualidade gráfica</h2>
-        <p className="mb-3 text-sm text-slate-400">No Baixo, a Torre e a ilha perdem a iluminação dinâmica e metade das partículas. Use se o celular travar ou esquentar.</p>
+        <p className="mb-3 text-sm text-slate-400">{QUALITY[state.settings.graphics].desc}</p>
         <div className="flex gap-2" role="group" aria-label="Qualidade gráfica">
-          {(['alto', 'baixo'] as const).map((g) => (
+          {(['ultra', 'alto', 'baixo'] as const).map((g) => (
             <button key={g} className={`btn ${state.settings.graphics === g ? 'btn-primary' : ''}`} aria-pressed={state.settings.graphics === g} onClick={() => dispatch({ type: 'SET_GRAPHICS', graphics: g })}>
-              {g === 'alto' ? 'Alto' : 'Baixo'}
+              {QUALITY[g].label}
             </button>
           ))}
         </div>

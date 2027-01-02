@@ -1,3 +1,4 @@
+import { defaultIslandStyle, normalizeStyle } from './islandLayout';
 import { seenUpTo } from './bestiary';
 import { LORE_MAX_FLOOR } from './towerLore';
 import { freshTutorial, veteranTutorial } from './tutorial';
@@ -7,7 +8,7 @@ import { PILLARS } from '../data/pillars';
 import { migrateCodex } from './codex';
 import { featsFromHistory } from './feats';
 import { initialLobby, lobbyFromHistory } from './lobby';
-import { heroLevelCap } from './heroes';
+import { keptLevelCap } from './heroes';
 import { homeWorldOf, rollPotential } from './potential';
 import { addItems, emptyInventory, legacyRewardsToItems } from './inventory';
 import { REVEAL_LEVEL } from '../data/potential';
@@ -20,8 +21,10 @@ import { DEFAULT_DIFFICULTY } from '../data/difficulty';
  * v7 = V6.0 (inventário, masmorras diárias, câmaras separadas, presentes, ilha isométrica);
  * v8 = V7.0 (potencial, sanidade, lobby, formação, provas, ofícios, portal vermelho, penalidade, míticos, títulos);
  * v9 = V8.0 (tutorial, andares de investigação e cerco, andares 51–100, apostas, torre infinita, lobby 3×, marcenaria,
- * mansão, labirinto, manuais, lealdade, pedras de alma, julgamentos, mundo natal). */
-export const SAVE_VERSION = 9;
+ * mansão, labirinto, manuais, lealdade, pedras de alma, julgamentos, mundo natal);
+ * v10 = V9.0 (trava 7★ no 80, história pessoal, pânico, missão forçada, ilha personalizável, técnicas, esquadrões, ofício,
+ * durabilidade, habilidades pessoais, rivalidade). */
+export const SAVE_VERSION = 10;
 
 const zeroAttrs = (): Record<Pillar, number> =>
   Object.fromEntries(PILLARS.map((p) => [p, 0])) as Record<Pillar, number>;
@@ -67,6 +70,10 @@ export function createInitialState(now = Date.now()): GameState {
     intel: null,
     infinite: { best: 0, records: [] },
     chronicle: [],
+    forced: { lastAt: null },
+    islandStyle: defaultIslandStyle(),
+    craft: { xp: 0 },
+    rivalries: {},
     carpentry: { job: null },
     library: { project: null },
     bestiary: { seen: [], manuals: {} },
@@ -161,7 +168,8 @@ export function normalizeState(raw: Partial<GameState>, now = Date.now()): GameS
       feats: h.feats ?? featsFromHistory(h),
       // Saves antigos: o teto nunca fica abaixo do nível já alcançado.
       // V3.0: tetos novos por estrela; nunca abaixo do nível atual nem do teto antigo.
-      levelCap: Math.max(heroLevelCap({ ...h, ...withPotential(h) }), h.level, h.levelCap ?? 0),
+      // V9.0: 7★ sem Despertar volta ao selo do Nv.80, sem perder nível.
+      levelCap: keptLevelCap({ ...h, ...withPotential(h) }, h.levelCap),
       equipment: { ...h.equipment, weapon: withQuality(h.equipment?.weapon), armor: withQuality(h.equipment?.armor), relic: h.equipment?.relic ?? null },
     })),
     personalMissions: raw.personalMissions ?? [],
@@ -180,6 +188,10 @@ export function normalizeState(raw: Partial<GameState>, now = Date.now()): GameS
     intel: raw.intel ?? null,
     infinite: raw.infinite ?? { best: (raw.tower?.bestCleared ?? 0) > LORE_MAX_FLOOR ? raw.tower!.bestCleared : 0, records: [] },
     chronicle: raw.chronicle ?? [],
+    forced: raw.forced ?? base.forced,
+    islandStyle: normalizeStyle(raw.islandStyle),
+    craft: raw.craft ?? base.craft,
+    rivalries: raw.rivalries ?? base.rivalries,
     carpentry: raw.carpentry ?? { job: null },
     library: raw.library ?? { project: null },
     bestiary: raw.bestiary ?? { seen: seenUpTo(raw.tower?.bestCleared ?? 0), manuals: {} },

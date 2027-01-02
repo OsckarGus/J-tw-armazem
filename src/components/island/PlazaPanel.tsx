@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { MonumentId } from '../../types';
-import { qualityFromStrikes } from '../../game/forgeQuality';
+import { craftMargin } from '../../game/craft';
+import { STRIKES, qualityFromStrikes } from '../../game/forgeQuality';
 import { CraftMinigame } from '../minigames/CraftMinigame';
 import { MONUMENTS, MONUMENT_FAITH } from '../../data/monuments';
 import { monumentError, monumentSlots } from '../../game/lobby';
@@ -33,7 +34,7 @@ export function PlazaPanel({ onClose }: { onClose: () => void }) {
         game="obra"
         onCancel={() => setRaising(null)}
         onDone={(strikes) => {
-          dispatch({ type: 'BUILD_MONUMENT', id: raising, quality: qualityFromStrikes(strikes) });
+          dispatch({ type: 'BUILD_MONUMENT', id: raising, quality: qualityFromStrikes(strikes, STRIKES, craftMargin(state)) });
           setRaising(null);
         }}
       />

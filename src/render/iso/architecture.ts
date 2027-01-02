@@ -1,4 +1,6 @@
-import type { BuildingId } from '../../types';
+import type { BuildingId, IslandTheme } from '../../types';
+import { mix } from '../palette';
+import { SKINS, currentTheme, inTheme } from './themes';
 import { BUILDINGS } from '../../game/islandMap';
 import { Model, blocks, door, flat, glass, planks, thatch, tiles, type Face } from './model';
 import { grain, rgb, type IsoSprite, type Shader } from './pix';
@@ -80,10 +82,12 @@ function kit(id: BuildingId, level: number, on: boolean): Kit {
   const { w, h: d } = BUILDINGS[id].rect;
   const stage = stageOf(level) as 1 | 2 | 3;
   const t = { ...THEME[id], ...(stage === 3 ? ARCANE_ROOF[id] : {}) };
+  const skin = SKINS[currentTheme()].roof;
+  if (skin) Object.assign(t, { roof: skin.base.map((c, i) => mix(c, t.roof[i], skin.keep)), shadow: skin.shadow });
   return {
     m: canvasFor(w, d), w, d, on, level, stage, wall: [17, 20, 25][stage - 1],
     side: stage === 1 ? planks(OAK, '#5c3a1e') : stage === 2 ? blocks(t.stone, t.stone === DARK ? '#33302d' : '#5f646e') : blocks(PALE, '#8b8fa3', 11, 6),
-    roof: stage === 1 ? thatch : tiles(t.roof, t.shadow),
+    roof: stage === 1 ? thatch : Object.assign(tiles(t.roof, t.shadow), { raw: true }),
     trim: stage === 1 ? '#8a6a28' : stage === 2 ? t.shadow : GOLD,
     rune: THEME[id].rune, windows: [], flags: [],
   };
@@ -115,8 +119,23 @@ function body(k: Kit, x = 0, y = 0, w = k.w, d = k.d, wall = k.wall) {
       m.on(f, 0, 0, f.nu, 2, flat(GOLD));
       runes(k, f, 4);
     }
+    if (k.stage > 1) finery(k, f, base);
   }
   return { L, R };
+}
+
+/** O que só um tema tem: colunas de ouro no El Dorado, cintas de aço rebitado em Niflheim. */
+function finery(k: Kit, f: Face, base: number) {
+  const theme = currentTheme();
+  const h = f.nv - base;
+  if (theme === 'eldorado') {
+    const column = Object.assign((u: number, v: number) => rgb(v < 2 || v > h - 3 ? '#fde68a' : ['#b7791f', '#edc04a', '#fbe08a', '#d39a2c'][u]), { raw: true });
+    for (const u of [0, f.nu - 4]) k.m.on(f, u, 0, 4, h, column);
+  } else if (theme === 'niflheim') {
+    const steel = Object.assign((u: number, v: number) => rgb(v === 0 ? '#93a1b8' : u % 8 === 3 ? '#c3cede' : grain(u >> 2, v, 61) > 0.5 ? '#6b778c' : '#5d687c'), { raw: true });
+    k.m.on(f, 0, h - 3, f.nu, 3, steel);
+    for (const u of [0, f.nu - 2]) k.m.on(f, u, 0, 2, h, steel);
+  }
 }
 
 /** Porta de madeira com batente; na fortaleza, arco de pedra dourado. */
@@ -434,10 +453,10 @@ const DRAW: Record<BuildingId, (level: number, on: boolean) => BuildingArt> = { 
 const cache = new Map<string, BuildingArt>();
 
 /** Prédio pronto em volume. Só é redesenhado quando muda o nível (e com ele o estágio), a luz das janelas ou a Forja abre. */
-export function buildingArt(id: BuildingId, level: number, on: boolean, open = true): BuildingArt {
+export function buildingArt(id: BuildingId, level: number, on: boolean, open = true, theme: IslandTheme = 'livre'): BuildingArt {
   const ruins = id === 'forge' && !open;
-  const key = ruins ? 'ruinas' : `${id}|${stageOf(level)}|${level}|${on}`;
+  const key = `${theme}|${ruins ? 'ruinas' : `${id}|${stageOf(level)}|${level}|${on}`}`;
   let art = cache.get(key);
-  if (!art) cache.set(key, (art = ruins ? forgeRuins() : level < 1 ? lot(id) : DRAW[id](level, on)));
+  if (!art) cache.set(key, (art = inTheme(theme, () => (ruins ? forgeRuins() : level < 1 ? lot(id) : DRAW[id](level, on)))));
   return art;
 }
