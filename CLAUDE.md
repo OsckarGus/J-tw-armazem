@@ -35,14 +35,14 @@ npm run build      # tsc -b (inclui os testes) + vite build: deve terminar sem e
    `dungeons`, `operations`, `island`, `codex`, `discipline`, `master`. Campo novo vai numa chave nova no topo, nos heróis
    ou no `lobby`.
 3. **Testes:** `v60.regression.test.ts` é intocável. Testes antigos (`core`, `v21` … `v80`, `doctrineBench`, visuais) não
-   podem ser apagados nem afrouxados; a única exceção é a lista fechada da seção 0 de `docs/spec/v9.0-prompt-claude-code.md`
-   (testes que gravaram necromancia ou a subida protegida). Comparação com o número da versão usa `SAVE_VERSION`.
+   podem ser apagados nem afrouxados; a única exceção é trocar o número literal da versão do save por `SAVE_VERSION`.
    `npm test` e `npm run build` verdes antes de qualquer PR.
 4. **Tolerância zero com invenções fora de *Pick Me Up, Infinite Gacha*:**
-   - sem necromancia: ninguém volta dos mortos (herói ou monstro); morto não vira eco, espírito que luta ou cópia;
+   - **morto é morto:** nenhuma ação, item, prédio, ritual, missão ou evento devolve à vida ou reinvoca um herói morto;
    - sem "negociar", loja ou mercador dentro dos andares da Torre;
-   - **na Torre, quem cai morre para sempre, sem exceção** (nem no tutorial). Masmorras Diárias (sem morte), Portal
-     Vermelho (Ferida Grave) e Operações (morte permanente) seguem suas regras porque não são a Torre.
+   - na Torre, quem cai morre para sempre. Única exceção: a primeira subida do tutorial ao Andar 1 (`Expedition.guided`).
+     Masmorras Diárias, Portal Vermelho e Operações seguem suas regras porque não são a Torre;
+   - heróis chegam como a invocação os trouxe: não tire nem troque o equipamento inicial.
 5. **7★ não Desperto trava no Nv.80.** Só a História Pessoal (Despertar) leva o teto a 100.
 6. Aparência nova sai de `hashString(hero.id)`. Nunca mude `generateHero` nem acrescente `TraitId`.
 
