@@ -7,7 +7,9 @@ import { POTENTIAL } from '../data/potential';
 import { LIBRARY_SPELLS, SKILLS } from '../data/skills';
 import type { AwayReason } from './availability';
 import { homeWorldOf } from './potential';
-import { pick, randRange, type Rng } from './rng';
+import { hashString, pick, randRange, type Rng } from './rng';
+import { techniqueBonus } from './technique';
+import { SUMMON_QUOTES } from '../data/quotes';
 
 /** Teto de nível da estrela (1★ 10 … 7★ 80). Para subir, promova a estrela na Síntese. */
 export const baseLevelCap = (rarity: number) => LEVEL_CAP_BY_RARITY[Math.max(1, Math.min(7, rarity)) as Rarity];
@@ -181,9 +183,30 @@ export function effectiveStats(hero: Hero): Stats {
   s.hp = Math.round(s.hp * traitMult(hero, 'hp'));
   s.atk *= traitMult(hero, 'atk');
   s.def *= traitMult(hero, 'def');
+  s[hero.heroClass === 'mago' ? 'int' : 'atk'] *= 1 + techniqueBonus(hero);
   if (hero.awakened) for (const k of Object.keys(s) as (keyof Stats)[]) s[k] *= 1 + AWAKENED_BONUS;
   return s;
 }
+
+/** Atributos de classe ganhos por nível: estrelas altas crescem mais (7★ = 2,2× de um 1★), e o Potencial pesa. */
+function growthOf(hero: Hero): Stats {
+  const mult = (1 + (hero.rarity - 1) * 0.2) * POTENTIAL[hero.potential ?? 'D'].growth;
+  const g = { ...CLASS_INFO[hero.heroClass].growth };
+  for (const k of Object.keys(g) as (keyof Stats)[]) g[k] *= mult;
+  return g;
+}
+
+/** Atributos finais que o herói teria no teto de nível de hoje (80 para 7★ sem Despertar, 100 para Despertos). */
+export function statCeiling(hero: Hero): Stats {
+  const left = Math.max(0, keptLevelCap(hero, hero.levelCap) - hero.level);
+  const g = growthOf(hero);
+  const stats = { ...hero.stats };
+  for (const k of Object.keys(stats) as (keyof Stats)[]) stats[k] += g[k] * left;
+  return effectiveStats({ ...hero, stats });
+}
+
+/** Frase que o herói diz ao ser invocado: sempre a mesma, pelo id. */
+export const summonQuote = (h: Pick<Hero, 'id' | 'heroClass'>) => SUMMON_QUOTES[h.heroClass][hashString(`frase:${h.id}`) % SUMMON_QUOTES[h.heroClass].length];
 
 /** PWR mostrado nas listas. */
 export const heroPower = (h: Hero) => {
@@ -197,9 +220,7 @@ export const heroXpToNext = (level: number) => Math.round(40 * Math.pow(level, 1
 export function gainHeroXp(hero: Hero, xp: number): { hero: Hero; levels: number } {
   let { level, xp: cur } = hero;
   const stats = { ...hero.stats };
-  const growth = CLASS_INFO[hero.heroClass].growth;
-  // Estrelas altas crescem mais por nível (7★ = 2,2x de um 1★).
-  const rMult = (1 + (hero.rarity - 1) * 0.2) * POTENTIAL[hero.potential ?? 'D'].growth;
+  const growth = growthOf(hero);
   let levels = 0;
   cur += xp;
   const cap = hero.levelCap ?? maxLevelCap(hero);
@@ -207,7 +228,7 @@ export function gainHeroXp(hero: Hero, xp: number): { hero: Hero; levels: number
     cur -= heroXpToNext(level);
     level++;
     levels++;
-    for (const k of Object.keys(stats) as (keyof Stats)[]) stats[k] += growth[k] * rMult;
+    for (const k of Object.keys(stats) as (keyof Stats)[]) stats[k] += growth[k];
   }
   // No teto, o XP excedente é descartado (barra cheia) até a Síntese elevar o limite.
   if (level >= cap) cur = Math.min(cur, heroXpToNext(level) - 1);

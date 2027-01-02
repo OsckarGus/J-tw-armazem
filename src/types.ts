@@ -167,6 +167,8 @@ export interface Hero {
   perception?: number;
   /** Minutos de Ilha no Campo de Treino e no Labirinto (V9.0). Ausente = 0; ler por `trainingOf`. */
   training?: number;
+  /** Minutos de Biblioteca de um Mago (V9.0): contam só para a técnica. */
+  studied?: number;
   /** Lealdade, de 0 a 100 (V8.0). Ausente = 60, o dos veteranos; ler por `loyaltyOf`. */
   loyalty?: number;
   /** Lobby a que serve em segredo. Nunca mostrar antes do julgamento. */

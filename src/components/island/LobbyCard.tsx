@@ -53,7 +53,7 @@ export function LobbyCard({ onOpen, onCustomize }: { onOpen: (s: IslandSpot) => 
         <button className="btn min-h-10 px-1 text-xs" onClick={() => onOpen('barco')}><Icon name="crate" /> {boat ? 'Barco' : 'Cais'}</button>
       </div>
       <button className="btn min-h-10 w-full text-sm" onClick={onCustomize}><Icon name="house" /> Personalizar Ilha</button>
-      <button className="w-full py-1 text-xs text-slate-400 hover:text-slate-200" disabled={state.tutorial.active} onClick={() => dispatch({ type: 'TUTORIAL', step: 'replay' })}>Rever Tutorial da Fada</button>
+      <button className="min-h-10 w-full text-xs text-slate-400 hover:text-slate-200" disabled={state.tutorial.active} onClick={() => dispatch({ type: 'TUTORIAL', step: 'replay' })}>Rever Tutorial</button>
     </section>
   );
 }

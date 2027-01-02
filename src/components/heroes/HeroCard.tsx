@@ -6,7 +6,7 @@ import { promoteLabel, readyToPromote } from '../../game/promotion';
 import { useGame } from '../../store/GameProvider';
 import { CLASS_INFO, RARITY_INFO, TRAITS } from '../../data/heroData';
 import { SKILLS } from '../../data/skills';
-import { effectiveStats, heroLevelCap, heroStatus, isSealed, heroXpToNext, nextSpell } from '../../game/heroes';
+import { heroLevelCap, summonQuote, heroStatus, isSealed, heroXpToNext, nextSpell } from '../../game/heroes';
 import { LOYALTY, loyaltyOf } from '../../game/loyalty';
 import { awayReason, heldReason } from '../../game/availability';
 import { Modal } from '../ui/Modal';
@@ -25,12 +25,10 @@ import { HeroPortrait } from './HeroPortrait';
 import { TaskButtons } from './TaskButtons';
 import { EquipmentSection } from './EquipmentSection';
 import { BondsSection } from './BondsSection';
-import type { Stats } from '../../types';
+import { StatsPanel } from './StatsPanel';
 import { Icon, CLASS_ICON } from '../ui/Icon';
 import { itemCount } from '../../game/inventory';
 import { ItemIcon } from '../inventory/ItemChips';
-
-const STAT_LABEL: Record<keyof Stats, string> = { hp: 'HP', atk: 'ATQ', def: 'DEF', agi: 'AGI', int: 'INT' };
 
 const LOYALTY_HELP = `Sobe: pedido atendido (+${LOYALTY.request}), dia com Ração (+${LOYALTY.meal}), sobreviver a uma vitória na Torre (+${LOYALTY.win}) e descanso na Mansão (+${LOYALTY.mansionPerHour} por hora na Ilha).\nDesce: dia com fome (${LOYALTY.hungry}), pedido esquecido (${LOYALTY.forgotten}) e injustiça no tribunal.\nAbaixo de 25, pode trair. Com 80, pode viver a História Pessoal.`;
 
@@ -43,7 +41,6 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
 
   const r = RARITY_INFO[hero.rarity];
   const cls = CLASS_INFO[hero.heroClass];
-  const st = effectiveStats(hero);
   const away = awayReason(state, hero.id);
   const held = hero.alive ? heldReason(state, hero) : null;
   const spell = nextSpell(hero);
@@ -75,6 +72,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
             </div>
             <h2 className="mt-2 text-center text-xl font-bold">{hero.name}</h2>
             {heroTitle(hero) && <div className="text-xs font-semibold text-amber-300">{heroTitle(hero)!.name}</div>}
+            <p className="my-1 text-center text-xs text-slate-400 italic">“{summonQuote(hero)}”</p>
             <div className="flex items-center gap-2"><Stars rarity={hero.rarity} size={16} className="justify-center" /><PotentialBadge hero={hero} long /></div>
             <div className="mt-1 flex flex-wrap justify-center gap-1.5 text-xs">
               {held && <span className="chip text-red-300">{held}</span>}
@@ -99,14 +97,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
               <div title={LOYALTY_HELP}><Bar label="Lealdade" value={loyaltyOf(hero)} max={100} color="#f472b6" /></div>
             </div>
 
-            <div className="grid grid-cols-5 gap-1 text-center font-mono">
-              {(Object.keys(STAT_LABEL) as (keyof Stats)[]).map((k) => (
-                <div key={k} className="rounded-lg border border-ink-700 bg-ink-900 py-1.5">
-                  <div className="text-[10px] text-slate-500">{STAT_LABEL[k]}</div>
-                  <div className="text-sm text-slate-100">{Math.floor(st[k])}</div>
-                </div>
-              ))}
-            </div>
+            <StatsPanel hero={hero} />
 
             <p className="flex items-center gap-1.5 text-xs text-slate-300" title="Acha pistas e desarma armadilhas nas Investigações. Sobe com o nível e no Labirinto."><Icon name="eye" className="text-teal-300" /> Percepção <span className="font-mono text-slate-100">{Math.floor(perceptionOf(hero))}</span></p>
 
