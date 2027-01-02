@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { BattlePlan, Hero } from '../../types';
 import { DUNGEONS, DUNGEON_RUNS_PER_DAY, TIER_NAME, type DungeonDef, type DungeonId } from '../../data/dungeons';
 import { MONSTERS, type MonsterKind } from '../../data/monsters';
-import { battleOptionsFor } from '../../game/battleOptions';
+import { battleOptionsFor, forecastPanic } from '../../game/battleOptions';
 import { RED_PORTAL, dungeonConfig, dungeonError, dungeonRewards, dungeonRuns, tierUnlocked } from '../../game/dungeons';
 import { MAX_PARTY } from '../../game/tower';
 import { CHAPTERS } from '../../game/towerLore';
@@ -57,7 +57,7 @@ export function DungeonsPanel({ heroes, party, plan, onToggle }: { heroes: Hero[
   const config = dungeonConfig(id, tier);
   const rewards = dungeonRewards(state, id, tier);
   const members = party.map((hid) => state.heroes.find((h) => h.id === hid)).filter((h): h is Hero => !!h);
-  const forecast = useForecast(members, config.floor, { ...battleOptionsFor(state, party, undefined, plan), config });
+  const forecast = useForecast(members, config.floor, { ...battleOptionsFor(state, party, undefined, plan), ...forecastPanic(state, party, config.floor), config });
   const error = dungeonError(state, id, tier, party);
   const names = [...new Set(config.waves.flat())].map((k) => MONSTERS[k].name).join(', ');
 

@@ -14,7 +14,8 @@ import { forecastColor, useForecast } from './useForecast';
 import { withTitleGold } from '../../game/titles';
 import { dreadOf, MAX_PARTY, MIN_ENERGY, canJoin, floorRewards, floorScale, floorThreat, upgradeTarget } from '../../game/tower';
 import { BUILDING_INFO } from '../../game/simulation';
-import { battleOptionsFor } from '../../game/battleOptions';
+import { PANIC_TRAINING, panicReason } from '../../game/panic';
+import { battleOptionsFor, forecastPanic } from '../../game/battleOptions';
 import { LORE_MAX_FLOOR, chapterOf, isBossFloor, loreFor } from '../../game/towerLore';
 import { BIOMES } from '../../render/biomes';
 import type { BattlePlan, Hero } from '../../types';
@@ -54,7 +55,10 @@ export function TowerView() {
   const dread = dreadOf(state, floor, state.intel?.floor === floor ? state.intel.kind : undefined);
   const kind = floorKind(floor);
   const intel = state.intel?.floor === floor ? state.intel.kind : undefined;
-  const forecast = useForecast(partyHeroes, floor, { ...battleOptionsFor(state, party, tacticFor(state, floor, party), plan), ...(mode ? { mode } : {}), ...(mode === 'investigacao' ? { ambush: true } : {}), ...(intel ? { intel: INTEL[intel] } : {}) });
+  const guided = guidedClimb(state, floor);
+  const weak = !guided && isWeakParty(partyHeroes, floor, state.settings.difficulty);
+  const scared = guided ? [] : partyHeroes.filter((h) => panicReason(h, weak));
+  const forecast = useForecast(partyHeroes, floor, { ...battleOptionsFor(state, party, tacticFor(state, floor, party), plan), ...(guided ? {} : forecastPanic(state, party, floor)), ...(mode ? { mode } : {}), ...(mode === 'investigacao' ? { ambush: true } : {}), ...(intel ? { intel: INTEL[intel] } : {}) });
 
   const toggle = (id: string) =>
     setParty((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < MAX_PARTY ? [...p, id] : p));
@@ -149,7 +153,7 @@ export function TowerView() {
             <span className="chip py-1 text-cyan-300">XP {rewards.xp}</span>
             {first && <span className="chip py-1 text-emerald-300">1ª vitória: {BUILDING_INFO[upgradeTarget(floor)].name} +1 nível</span>}
           </div>
-          {guidedClimb(state, floor) ? (
+          {guided ? (
             <p className="mt-3 rounded-md border border-emerald-800/60 bg-emerald-950/30 px-3 py-2 text-xs text-emerald-200">
               Primeira subida com a Isel: quem cair volta exausto, sem morrer. Só desta vez; depois, a morte é permanente.
             </p>
@@ -158,9 +162,14 @@ export function TowerView() {
               <Icon name="cross" size={10} /> Morte permanente: quem chega a 0 de HP não volta. Pouca energia, menos HP na entrada.
             </p>
           )}
-          {!guidedClimb(state, floor) && isWeakParty(partyHeroes, floor, state.settings.difficulty) && (
+          {weak && (
             <p role="alert" className="mt-2 rounded-md border border-red-500 bg-red-950/60 px-3 py-2 text-sm font-semibold text-red-200">
               <Icon name="warn" size={12} /> Grupo muito abaixo do andar: risco alto de morte
+            </p>
+          )}
+          {scared.length > 0 && (
+            <p className="mt-2 rounded-md border border-red-900/60 bg-red-950/30 px-3 py-2 text-xs text-red-200">
+              {scared.map((h) => h.name).join(', ')} {scared.length > 1 ? 'vão entrar' : 'vai entrar'} em Pânico (atributos −30%). Novatos perdem o medo com {PANIC_TRAINING / 60} h de treino ou a primeira vitória. Um Capitão provado e a Ordem Encorajar também acalmam.
             </p>
           )}
         </div>

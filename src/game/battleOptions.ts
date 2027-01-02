@@ -8,7 +8,17 @@ import { dungeonConfig } from './dungeons';
 import { floorMode } from '../data/floorModes';
 import { trialConfig } from './promotionTrial';
 import { disobedient } from './lobby';
+import { expeditionPanic, panicCheck, type PanicReport } from './panic';
 import { masteryBonus } from './mastery';
+
+/** Pânico em opções do motor. Sem ninguém em Pânico, só valem as marcas de crise, como antes da V9.0. */
+function panicOptions(state: GameState, heroIds: string[], r: PanicReport): Pick<BattleOptions, 'panic' | 'panicked'> {
+  const marked = state.heroes.filter((h) => heroIds.includes(h.id) && h.marks.some((m) => m.kind === 'panico') && !r.calmed.includes(h.id)).map((h) => h.id);
+  return { panicked: [...new Set([...marked, ...r.flee])], ...(r.panic.length ? { panic: r.panic } : {}) };
+}
+
+/** Previsão de um andar antes de partir: quem entraria em Pânico com este grupo. */
+export const forecastPanic = (state: GameState, heroIds: string[], floor: number) => panicOptions(state, heroIds, panicCheck(state, heroIds, floor, 0));
 
 /** Mesmas regras na batalha ao vivo, na previsão e na resolução offline. */
 export function battleOptionsFor(state: GameState, heroIds: string[], tactic: TacticResult | undefined = state.expedition?.tactic, plan: BattlePlan | undefined = state.expedition?.plan): BattleOptions {
@@ -30,7 +40,7 @@ export function battleOptionsFor(state: GameState, heroIds: string[], tactic: Ta
     ...(plan?.rules ? { rules: plan.rules } : {}),
     limitBreak: { faith: state.lobby.faith },
     sanity: Object.fromEntries(party.map((h) => [h.id, h.sanity])),
-    panicked: party.filter((h) => h.marks.some((m) => m.kind === 'panico')).map((h) => h.id),
+    ...panicOptions(state, heroIds, expeditionPanic(state)),
     ...(mode ? { mode } : {}),
     ...(contender ? { config: trialConfig(contender) } : {}),
     ...(ambush ? { ambush: true } : {}),

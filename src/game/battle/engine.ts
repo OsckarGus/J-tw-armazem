@@ -79,6 +79,8 @@ export interface Unit {
   cell?: Formation[string];
   /** Regra de recuo ativa: fica na Retaguarda até se recuperar. */
   retreating?: boolean;
+  /** Em Pânico: todos os atributos a 70% (V9.0). */
+  panic?: boolean;
   /** Já tentou a Quebra de Limite nesta batalha. */
   limitTried?: boolean;
 }
@@ -102,14 +104,17 @@ export type BattleEvent =
   | { type: 'order'; kind: OrderKind; name: string }
   | { type: 'end'; phase: Phase };
 
-export type OrderKind = 'focus' | 'defend' | 'heal' | 'advance' | 'protect';
+export type OrderKind = 'focus' | 'defend' | 'heal' | 'advance' | 'protect' | 'rally';
 export const ORDERS: Record<OrderKind, { name: string; desc: string; color: string }> = {
   focus: { name: 'Focar no Chefe', desc: 'Todos atacam o inimigo mais forte por 8 s (+20% de dano nele).', color: '#f97316' },
   defend: { name: 'Postura Defensiva Total', desc: 'Grupo recebe metade do dano por 6 s.', color: '#60a5fa' },
   heal: { name: 'Pulso de Cura', desc: 'Cura 30% da vida de todos e remove venenos.', color: '#4ade80' },
   advance: { name: 'Avançar!', desc: 'Todos com +20% de ATQ e de velocidade por 6 s.', color: '#facc15' },
   protect: { name: 'Proteger', desc: 'Escolha um herói: o tanque mais próximo atrai os inimigos por 6 s.', color: '#22d3ee' },
+  rally: { name: 'Encorajar', desc: 'A voz do Mestre tira o Pânico de todos. Uma vez por batalha.', color: '#f0abfc' },
 };
+/** Atributos de quem está em Pânico. */
+export const PANIC_MULT = 0.7;
 export const ORDER_COOLDOWN = 4;
 
 export interface BattleOptions {
@@ -151,6 +156,8 @@ export interface BattleOptions {
   bet?: BetId;
   /** Vieram de uma crise de pânico: recuam já na metade da vida. */
   panicked?: string[];
+  /** Em Pânico: todos os atributos ×0,7 até alguém encorajar (V9.0). */
+  panic?: string[];
 }
 
 export interface Projectile {
@@ -201,6 +208,8 @@ export class BattleEngine {
   rulesRewritten = false;
   defendT = 0;
   orderCd = 0;
+  /** O Mestre já encorajou o grupo nesta batalha. */
+  private rallied = false;
   advanceT = 0;
   /** Segundos de combate, sem contar a caminhada. */
   fightT = 0;
@@ -233,6 +242,7 @@ export class BattleEngine {
     const back = heroes.filter((h) => !CLASS_INFO[h.heroClass].front);
     front.forEach((h, i) => this.units.push(this.makeHero(h, i, 128 - i * 15)));
     back.forEach((h, i) => this.units.push(this.makeHero(h, front.length + i, 68 - i * 15)));
+    for (const u of this.units) if (u.hero && opts.panic?.includes(u.hero.id)) this.setPanic(u, true);
     if (heroes.length && (opts.mode === 'escolta' || opts.mode === 'cerco')) this.units.push(this.makeAlly(opts.mode === 'cerco'));
     // no Cerco ninguém marcha: a primeira onda vem até o grupo
     if (opts.mode === 'cerco') this.advanced = ADVANCE_DIST;
@@ -357,8 +367,23 @@ export class BattleEngine {
   }
 
   /** Ordem do Mestre (paga com Energia do Mestre na UI). */
+  /** Entra ou sai do Pânico mexendo em todos os atributos de uma vez. A fração de vida se mantém. */
+  private setPanic(u: Unit, on: boolean) {
+    if (!!u.panic === on) return;
+    const k = on ? PANIC_MULT : 1 / PANIC_MULT;
+    u.crit += u.agi * (k - 1) * 0.004;
+    for (const key of ['hp', 'maxHp', 'atk', 'def', 'baseDef', 'agi', 'int'] as const) u[key] *= k;
+    u.panic = on;
+  }
+
+  /** Alguém de pé ainda precisa ouvir o Mestre, e ele ainda não falou. */
+  get canRally() {
+    return !this.rallied && this.heroes.some((h) => !h.dead && (h.panic || this.panicked(h)));
+  }
+
   order(kind: OrderKind, targetId?: string): boolean {
     if (this.done || this.opts.sealed || this.silenced || this.orderCd > 0) return false;
+    if (kind === 'rally' && !this.canRally) return false;
     const guard = kind === 'protect' ? this.guardFor(targetId) : null;
     if (kind === 'protect' && !guard) return false;
     this.orderCd = this.opts.orderCooldown ?? ORDER_COOLDOWN;
@@ -366,6 +391,10 @@ export class BattleEngine {
     else if (kind === 'defend') this.defendT = 6;
     else if (kind === 'advance') this.advanceT = ORDER_TIME.advance;
     else if (guard) guard.taunt = ORDER_TIME.protect;
+    else if (kind === 'rally') {
+      this.rallied = true;
+      for (const h of this.heroes) if (!h.dead) this.setPanic(h, false);
+    }
     else
       for (const h of [...this.heroes, ...(this.ally && this.opts.mode !== 'cerco' ? [this.ally] : [])]) {
         if (h.dead || !this.obeys(h)) continue;
@@ -638,7 +667,7 @@ export class BattleEngine {
 
   /** Cumpre ordens (todos, menos os desobedientes desta batalha). */
   private obeys = (u: Unit) => !u.hero || !this.opts.disobey?.includes(u.hero.id);
-  private panicked = (u: Unit) => !!u.hero && !!this.opts.panicked?.includes(u.hero.id);
+  private panicked = (u: Unit) => !this.rallied && !!u.hero && !!this.opts.panicked?.includes(u.hero.id);
 
   private nearest(u: Unit, side: Side): Unit | undefined {
     if (side === 'enemy' && this.focusT > 0 && this.obeys(u)) {

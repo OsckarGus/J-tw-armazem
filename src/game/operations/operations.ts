@@ -87,11 +87,15 @@ export function heroOperationError(state: GameState, hero: Hero): string | null 
   return null;
 }
 
+/** As Fendas do Sistema não ocupam vaga. */
+export const openOperations = (state: GameState) => state.operations.active.filter((o) => !o.forced).length;
+
 /** Motivo pelo qual a operação não pode começar, ou null. */
 export function operationError(state: GameState, templateId: string, heroIds: string[], now = Date.now()): string | null {
   const t = operationById(templateId);
   if (!t) return 'Operação desconhecida.';
-  if (state.operations.active.length >= MAX_ACTIVE_OPERATIONS) return `No máximo ${MAX_ACTIVE_OPERATIONS} operações ao mesmo tempo.`;
+  if (t.forced) return 'Só o Sistema abre uma Fenda.';
+  if (openOperations(state) >= MAX_ACTIVE_OPERATIONS) return `No máximo ${MAX_ACTIVE_OPERATIONS} operações ao mesmo tempo.`;
   if (new Set(heroIds).size !== heroIds.length) return 'Herói repetido.';
   if (heroIds.length < t.minHeroes || heroIds.length > t.maxHeroes) {
     return t.solo ? 'A Provação é para exatamente 1 herói.' : `Escolha de ${t.minHeroes} a ${t.maxHeroes} heróis.`;
@@ -153,8 +157,9 @@ function combatDamage(op: Operation, t: OperationTemplate, alive: OperationSnaps
  * uma Ração ou Poção enviada nesse intervalo o salva.
  */
 export function operationTimeline(op: Operation, until: number): OpEvent[] {
-  const t = operationById(op.templateId);
-  if (!t) return [];
+  const base = operationById(op.templateId);
+  if (!base) return [];
+  const t = op.power === undefined ? base : { ...base, power: op.power };
   const hp: Record<string, number> = Object.fromEntries(op.snapshot.map((h) => [h.heroId, 1]));
   const nameOf = (id: string) => op.snapshot.find((h) => h.heroId === id)?.name ?? '?';
   const alive = () => op.snapshot.filter((h) => hp[h.heroId] > 0);
@@ -257,9 +262,12 @@ export function operationPower(snapshot: OperationSnapshot[]): number {
   return Math.round((mean * Math.pow(p.length, 0.35)) / 4);
 }
 
+/** Quanto cada dificuldade pede a mais de poder. */
+export const OPERATION_RISK = { normal: 1, pesadelo: 1.3, inferno: 1.7 };
+
 /** Poder que costuma trazer todos de volta: ameaça base, mais o desgaste das horas e a dificuldade. */
 export function recommendedPower(t: OperationTemplate, difficulty: Operation['difficulty']): number {
-  return Math.round(t.power * { 2: 1, 4: 1.2, 8: 1.45, 12: 1.5 }[t.hours] * { normal: 1, pesadelo: 1.3, inferno: 1.7 }[difficulty] * (t.weights.elite ? 1.2 : 1));
+  return Math.round(t.power * { 1: 1, 2: 1, 4: 1.2, 8: 1.45, 12: 1.5 }[t.hours] * OPERATION_RISK[difficulty] * (t.weights.elite ? 1.2 : 1));
 }
 
 /** Chance (0 a 1) de todos voltarem vivos: roda a linha do tempo real com 10 sementes, como a previsão da Torre. */

@@ -7,6 +7,7 @@ import { tickRequests } from './requests';
 import { checkTitles } from './titles';
 import { expireMarks } from './sanity';
 import { closeDays } from './discipline';
+import { forcedTick } from './forced';
 import { resolveOperations } from './operations/operations';
 
 /** Rotinas do relógio do mundo (a cada tick e ao abrir o jogo), depois de `advanceTime`. */
@@ -15,5 +16,6 @@ export function worldTick(state: GameState, now = Date.now()): GameState {
   s = ensureDailyMissions(s, now);
   s = closeDays(s, now);
   s = judgmentTick(tickRequests(dailyUpkeep(s, now, loyaltyDay), now), now);
+  s = forcedTick(s, now);
   return tutorialTick(checkTitles(s, now));
 }

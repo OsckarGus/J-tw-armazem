@@ -37,6 +37,7 @@ import { deliverRequest } from '../game/requests';
 import { bribeFairy } from '../game/fairy';
 import { buyOffer } from '../game/merchant';
 import { useElixir } from '../game/sanity';
+import { announcePanic, calmText } from '../game/panic';
 import { usePower } from '../game/powers';
 import type { StrikeResult } from '../game/forgeQuality';
 import { createInitialState } from '../game/state';
@@ -76,7 +77,8 @@ export type Action =
   | { type: 'UNEQUIP_RELIC'; heroId: string }
   | { type: 'PERSONAL_ADD'; title: string; description: string; pillar: Pillar; difficulty: 1 | 2 | 3 }
   | { type: 'PERSONAL_REMOVE' | 'PERSONAL_COMPLETE'; id: string }
-  | { type: 'SPEND_MASTER_ENERGY' }
+  /** `calmed`: quem saiu do Pânico com esta Ordem, para o registro. */
+  | { type: 'SPEND_MASTER_ENERGY'; calmed?: string[] }
   | { type: 'USE_POWER'; id: PowerId; targetId: string | null }
   | { type: 'SET_DIFFICULTY'; difficulty: Difficulty }
   | { type: 'SET_GRAPHICS'; graphics: GameState['settings']['graphics'] }
@@ -105,7 +107,10 @@ export type Action =
 
 export function reducer(state: GameState | null, action: Action): GameState | null {
   if (action.type === 'LOAD') return action.state;
-  return state && tutorialTick(apply(state, action));
+  if (!state) return null;
+  const next = apply(state, action);
+  const fights = next.expedition?.phase === 'battle' && (state.expedition?.phase !== 'battle' || state.expedition.startedAt !== next.expedition.startedAt);
+  return tutorialTick(fights ? announcePanic(next, Date.now()) : next);
 }
 
 function apply(state: GameState, action: Exclude<Action, { type: 'LOAD' }>): GameState {
@@ -188,7 +193,7 @@ function apply(state: GameState, action: Exclude<Action, { type: 'LOAD' }>): Gam
     case 'PERSONAL_COMPLETE':
       return completePersonalMission(state, action.id, now);
     case 'SPEND_MASTER_ENERGY':
-      return spendMasterEnergy(state);
+      return (action.calmed ?? []).reduce((s, name) => addLog(s, calmText(name), 'success', now), spendMasterEnergy(state));
     case 'USE_POWER':
       return usePower(state, action.id, action.targetId, now);
     case 'SET_DIFFICULTY':

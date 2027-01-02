@@ -3,6 +3,7 @@ import { DIFFICULTIES } from '../../data/difficulty';
 import { BIOME_NAME, OPERATIONS, operationById } from '../../data/operations';
 import {
   MAX_ACTIVE_OPERATIONS, OPERATION_ENERGY_COST, OPERATION_MIN_ENERGY, draftOperation, heroOperationError, operationError, operationHp, operationPower, recommendedPower, successChance,
+  openOperations,
 } from '../../game/operations/operations';
 import { HOME_WORLDS } from '../../data/memories';
 import { homeError } from '../../game/homecoming';
@@ -55,7 +56,7 @@ export function OperationsPanel() {
     <div className="panel p-3">
       <div className="mb-1 flex items-center justify-between">
         <h2 className="font-bold text-cyan-200">Operações</h2>
-        <span className="font-mono text-xs text-slate-400">{state.operations.active.length}/{MAX_ACTIVE_OPERATIONS} em andamento</span>
+        <span className="font-mono text-xs text-slate-400">{openOperations(state)}/{MAX_ACTIVE_OPERATIONS} em andamento</span>
       </div>
       <p className="mb-3 text-xs text-slate-400">Expedições longas no tempo real, mesmo com o jogo fechado. Não há como chamar de volta, e quem cai morre de vez.</p>
 

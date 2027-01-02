@@ -165,6 +165,8 @@ export interface Hero {
   hiddenPassives: string[];
   /** Percepção de nascença mais a treinada, de 0 a 100 (V8.0). Ausente = padrão da classe; ler por `perceptionOf`. */
   perception?: number;
+  /** Minutos de Ilha no Campo de Treino e no Labirinto (V9.0). Ausente = 0; ler por `trainingOf`. */
+  training?: number;
   /** Lealdade, de 0 a 100 (V8.0). Ausente = 60, o dos veteranos; ler por `loyaltyOf`. */
   loyalty?: number;
   /** Lobby a que serve em segredo. Nunca mostrar antes do julgamento. */
@@ -468,6 +470,9 @@ export interface Operation {
   homeHeroId?: string;
   /** Presentes do Mestre, na ordem em que foram enviados. */
   gifts: Gift[];
+  /** Missão Forçada (V9.0): aberta pelo Sistema, com perigo próprio. */
+  forced?: true;
+  power?: number;
 }
 
 export interface OperationReport {
@@ -568,6 +573,8 @@ export interface GameState {
   /** Torre Infinita: maior andar e os dez melhores registros (V8.0). */
   infinite: { best: number; records: { floor: number; at: number; heroNames: string[] }[] };
   chronicle: ChronicleEvent[];
+  /** Última Missão Forçada do Sistema (V9.0). */
+  forced: { lastAt: number | null };
   /** Dossiê guardado para o próximo chefe (V8.0). */
   intel: { floor: number; kind: IntelKind } | null;
   /** Tutorial da Isel (V8.0). */

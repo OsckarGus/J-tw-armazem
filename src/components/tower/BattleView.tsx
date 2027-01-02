@@ -4,6 +4,8 @@ import { useGame } from '../../store/GameProvider';
 import { BattleEngine, ORDERS, type OrderKind } from '../../game/battle/engine';
 import { SCAR_HP } from '../../game/feats';
 import { battleTitle } from '../../game/promotionTrial';
+import { calmText, expeditionPanic } from '../../game/panic';
+import { PanicLines } from './PanicLines';
 import { battleOptionsFor } from '../../game/battleOptions';
 import { ARENA_H, ARENA_SCALE, ARENA_W, DungeonRenderer } from '../../render/dungeon';
 import { RARITY_INFO } from '../../data/heroData';
@@ -19,6 +21,7 @@ interface HudUnit {
   hp: number;
   max: number;
   dead: boolean;
+  panic: boolean;
 }
 
 /** Arena em tempo real. Ao terminar, despacha o resultado (mortes, recompensas). */
@@ -40,13 +43,31 @@ export function BattleView() {
   const [choosing, setChoosing] = useState(false);
   const [refused, setRefused] = useState(false);
   const rebels = useRef<string[]>([]);
+  /** Quem entrou em Pânico nesta luta, quem o Capitão acalmou, e o aviso na tela. */
+  const scared = useRef<string[]>([]);
+  const [notice, setNotice] = useState<'panic' | 'calm' | null>(null);
+  const [calmed, setCalmed] = useState<string[]>([]);
+  const [canRally, setCanRally] = useState(false);
 
   if (!engineRef.current) {
     const party = exp.heroIds.map((id) => state.heroes.find((h) => h.id === id)!).filter(Boolean);
     const opts = battleOptionsFor(state, exp.heroIds);
     rebels.current = opts.disobey ?? [];
+    scared.current = [...new Set([...(opts.panic ?? []), ...(opts.panicked ?? [])])];
     engineRef.current = new BattleEngine(party, exp.floor, exp.seed, opts);
   }
+
+  useEffect(() => {
+    const start = expeditionPanic(stateRef.current);
+    if (start.calmed.length) setCalmed(stateRef.current.heroes.filter((h) => start.calmed.includes(h.id)).map((h) => h.name));
+    setNotice(start.panic.length ? 'panic' : start.calmed.length ? 'calm' : null);
+  }, [stateRef]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const id = setTimeout(() => setNotice(null), notice === 'panic' ? 8000 : 4000);
+    return () => clearTimeout(id);
+  }, [notice]);
 
   useEffect(() => {
     const eng = engineRef.current!;
@@ -71,7 +92,8 @@ export function BattleView() {
       hudT += real;
       if (hudT > 0.2) {
         hudT = 0;
-        setHud(eng.heroes.map((u) => ({ id: u.hero!.id, name: u.name, hp: u.hp, max: u.maxHp, dead: u.dead })));
+        setHud(eng.heroes.map((u) => ({ id: u.hero!.id, name: u.name, hp: u.hp, max: u.maxHp, dead: u.dead, panic: !!u.panic })));
+        setCanRally(eng.canRally);
         setPhase(eng.phase);
         setOrderCd(eng.orderCd);
         setTrapped(eng.trapped);
@@ -103,10 +125,15 @@ export function BattleView() {
     setRefused(false);
     if (k === 'protect' && !targetId) return setChoosing(!choosing);
     setChoosing(false);
+    const before = k === 'rally' ? engineRef.current!.heroes.filter((u) => u.panic && !u.dead).map((u) => u.name) : [];
     const ok = engineRef.current?.order(k, targetId);
     if (k === 'protect' && !ok) setRefused(true);
     if (ok) {
-      dispatch({ type: 'SPEND_MASTER_ENERGY' });
+      dispatch({ type: 'SPEND_MASTER_ENERGY', ...(before.length ? { calmed: before } : {}) });
+      if (before.length) {
+        setCalmed(before);
+        setNotice('calm');
+      }
       setOrderCd(engineRef.current!.orderCd);
     }
   };
@@ -137,6 +164,11 @@ export function BattleView() {
         <canvas ref={canvasRef} width={ARENA_W * ARENA_SCALE} height={ARENA_H * ARENA_SCALE} className="pixel max-h-full w-full max-w-[1100px] rounded-lg border border-ink-700 object-contain" style={{ aspectRatio: `${ARENA_W}/${ARENA_H}` }} />
       </div>
 
+      {notice && (
+        <div role="status" className={`border-t px-3 py-1.5 text-xs font-semibold ${notice === 'panic' ? 'border-red-800 bg-red-950/60 text-red-200' : 'border-emerald-800 bg-emerald-950/50 text-emerald-200'}`}>
+          {notice === 'panic' ? <PanicLines heroes={state.heroes.filter((h) => scared.current.includes(h.id) && hud.some((u) => u.id === h.id && u.panic))} /> : calmed.map(calmText).join(' ')}
+        </div>
+      )}
       {bets.length > 0 && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-emerald-900 bg-emerald-950/40 px-3 py-1.5 text-xs text-emerald-200">
           <b>Aposta dos Administradores</b>
@@ -145,12 +177,12 @@ export function BattleView() {
       )}
       {exp.redPortal ? <p className="border-t border-red-900 bg-red-950/40 px-3 py-2 text-xs text-red-200">A voz do Mestre não atravessa o Portal Vermelho. O grupo luta sozinho.</p> : <div className="flex flex-wrap items-center gap-2 border-t border-ink-700 bg-ink-900 px-3 py-2">
         <span className="font-mono text-xs text-yellow-300" title="Ganhe Energia do Mestre cumprindo missões pessoais e o quadro do Jarvis"><Icon name="bolt" /> {state.master.energy} · Ordem do Mestre</span>
-        {(Object.keys(ORDERS) as OrderKind[]).filter((k) => k !== 'protect' || exp.heroIds.length > 1).map((k) => (
+        {(Object.keys(ORDERS) as OrderKind[]).filter((k) => (k === 'rally' ? scared.current.length > 0 : k !== 'protect' || exp.heroIds.length > 1)).map((k) => (
           <button
             key={k}
             className="btn min-h-10 px-2 py-1 text-xs"
             style={{ borderColor: ORDERS[k].color + '99', color: ORDERS[k].color }}
-            disabled={done || state.master.energy < 1 || orderCd > 0 || silenced}
+            disabled={done || state.master.energy < 1 || orderCd > 0 || silenced || (k === 'rally' && !canRally)}
             title={ORDERS[k].desc}
             aria-pressed={k === 'protect' ? choosing : undefined}
             onClick={() => giveOrder(k)}
@@ -178,7 +210,7 @@ export function BattleView() {
                 <div className="h-1.5 overflow-hidden rounded bg-ink-950">
                   <div className="h-full transition-[width]" style={{ width: `${pct}%`, background: pct > 50 ? '#22c55e' : pct > 25 ? '#facc15' : '#ef4444' }} />
                 </div>
-                <div className="font-mono text-[10px] text-slate-500">{Math.ceil(u.hp)}/{Math.round(u.max)}{rebels.current.includes(u.id) && <span className="text-rose-300" title="Não aceita este Capitão: ignora doutrina e ordens nesta batalha"> · desobedece</span>}</div>
+                <div className="font-mono text-[10px] text-slate-500">{Math.ceil(u.hp)}/{Math.round(u.max)}{rebels.current.includes(u.id) && <span className="text-rose-300" title="Não aceita este Capitão: ignora doutrina e ordens nesta batalha"> · desobedece</span>}{u.panic && !u.dead && <span className="text-red-300"> · Pânico</span>}</div>
               </div>
             </button>
           );

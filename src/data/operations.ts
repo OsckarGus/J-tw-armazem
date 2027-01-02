@@ -1,7 +1,7 @@
 import type { HomeWorldId, Rewards } from '../types';
 import { HOME_WORLDS, HOME_WORLD_IDS } from './memories';
 
-export type OperationBiome = 'floresta' | 'ruinas' | 'neve' | 'costa' | 'mundo_natal';
+export type OperationBiome = 'floresta' | 'ruinas' | 'neve' | 'costa' | 'mundo_natal' | 'fenda';
 export type OperationBlock = 'viagem' | 'acampamento' | 'combate' | 'descoberta' | 'elite';
 
 export interface OperationTemplate {
@@ -9,7 +9,7 @@ export interface OperationTemplate {
   name: string;
   desc: string;
   biome: OperationBiome;
-  hours: 2 | 4 | 8 | 12;
+  hours: 1 | 2 | 4 | 8 | 12;
   /** true = Provação Solitária (exatamente 1 herói). */
   solo: boolean;
   minHeroes: number;
@@ -21,9 +21,11 @@ export interface OperationTemplate {
   rewards: Rewards;
   /** História Pessoal: o mundo natal de quem a puxa (V8.0). */
   home?: HomeWorldId;
+  /** Só o Sistema abre esta missão (V9.0). */
+  forced?: boolean;
 }
 
-export const BIOME_NAME: Record<OperationBiome, string> = { floresta: 'Floresta', ruinas: 'Ruínas', neve: 'Neve', costa: 'Costa', mundo_natal: 'Mundo natal' };
+export const BIOME_NAME: Record<OperationBiome, string> = { floresta: 'Floresta', ruinas: 'Ruínas', neve: 'Neve', costa: 'Costa', mundo_natal: 'Mundo natal', fenda: 'Fenda' };
 
 const squad = { viagem: 34, acampamento: 16, combate: 38, descoberta: 12 };
 const trial = { viagem: 30, acampamento: 14, combate: 46, descoberta: 10 };
@@ -75,6 +77,14 @@ export const HOME_OPERATIONS: OperationTemplate[] = HOME_WORLD_IDS.map((id) => (
   rewards: { gold: 5000, gems: 0, xp: 4000, items: { pedra_alma: 5, minerio_mitico: 1 } },
 }));
 
-export const operationById = (id: string) => OPERATIONS.find((o) => o.id === id) ?? HOME_OPERATIONS.find((o) => o.id === id);
+/** Missão Forçada (V9.0), fora da lista. O perigo e as horas de cada uma ficam gravados na própria operação. */
+export const RIFT_ID = 'fenda';
+export const RIFT_OPERATION: OperationTemplate = {
+  id: RIFT_ID, name: 'Fenda do Sistema', biome: 'fenda', hours: 1, solo: true, minHeroes: 1, maxHeroes: 1, power: 0, weights: trial, forced: true,
+  desc: 'O Sistema escolheu sozinho. Só um herói, e nenhum aviso.',
+  rewards: { gold: 800, gems: 0, xp: 500, items: { minerio_ferro: 12, minerio_cristal: 3, pedra_promocao: 1 } },
+};
+
+export const operationById = (id: string) => (id === RIFT_ID ? RIFT_OPERATION : undefined) ?? OPERATIONS.find((o) => o.id === id) ?? HOME_OPERATIONS.find((o) => o.id === id);
 /** Nome do lugar para o Memorial. */
-export const operationPlace = (t: OperationTemplate) => (t.solo ? `Provação Solitária: ${BIOME_NAME[t.biome]}` : t.name);
+export const operationPlace = (t: OperationTemplate) => (t.forced ? t.name : t.solo ? `Provação Solitária: ${BIOME_NAME[t.biome]}` : t.name);
