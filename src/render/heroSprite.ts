@@ -1,3 +1,4 @@
+import { isBroken } from '../game/durability';
 import type { Appearance, Hero, HeroClass, HomeWorldId, ItemQuality, ScarKind, WeaponStyle } from '../types';
 import { HOME_WORLDS } from '../data/memories';
 import { expressionOf, type Expression } from './face/expression';
@@ -22,6 +23,8 @@ export interface Gear {
   id?: string;
   home?: HomeWorldId;
   expr?: Expression;
+  /** Arma quebrada: nada na mão. */
+  bare?: boolean;
   /** Estrelas da arma inicial (0 a 6). */
   tier?: number;
 }
@@ -42,14 +45,15 @@ export const gearOf = (h: Look, expr: Expression = expressionOf(h)): Gear => ({
   home: h.homeWorld,
   expr,
   tier: startTier(h),
-  weapon: h.equipment.weapon.style,
+  bare: isBroken(h.equipment.weapon),
+  weapon: isBroken(h.equipment.weapon) ? undefined : h.equipment.weapon.style,
   armor: h.equipment.armor.style,
-  quality: h.equipment.weapon.quality,
+  quality: isBroken(h.equipment.weapon) ? undefined : h.equipment.weapon.quality,
   scars: h.scars.map((s) => s.kind).join(),
 });
 
 /** Tudo que muda o desenho, para as chaves de cache e os efeitos do React. */
-export const gearKey = (g: Gear = {}) => [g.id, g.expr, g.tier, g.weapon, g.armor, g.quality, g.scars].map((v) => v ?? '').join('|');
+export const gearKey = (g: Gear = {}) => [g.id, g.expr, g.tier, g.weapon, g.armor, g.quality, g.scars, g.bare ? 1 : 0].map((v) => v ?? '').join('|');
 
 const STYLE_COLORS: Partial<Record<WeaponStyle, { w: string; g: string; k: string }>> = {
   aco: { w: '#bfdbfe', g: '#475569', k: '#3f2a1d' },
@@ -147,7 +151,9 @@ export function heroSprite(a: Appearance, cls: HeroClass, o: SpriteOpts): HTMLCa
   ].join('|');
   let c = cache.get(key);
   if (!c) {
-    const grid = buildHeroGrid(a, cls, { size: o.size, anim, frame, blink: o.blink, gear: o.gear, calm });
+    const built = buildHeroGrid(a, cls, { size: o.size, anim, frame, blink: o.blink, gear: o.gear, calm });
+    // letras da arma, básica ou forjada
+    const grid = o.gear?.bare ? built.map((row) => row.map((ch) => ('WVGKwvgk'.includes(ch) ? '.' : ch))) : built;
     c = paint(outline(grid), colorsFor(a, cls, !!o.gray, o.gear));
     if (o.gear?.quality === 'obra_prima' || o.gear?.quality === 'lendaria' || o.gear?.quality === 'mitica') {
       blades.set(c, grid.flatMap((row, y) => row.flatMap((ch, x) => (ch === 'w' ? [{ x, y }] : []))));

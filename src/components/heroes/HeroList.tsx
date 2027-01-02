@@ -1,3 +1,4 @@
+import { DurabilityBar } from './DurabilityBar';
 import { SquadsView } from './SquadsView';
 import { useMemo, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
@@ -88,6 +89,7 @@ export function HeroList() {
                 <div className="h-1 flex-1 rounded bg-ink-950"><div className="h-full rounded bg-yellow-400" style={{ width: `${h.energy}%` }} /></div>
                 <div className="h-1 flex-1 rounded bg-ink-950"><div className="h-full rounded bg-orange-400" style={{ width: `${h.satiety}%` }} /></div>
               </div>
+              <div className="mt-1 flex w-full gap-1"><DurabilityBar item={h.equipment.weapon} text={false} className="flex-1" /><DurabilityBar item={h.equipment.armor} text={false} className="flex-1" /></div>
             </button>
           );
         })}

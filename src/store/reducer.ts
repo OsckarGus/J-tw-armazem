@@ -1,3 +1,7 @@
+import { repairItem, type GearRef } from '../game/durability';
+import { reconcile } from '../game/rivalry';
+import { setSpare } from '../game/forge';
+import type { BattleReport } from '../types';
 import { gainCraft } from '../game/craft';
 import { startSplit } from '../game/flank';
 import { moveToSquad, type SquadNumber } from '../game/squads';
@@ -70,7 +74,10 @@ export type Action =
   | { type: 'EXPEDITION_BATTLE' }
   /** Sem `choice`: encerra o mapa (ou abandona, o que conta como descoberto). */
   | { type: 'INVESTIGATE'; choice: SectorChoice | null }
-  | { type: 'RESOLVE_EXPEDITION'; outcome: ExpeditionResult['outcome']; deadIds: string[]; lowHpIds: string[]; limitBreaks?: LimitBreak[]; clutchIds?: string[] }
+  | { type: 'RESOLVE_EXPEDITION'; outcome: ExpeditionResult['outcome']; deadIds: string[]; lowHpIds: string[]; limitBreaks?: LimitBreak[]; clutchIds?: string[]; report?: BattleReport }
+  | { type: 'REPAIR_ITEM'; piece: GearRef; tonic?: boolean }
+  | { type: 'SET_SPARE'; heroId: string; itemId: string | null }
+  | { type: 'RECONCILE'; a: string; b: string }
   | { type: 'CLEAR_RESULT' }
   | { type: 'START_TRIAL'; heroId: string }
   | { type: 'SYNTHESIZE'; mainId: string; fodderIds: string[]; op: SynthOp; roll: number }
@@ -175,7 +182,13 @@ function apply(state: GameState, action: Exclude<Action, { type: 'LOAD' }>): Gam
     case 'INVESTIGATE':
       return action.choice ? investigateSector(state, action.choice) : checkTitles(endInvestigation(state, false, now), now);
     case 'RESOLVE_EXPEDITION':
-      return resolveBattle(state, action.outcome, action.deadIds, false, now, action.lowHpIds, action.limitBreaks, action.clutchIds);
+      return resolveBattle(state, action.outcome, action.deadIds, false, now, action.lowHpIds, action.limitBreaks, action.clutchIds, action.report);
+    case 'REPAIR_ITEM':
+      return repairItem(state, action.piece, action.tonic, now);
+    case 'SET_SPARE':
+      return setSpare(state, action.heroId, action.itemId, now);
+    case 'RECONCILE':
+      return reconcile(state, action.a, action.b, now);
     case 'CLEAR_RESULT':
       return { ...state, lastResult: null };
     case 'START_TRIAL':

@@ -1,3 +1,4 @@
+import { feastRivalry } from './rivalry';
 import type { BuildingId, GameState, ItemQuality, LobbyRank } from '../types';
 import { rankAtLeast } from './lobby';
 import { forgeUnlocked } from './forge';
@@ -81,6 +82,7 @@ export function serveBanquet(state: GameState, now = Date.now()): GameState {
     island: { ...paid.island, [stock]: banquets },
     heroes: paid.heroes.map((h) => (guests.has(h.id) ? { ...(feast ? withLoyalty(h, LOYALTY.masterBanquet) : h), satiety: clamp(h.satiety + BANQUET_SATIETY, 0, 100) } : h)),
   };
+  if (feast) s = feastRivalry(s, now);
   const sanity = banquetSanity(q) + (feast ? MASTER_BANQUET.sanity : 0);
   for (const id of guests) s = affectSanity(s, id, sanity, now);
   return addLog(s, `Banquete ${feast ? 'do Mestre ' : ''}${QUALITY_NAME[q]} na ilha: +${BANQUET_SATIETY} de saciedade${feast ? `, +${LOYALTY.masterBanquet} de Lealdade` : ''} e +${sanity} de sanidade para ${guests.size} ${guests.size > 1 ? 'heróis' : 'herói'}.`, 'success', now);

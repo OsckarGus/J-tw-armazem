@@ -1,17 +1,17 @@
+import { leaveSquads } from './squads';
 import type { GameState, Hero } from '../types';
 
 /** Arma e armadura forjadas do herói; as iniciais (sem `id`) não valem nada na mochila. */
-const forgedOf = (h: Hero) => [h.equipment.weapon, h.equipment.armor].filter((i) => i.id);
+const forgedOf = (h: Hero) => [h.equipment.weapon, h.equipment.armor, ...(h.spare ? [h.spare] : [])].filter((i) => i.id);
 
 /** Tira o herói dos postos do Lobby: Capitão, titular e pedidos do dia. */
 export function vacatePosts(state: GameState, heroId: string): GameState {
-  const { captain, squad, requests } = state.lobby;
+  const { captain, requests } = state.lobby;
   return {
     ...state,
     lobby: {
-      ...state.lobby,
+      ...leaveSquads(state.lobby, [heroId]),
       captain: captain.heroId === heroId ? { heroId: null, proven: false, wins: 0 } : captain,
-      squad: squad.filter((id) => id !== heroId),
       requests: requests.filter((r) => r.heroId !== heroId && !(r.kind === 'treino' && r.otherId === heroId)),
     },
   };

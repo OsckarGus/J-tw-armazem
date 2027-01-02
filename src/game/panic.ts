@@ -1,3 +1,4 @@
+import { coldBlooded } from './personalSkill';
 import type { GameState, Hero } from '../types';
 import { isWeakParty } from './fairy';
 import { addLog } from './jarvis';
@@ -19,6 +20,7 @@ export const isRookie = (h: Hero) => h.rarity === 1 && !h.floorsSurvived.some((f
 
 /** Por que este herói entraria em Pânico (a crise de Sanidade pesa mais que as outras), ou null. */
 export function panicReason(h: Hero, weakParty: boolean): PanicReason | null {
+  if (coldBlooded(h)) return null;
   if (h.sanity < PANIC_SANITY) return 'sanidade';
   if (isRookie(h) && trainingOf(h) < PANIC_TRAINING) return 'novato';
   return weakParty && h.rarity <= 3 ? 'grupo_fraco' : null;

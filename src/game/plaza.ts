@@ -1,6 +1,7 @@
+import { RIVALRY, addRivalry } from './rivalry';
 import type { GameState, Hero } from '../types';
 import { awayText } from './availability';
-import { accrueBonds } from './bonds';
+import { accrueBonds, bondKey } from './bonds';
 import { effectiveStats, gainHeroXp } from './heroes';
 import { addLog } from './jarvis';
 import { dayKey } from './missions';
@@ -61,5 +62,9 @@ export function duel(state: GameState, aId: string, bId: string, now = Date.now(
   };
   s = accrueBonds(s, new Map([aId, bId].map((id) => [id, { building: 'training', min: DUEL_BOND }])), now);
   s = affectSanity(s, loser.id, -2, now);
+  // perder de novo para a mesma pessoa deixa de ser amistoso
+  const pair = bondKey(aId, bId);
+  if (state.lobby.duelWinners?.[pair] === winner.id) s = addRivalry(s, aId, bId, RIVALRY.duel, now);
+  s = { ...s, lobby: { ...s.lobby, duelWinners: { ...s.lobby.duelWinners, [pair]: winner.id } } };
   return addLog(s, `Duelo na praça: ${winner.name} venceu ${loser.name} (+${xp} XP). Os dois se conhecem melhor agora.`, 'info', now);
 }

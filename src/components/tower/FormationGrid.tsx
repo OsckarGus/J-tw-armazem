@@ -1,3 +1,4 @@
+import { RivalWarning } from './RivalWarning';
 import { useRef, useState } from 'react';
 import type { BattlePlan, BattleRules, DoctrineId, Formation, Hero, Lane, Row } from '../../types';
 import { CLASS_INFO, RARITY_INFO } from '../../data/heroData';
@@ -118,6 +119,8 @@ export function FormationGrid({ heroes, plan, onChange, onRemove }: Props) {
         ) : <span>{manual ? 'Grade montada: corpo a corpo inimigo para na primeira fileira da faixa.' : 'Posição clássica. Mova alguém para ativar a proteção por faixa.'}</span>}
         <button className="btn min-h-10 text-xs" disabled={!manual} onClick={() => onChange({ ...plan, formation: undefined })}>Automático</button>
       </div>
+
+      <RivalWarning ids={heroes.map((h) => h.id)} />
 
       <div className="label mt-3 mb-1">Doutrina</div>
       <div className="grid grid-cols-2 gap-1.5 md:grid-cols-4">

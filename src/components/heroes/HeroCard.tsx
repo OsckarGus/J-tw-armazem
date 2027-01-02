@@ -1,3 +1,5 @@
+import { PersonalSection } from './PersonalSection';
+import { RivalsSection } from './RivalsSection';
 import { perceptionOf } from '../../game/perception';
 import { IconText, StarCount } from '../ui/IconText';
 import { useState } from 'react';
@@ -101,6 +103,8 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
 
             <p className="flex items-center gap-1.5 text-xs text-slate-300" title="Acha pistas e desarma armadilhas nas Investigações. Sobe com o nível e no Labirinto."><Icon name="eye" className="text-teal-300" /> Percepção <span className="font-mono text-slate-100">{Math.floor(perceptionOf(hero))}</span></p>
 
+            <PersonalSection hero={hero} />
+
             <section>
               <div className="label mb-1">Traços</div>
               <div className="grid gap-1.5 sm:grid-cols-2">
@@ -157,6 +161,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
             )}
 
             <BondsSection hero={hero} />
+            {hero.alive && <RivalsSection hero={hero} />}
 
             {hero.alive && !away && (
               <section className="space-y-2 border-t border-ink-700 pt-3">

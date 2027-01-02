@@ -85,7 +85,7 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
     const party = s.heroes.filter((h) => s.expedition!.heroIds.includes(h.id));
     const r = simulateBattle(party, s.expedition.floor, s.expedition.seed, battleOptionsFor(s, s.expedition.heroIds));
     const outcome = r.phase === 'victory' ? 'victory' : r.phase === 'defeat' ? 'defeat' : 'fled';
-    s = resolveBattle(s, outcome, r.deadIds, true, now, r.lowHpIds, r.limitBreaks, r.clutchIds);
+    s = resolveBattle(s, outcome, r.deadIds, true, now, r.lowHpIds, r.limitBreaks, r.clutchIds, r.report);
   }
 
   return worldTick(s, now);

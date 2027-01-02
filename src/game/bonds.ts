@@ -66,6 +66,10 @@ export function accrueBonds(state: GameState, work: Map<string, { building: stri
         bonds[k] = before + Math.min(list[i].min, list[j].min);
         if (before < PARTNER_MIN && bonds[k] >= PARTNER_MIN) {
           const n = (id: string) => state.heroes.find((h) => h.id === id)?.name ?? '?';
+          if (state.rivalries[k]) {
+            const { [k]: _, ...rivalries } = state.rivalries;
+            state = { ...state, rivalries };
+          }
           state = addLog(state, `${n(list[i].id)} e ${n(list[j].id)} agora são Parceiros! (+10% ATQ/DEF lutando juntos)`, 'success');
           state = addFeatTo(state, [list[i].id], { at: now, kind: 'parceiro', text: `Virou Parceiro de ${n(list[j].id)}.` });
           state = addFeatTo(state, [list[j].id], { at: now, kind: 'parceiro', text: `Virou Parceiro de ${n(list[i].id)}.` });

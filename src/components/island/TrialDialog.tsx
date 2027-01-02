@@ -25,19 +25,20 @@ export function TrialDialog({ onClose }: { onClose: () => void }) {
     dispatch({ type: 'JUDGE', verdict });
     onClose();
   };
-  const all = `Devolve ${listItems(t.stolen)}.`;
+  const assault = t.crime === 'agressao' || t.crime === 'assassinato';
+  const all = assault ? '' : `Devolve ${listItems(t.stolen)}. `;
   const options: { id: Verdict; name: string; text: string; danger?: boolean }[] = [
-    { id: 'perdoar', name: 'Perdoar', text: `Devolve só metade do que foi recuperado. Lealdade ${signed(LOYALTY.pardon)}.${spy ? ' Continua espião.' : ''}` },
-    { id: 'rebaixar', name: 'Trabalhos Pesados', text: `${all} Por 3 dias, só Forja, Cozinha e Marcenaria. Lealdade ${signed(LOYALTY.demoted)}, Fé ${signed(VERDICT_FAITH.demote)}.` },
-    { id: 'banir', name: 'Banir', text: `${all} Sai da ilha para sempre. Fé ${signed(spy ? VERDICT_FAITH.banishSpy : VERDICT_FAITH.banish)}.`, danger: true },
-    { id: 'executar', name: 'Executar', text: `${all} Morre, sem Relíquia. ${spy ? `Fé ${signed(VERDICT_FAITH.executeSpy)}.` : `Fé ${signed(VERDICT_FAITH.execute)}; todos perdem ${-EXECUTION_SANITY} de Sanidade e ${-LOYALTY.executed} de Lealdade.`}`, danger: true },
+    { id: 'perdoar', name: 'Perdoar', text: `${assault ? 'Volta ao grupo como se nada tivesse acontecido.' : 'Devolve só metade do que foi recuperado.'} Lealdade ${signed(LOYALTY.pardon)}.${spy ? ' Continua espião.' : ''}` },
+    { id: 'rebaixar', name: 'Trabalhos Pesados', text: `${all}Por 3 dias, só Forja, Cozinha e Marcenaria. Lealdade ${signed(LOYALTY.demoted)}, Fé ${signed(VERDICT_FAITH.demote)}.` },
+    { id: 'banir', name: 'Banir', text: `${all}Sai da ilha para sempre. Fé ${signed(spy ? VERDICT_FAITH.banishSpy : VERDICT_FAITH.banish)}.`, danger: true },
+    { id: 'executar', name: 'Executar', text: `${all}Morre, sem Relíquia. ${spy ? `Fé ${signed(VERDICT_FAITH.executeSpy)}.` : `Fé ${signed(VERDICT_FAITH.execute)}; todos perdem ${-EXECUTION_SANITY} de Sanidade e ${-LOYALTY.executed} de Lealdade.`}`, danger: true },
   ];
   const chosen = options.find((o) => o.id === pick);
   return (
     <Modal onClose={onClose} className="max-w-lg">
       <div className="p-4">
         <div className="flex items-start justify-between">
-          <h2 className="text-lg font-bold text-red-300">Julgamento de Traição</h2>
+          <h2 className="text-lg font-bold text-red-300">{t.crime === 'assassinato' ? 'Julgamento por Assassinato' : assault ? 'Julgamento por Agressão' : 'Julgamento de Traição'}</h2>
           <button onClick={onClose} className="text-xl leading-none text-slate-400 hover:text-white" aria-label="Fechar">×</button>
         </div>
         <div className="mt-2 flex items-center gap-3">

@@ -26,7 +26,7 @@ export function LobbyCard({ onOpen, onCustomize }: { onOpen: (s: IslandSpot) => 
     <section className="panel space-y-2 p-3">
       {accused && (
         <button className="btn btn-danger min-h-12 w-full justify-start text-left text-sm" onClick={() => setJudging(true)}>
-          <Icon name="eye" /> <span>Traição: {accused.name} espera o seu veredito</span>
+          <Icon name="eye" /> <span>Julgamento: {accused.name} espera o seu veredito</span>
         </button>
       )}
       {judging && accused && <TrialDialog onClose={() => setJudging(false)} />}

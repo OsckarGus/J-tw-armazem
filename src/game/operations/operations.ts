@@ -1,3 +1,4 @@
+import { awardMarks } from '../personalSkill';
 import { withTitleGold } from '../titles';
 import type { GameState, Gift, GiftItem, Hero, Operation, OperationReport, OperationSnapshot } from '../../types';
 import { DIFFICULTIES } from '../../data/difficulty';
@@ -343,6 +344,7 @@ function resolveOne(state: GameState, op: Operation): GameState {
     operations: { active, reports: [...state.operations.reports, report].slice(-MAX_REPORTS) },
   };
   s = killHeroes(s, deadIds, { floor: Math.min(50, state.tower.unlocked), name: operationPlace(t), witnessIds: survivorIds }, at);
+  if (op.forced) s = awardMarks(s, survivorIds, 'voltou de uma Fenda', at);
   if (home) s = finishHomecoming(s, home, at);
   return survivorIds.length
     ? addLog(s, `${t.name} concluída: ${survivorIds.length} de ${op.heroIds.length} ${survivorIds.length > 1 ? 'voltaram' : 'voltou'}. +${r.gold} Ouro, ${bagText(r.items)}, +${r.xp} XP.`, 'success', at)

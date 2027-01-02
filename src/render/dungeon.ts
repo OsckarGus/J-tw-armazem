@@ -241,6 +241,27 @@ export class DungeonRenderer {
           this.casts.push({ unit: e.unit, name: 'Não consigo!', color: '#c4b5fd', t: 0 });
           this.particles.emit(at.x, at.y - 30, 5, ['#c4b5fd', '#ffffff'], { speed: 18, life: 0.6 });
           break;
+        case 'shatter':
+          this.casts.push({ unit: e.unit, name: `${e.name} estilhaçou!`, color: '#fca5a5', t: 0 });
+          this.addTrauma(0.3);
+          this.flash(at.x, at.y - 16, 46, '#e2e8f0', 0.7);
+          this.particles.emit(at.x, at.y - 18, 22, ['#e2e8f0', '#94a3b8', '#ffffff'], { speed: 85, life: 0.7 });
+          break;
+        case 'rearm':
+          this.casts.push({ unit: e.unit, name: e.name, color: '#e2e8f0', t: 0 });
+          break;
+        case 'loot':
+          this.casts.push({ unit: e.unit, name: `${e.unit.name} arrancou a arma de um ${e.from}!`, color: '#fde68a', t: 0 });
+          this.particles.emit(at.x, at.y - 18, 12, ['#fde68a', '#ffffff'], { speed: 45, life: 0.6 });
+          break;
+        case 'aggression':
+          this.banner = { text: 'TRAIÇÃO NO GRUPO', sub: `${e.unit.name} se voltou contra ${e.target.name}`, color: '#ef4444', t: 0 };
+          this.redFlash = 0.6;
+          this.addTrauma(0.4);
+          break;
+        case 'seize':
+          this.casts.push({ unit: e.unit, name: `Tomou a arma de ${e.target.name}!`, color: '#fca5a5', t: 0 });
+          break;
         case 'artifact':
           this.banner = { text: 'O ARTEFATO', sub: 'Alguém precisa carregá-lo até a saída', color: '#22d3ee', t: 0 };
           this.flash(e.x, e.y - 8, 70, '#22d3ee', 1);

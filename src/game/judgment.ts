@@ -59,6 +59,30 @@ function takeFor(state: GameState, crime: Crime, rng: Rng): { taken: ItemBag; st
   return { taken: { [id]: n }, stolen: { [id]: Math.ceil(n / 2) } };
 }
 
+/** Queda de Fé e de Sanidade por um assassinato, antes de qualquer veredito. */
+export const MURDER = { faith: -10, sanity: -15 };
+const isAssault = (c: Crime) => c === 'agressao' || c === 'assassinato';
+
+/** Agressão numa luta: o agressor que voltou vivo responde ao Mestre. Se já há um caso aberto, este espera. */
+export function openAggression(state: GameState, from: string, victim: string, died: boolean, witnessIds: string[], now: number): GameState {
+  const name = (id: string) => state.heroes.find((h) => h.id === id)?.name ?? '?';
+  let s = state;
+  if (died) {
+    s = addLog(addFaith(s, MURDER.faith), `${name(victim)} morreu depois de ser atacado por ${name(from)}. A ilha inteira soube.`, 'danger', now);
+    for (const id of witnessIds) if (id !== from) s = affectSanity(s, id, MURDER.sanity, now);
+  }
+  if (!s.heroes.find((h) => h.id === from)?.alive) return s;
+  const trial: Trial = { heroId: from, crime: died ? 'assassinato' : 'agressao', at: now, taken: {}, stolen: {}, victim };
+  if (s.lobby.trial) return { ...s, lobby: { ...s.lobby, docket: [...(s.lobby.docket ?? []), trial] } };
+  return callTrial(s, trial, now);
+}
+
+function callTrial(state: GameState, trial: Trial, now: number): GameState {
+  const h = state.heroes.find((x) => x.id === trial.heroId)!;
+  const s = { ...state, heroes: state.heroes.map((x) => (x.id === h.id ? { ...x, task: null } : x)), lobby: { ...state.lobby, trial: { ...trial, at: now } } };
+  return addLog(s, `${h.name} atacou um companheiro na luta e espera o seu veredito. Sem decisão em 48 h, a fuga é certa.`, 'danger', now);
+}
+
 /** Sorteio do dia: o mesmo dia e a mesma ilha dão sempre o mesmo resultado. */
 function openTrial(state: GameState, now: number): GameState {
   const last = state.lobby.judgments.at(-1);
@@ -86,6 +110,14 @@ export const listItems = (bag: ItemBag) => bagText(bag).replace(/\+/g, '') || 'n
 /** Provas apresentadas no diálogo. */
 export function evidence(state: GameState, t: Trial): string[] {
   const h = state.heroes.find((x) => x.id === t.heroId);
+  if (isAssault(t.crime)) {
+    const victim = state.heroes.find((x) => x.id === t.victim)?.name ?? 'um companheiro';
+    return [
+      `Desarmado no meio da luta, ${h?.name ?? '?'} deixou os monstros de lado e avançou sobre ${victim} para tomar a arma.`,
+      t.crime === 'assassinato' ? `${victim} não voltou. O nome já está no Memorial.` : `${victim} sobreviveu e confirma tudo.`,
+      ...(h?.spy ? [`Uma carta cifrada entrega o resto: é espião do Lobby ${h.spy}.`] : []),
+    ];
+  }
   return [
     t.crime === 'loot'
       ? `A conta do último prêmio da Torre não fecha. Sob a cama de ${h?.name ?? '?'} havia ${listItems(t.taken)}.`
@@ -132,10 +164,10 @@ export function judge(state: GameState, verdict: Verdict, now = Date.now()): Gam
     text = `${who} ${crime} e foi executado por ordem do Mestre.`;
   }
   s = close(s, t, h, verdict, text, now);
-  return addLog(s, `Veredito: ${text} Recuperado: ${listItems(back)}.`, verdict === 'executar' ? 'danger' : 'warn', now);
+  return addLog(s, `Veredito: ${text}${isAssault(t.crime) ? '' : ` Recuperado: ${listItems(back)}.`}`, verdict === 'executar' ? 'danger' : 'warn', now);
 }
 
-const CRIME_TEXT: Record<Crime, string> = { loot: 'escondeu parte do prêmio da Torre', sabotagem: 'sabotou a despensa' };
+const CRIME_TEXT: Record<Crime, string> = { loot: 'escondeu parte do prêmio da Torre', sabotagem: 'sabotou a despensa', agressao: 'atacou um companheiro na luta', assassinato: 'levou um companheiro à morte' };
 
 /** Vai ao Memorial sem deixar Relíquia, e a ilha inteira sente se não era espião. */
 function execute(state: GameState, h: Hero, now: number): GameState {
@@ -143,7 +175,7 @@ function execute(state: GameState, h: Hero, now: number): GameState {
   let s = vacatePosts(returnGear(state, h), h.id);
   s = {
     ...s,
-    heroes: s.heroes.map((x) => (x.id === h.id ? { ...x, alive: false, diedAt: now, task: null, energy: 0, equipment: { weapon: bare(x.equipment.weapon), armor: bare(x.equipment.armor), relic: null } } : x)),
+    heroes: s.heroes.map((x) => (x.id === h.id ? { ...x, spare: undefined, alive: false, diedAt: now, task: null, energy: 0, equipment: { weapon: bare(x.equipment.weapon), armor: bare(x.equipment.armor), relic: null } } : x)),
     memorial: [...s.memorial, { heroId: h.id, name: h.name, level: h.level, rarity: h.rarity, heroClass: h.heroClass, appearance: h.appearance, traits: h.traits, floor, diedAt: now, place: EXECUTION_PLACE }],
   };
   if (h.spy) return addFaith(s, VERDICT_FAITH.executeSpy);
@@ -158,7 +190,7 @@ function flee(state: GameState, t: Trial, now: number): GameState {
   const h = state.heroes.find((x) => x.id === t.heroId);
   if (!h) return { ...state, lobby: { ...state.lobby, trial: undefined } };
   const s = close(leaveIsland(state, h.id), t, h, 'fuga', `${h.name} ${CRIME_TEXT[t.crime]} e fugiu antes do veredito${h.spy ? `, de volta ao Lobby ${h.spy}` : ''}.`, now);
-  return addLog(s, `${h.name} fugiu antes do veredito e levou ${listItems(t.stolen)}.`, 'danger', now);
+  return addLog(s, `${h.name} fugiu antes do veredito${isAssault(t.crime) ? '' : ` e levou ${listItems(t.stolen)}`}.`, 'danger', now);
 }
 
 /** Relógio do tribunal: fim da pena, fuga depois de 48 h e o sorteio do dia. */
@@ -170,6 +202,11 @@ export function judgmentTick(state: GameState, now: number): GameState {
   }
   const t = s.lobby.trial;
   if (t) return now - t.at >= TRIAL.fleeMs ? flee(s, t, now) : s;
+  const [next, ...docket] = s.lobby.docket ?? [];
+  if (next) {
+    s = { ...s, lobby: { ...s.lobby, docket } };
+    return s.heroes.some((h) => h.id === next.heroId && h.alive) ? callTrial(s, next, now) : s;
+  }
   const today = dayKey(now);
   if (s.lobby.trialDay === today) return s;
   return openTrial({ ...s, lobby: { ...s.lobby, trialDay: today } }, now);

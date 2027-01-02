@@ -1,3 +1,5 @@
+import { DurabilityBar } from '../heroes/DurabilityBar';
+import { RepairButtons } from '../heroes/RepairButtons';
 import { useState } from 'react';
 import { FORGE_RECIPES, RECIPES } from '../../data/forge';
 import { MAX_UPGRADES, canAfford, canUse, forgedItems, upgradeCost, upgradeError, upgradedQuality } from '../../game/forge';
@@ -168,6 +170,8 @@ export function ForgePanel({ onClose }: { onClose: () => void }) {
                         <span className="font-mono text-emerald-300">{bonusText(item.bonus)}</span> · {hero ? `com ${hero.name}` : 'no inventário'}
                       </div>
                       <MythicInfo item={item} />
+                      <DurabilityBar item={item} className="mt-1 max-w-48" />
+                      <RepairButtons item={item} piece={{ itemId: item.id! }} />
                     </div>
                     {maxed ? (
                       <span className="text-[11px] text-slate-500">{err}</span>

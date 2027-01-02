@@ -1,3 +1,4 @@
+import { sanityLossMult } from './personalSkill';
 import { ITEMS } from '../data/items';
 import type { GameState, Hero } from '../types';
 import { awayText } from './availability';
@@ -25,7 +26,7 @@ export const PANIC_FLEE_HP = 0.5;
 /** Teto de Sanidade: 100, ou 110 com o título Inquebrável. */
 export const sanityMax = (h: Pick<Hero, 'titles'>) => (h.titles?.equipped === 'inquebravel' ? 110 : 100);
 
-export const changeSanity = (h: Hero, delta: number): Hero => ({ ...h, sanity: clamp(h.sanity + delta, 0, sanityMax(h)) });
+export const changeSanity = (h: Hero, delta: number): Hero => ({ ...h, sanity: clamp(h.sanity + (delta < 0 ? delta * sanityLossMult(h) : delta), 0, sanityMax(h)) });
 
 export const sanityState = (h: Pick<Hero, 'sanity'>): 'estavel' | 'abalado' | 'panico' => (h.sanity >= 50 ? 'estavel' : h.sanity >= 25 ? 'abalado' : 'panico');
 

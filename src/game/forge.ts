@@ -1,3 +1,4 @@
+import { RIVALRY, addRivalry } from './rivalry';
 import type { EquipItem, GameState, Hero, ItemQuality, Relic } from '../types';
 import { addFeat } from './feats';
 import { FORGE_UNLOCK_FLOOR, RECIPES, recipeById, type Recipe } from '../data/forge';
@@ -84,8 +85,9 @@ export function equipItem(state: GameState, heroId: string, itemId: string, now 
   if (!item || !hero || !hero.alive || !item.slot || !canUse(hero, item)) return state;
   const old = hero.equipment[item.slot];
   const items = state.items.filter((i) => i.id !== itemId);
-  if (old.id) items.push(old);
-  const next = { ...hero, equipment: { ...hero.equipment, [item.slot]: item } };
+  if (old.id) items.push({ ...old, from: hero.id });
+  const { from, ...worn } = item;
+  const next = { ...hero, equipment: { ...hero.equipment, [item.slot]: worn } };
   // trocar e recolocar o mesmo item não repete o feito
   const feat = { at: now, kind: 'lendaria' as const, text: `Recebeu ${itemName(item)}, obra ${item.quality === 'mitica' ? 'Mítica' : 'Lendária'} da ${recipeOf(item)?.workshop ? 'Marcenaria' : 'Forja'}.` };
   const isNew = (item.quality === 'lendaria' || item.quality === 'mitica') && !hero.feats.some((f) => f.kind === feat.kind && f.text === feat.text);
@@ -94,7 +96,23 @@ export function equipItem(state: GameState, heroId: string, itemId: string, now 
     items,
     heroes: state.heroes.map((h) => (h.id === heroId ? (isNew ? addFeat(next, feat) : next) : h)),
   };
-  return addLog(s, `${hero.name} equipou ${itemName(item)}.`, 'info', now);
+  return addLog(handDown(s, from, hero.id, now), `${hero.name} equipou ${itemName(item)}.`, 'info', now);
+}
+
+/** A peça que o Mestre tirou de um e deu a outro não é esquecida. */
+const handDown = (s: GameState, from: string | undefined, to: string, now: number) => (from ? addRivalry(s, from, to, RIVALRY.gear, now) : s);
+
+/** Guarda uma arma do baú como reserva, ou devolve a atual com null. */
+export function setSpare(state: GameState, heroId: string, itemId: string | null, now = Date.now()): GameState {
+  const hero = state.heroes.find((h) => h.id === heroId && h.alive);
+  const item = itemId ? state.items.find((i) => i.id === itemId) : undefined;
+  if (!hero || awayText(state, hero) || (itemId ? item?.slot !== 'weapon' || !canUse(hero, item) : !hero.spare)) return state;
+  const { spare: old, ...bare } = hero;
+  const items = state.items.filter((i) => i !== item);
+  if (old) items.push({ ...old, from: hero.id });
+  const { from, ...kept } = item ?? { name: '', bonus: {} } as EquipItem;
+  const s = { ...state, items, heroes: state.heroes.map((h) => (h.id === heroId ? (item ? { ...bare, spare: kept } : bare) : h)) };
+  return addLog(handDown(s, from, heroId, now), item ? `${hero.name} leva ${itemName(item)} como arma reserva.` : `${hero.name} deixou a arma reserva no baú.`, 'info', now);
 }
 
 export const MAX_UPGRADES = 3;
@@ -107,7 +125,7 @@ export const upgradeCost = (item: EquipItem) => {
 /** Itens forjados que existem: no inventário e nos heróis vivos. */
 export function forgedItems(state: GameState): { item: EquipItem; hero: Hero | null }[] {
   return [
-    ...state.heroes.filter((h) => h.alive).flatMap((hero) => [hero.equipment.weapon, hero.equipment.armor].filter((i) => i.id).map((item) => ({ item, hero }))),
+    ...state.heroes.filter((h) => h.alive).flatMap((hero) => [hero.equipment.weapon, hero.equipment.armor, ...(hero.spare ? [hero.spare] : [])].filter((i) => i.id).map((item) => ({ item, hero }))),
     ...state.items.map((item) => ({ item, hero: null })),
   ];
 }
@@ -143,7 +161,7 @@ export function upgradeItem(state: GameState, itemId: string, strikes: StrikeRes
     ...spend(state, upgradeCost(old))!,
     items: state.items.map(swap),
     heroes: state.heroes.map((h) =>
-      h.equipment.weapon.id === itemId || h.equipment.armor.id === itemId
+      h.spare?.id === itemId ? { ...h, spare: item } : h.equipment.weapon.id === itemId || h.equipment.armor.id === itemId
         ? { ...h, equipment: { ...h.equipment, weapon: swap(h.equipment.weapon), armor: swap(h.equipment.armor) } }
         : h,
     ),

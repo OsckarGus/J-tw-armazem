@@ -1,3 +1,4 @@
+import { RIVALRY, addRivalry } from './rivalry';
 import { leaveSquads } from './squads';
 import type { GameState, Hero, ItemQuality, LobbyRank, LobbyState, MemorialEntry, MonumentId } from '../types';
 import { LOBBY_RANKS, MONUMENTS, MONUMENT_FAITH, RANK_ORDER, monumentById } from '../data/monuments';
@@ -88,7 +89,9 @@ export function setCaptain(state: GameState, heroId: string | null, now = Date.n
   if (state.expedition || heroId === state.lobby.captain.heroId) return state;
   const h = state.heroes.find((x) => x.id === heroId && x.alive);
   if ((heroId && !h) || (h && heldReason(state, h))) return state;
-  const s = { ...state, lobby: { ...state.lobby, captain: { heroId, proven: false, wins: 0 } } };
+  const old = state.lobby.captain.heroId;
+  let s: GameState = { ...state, lobby: { ...state.lobby, captain: { heroId, proven: false, wins: 0 } } };
+  if (old && h) s = addRivalry(s, old, h.id, RIVALRY.captain, now);
   return addLog(s, h ? `${h.name} é o novo Capitão de Campo.` : 'O posto de Capitão ficou vago.', 'info', now);
 }
 

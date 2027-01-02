@@ -1,3 +1,5 @@
+import { awardMarks } from './personalSkill';
+import { RIVALRY, pairRivalry } from './rivalry';
 import { guidedClimb } from './tutorial';
 import { recordInfinite } from './infinite';
 import { betRewards, expeditionBet } from './bets';
@@ -160,7 +162,10 @@ export function endInvestigation(state: GameState, auto = false, now = Date.now(
   const e = state.expedition;
   if (e?.phase !== 'investigacao' || !e.investigation) return state;
   const intel = intelOf(e.investigation);
-  if (intel) return resolveExpedition(state, 'victory', [], auto, now, [], [], intel);
+  if (intel) {
+    const s = awardMarks(resolveExpedition(state, 'victory', [], auto, now, [], [], intel), e.heroIds, 'investigou sem ser visto', now);
+    return pairRivalry(s, e.heroIds, RIVALRY.win, now);
+  }
   return addLog({ ...state, expedition: { ...e, phase: 'battle', ambush: true } }, `O grupo foi descoberto no Andar ${e.floor}. Emboscada!`, 'danger', now);
 }
 

@@ -36,7 +36,7 @@ export function flankOptions(state: GameState, floor: number, ids: string[]): Ba
   const party = state.heroes.filter((h) => ids.includes(h.id));
   const { heroId } = state.lobby.captain;
   return {
-    config: flankConfig(floor), difficulty: state.settings.difficulty, partnered: partneredInParty(state, ids),
+    wear: true, config: flankConfig(floor), difficulty: state.settings.difficulty, partnered: partneredInParty(state, ids),
     sanity: Object.fromEntries(party.map((h) => [h.id, h.sanity])),
     ...(heroId && ids.includes(heroId) ? { captain: true } : {}),
     ...forecastPanic(state, ids, floor),
@@ -67,7 +67,7 @@ export function startSplit(state: GameState, floor: number, heroIds: string[], f
   const r = simulateBattle(party, floor, (s.expedition.seed ^ FLANK.seed) >>> 0, flankOptions(state, floor, flankIds));
   const phase = r.phase === 'victory' || r.phase === 'defeat' ? r.phase : 'fled';
   return addLog(
-    { ...s, expedition: { ...s.expedition, flank: { heroIds: [...flankIds], kind, result: { phase, deadIds: r.deadIds, time: r.time, lowHpIds: r.lowHpIds } } } },
+    { ...s, expedition: { ...s.expedition, flank: { heroIds: [...flankIds], kind, result: { phase, deadIds: r.deadIds, time: r.time, lowHpIds: r.lowHpIds, report: r.report } } } },
     `Operação Dividida: ${party.map((h) => h.name).join(', ')} ${kind === 'flanco' ? 'seguram o flanco' : 'escoltam os suprimentos'}.`, 'warn', now,
   );
 }

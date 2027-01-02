@@ -1,7 +1,7 @@
 import { BET_RULES, type BetId } from '../../data/bets';
 import { AMBUSHED } from '../tactics/investigation';
 import { CLUTCH_HP } from '../titles';
-import type { BattleRules, DoctrineId, Formation, Hero, LimitBreak, TacticResult, FlankKind } from '../../types';
+import type { BattleRules, DoctrineId, Formation, Hero, LimitBreak, TacticResult, FlankKind, BattleReport } from '../../types';
 import { CLASS_INFO } from '../../data/heroData';
 import { BOSSES, CHAPTER_BOSS_MULT, ELITE_MULT, MONSTERS, type BossKind, type MonsterKind } from '../../data/monsters';
 import { SKILLS, type SkillDef } from '../../data/skills';
@@ -15,6 +15,7 @@ import type { FloorMode } from '../../data/floorModes';
 import { AMBUSH, CASTER_GUARD, LANE_Y, PHALANX, PINCER, ROW_X, SHIELD_DEF, autoFormation, isAutoFormation } from '../formation';
 import { limitSkill } from '../limitBreak';
 import { bossAct } from './bossAi';
+import { Arms, type Arm, type Rivals } from './arms';
 import { SCAR_HP } from '../feats';
 import { DIFFICULTIES, ENEMY_BASE, type Difficulty } from '../../data/difficulty';
 import { PARTNER_BONUS, VONTADE_CRIT, vontadeChapters } from '../bonds';
@@ -81,6 +82,13 @@ export interface Unit {
   retreating?: boolean;
   /** Em Pânico: todos os atributos a 70% (V9.0). */
   panic?: boolean;
+  /** Arma na mão e reserva ainda guardada (V9.0, só com `wear`). */
+  arm?: Arm;
+  spare?: Arm;
+  /** Lutando com as mãos. */
+  bare?: boolean;
+  /** Rivalidade: a unidade que este herói está atacando. */
+  assault?: string;
   /** Já tentou a Quebra de Limite nesta batalha. */
   limitTried?: boolean;
 }
@@ -103,9 +111,12 @@ export type BattleEvent =
   | { type: 'rockfall'; x: number; y: number }
   | { type: 'limitBreak'; unit: Unit; skill: SkillDef | null }
   | { type: 'order'; kind: OrderKind; name: string }
+  | { type: 'shatter' | 'rearm'; unit: Unit; name: string }
+  | { type: 'loot'; unit: Unit; from: string }
+  | { type: 'aggression' | 'seize'; unit: Unit; target: Unit }
   | { type: 'end'; phase: Phase };
 
-export type OrderKind = 'focus' | 'defend' | 'heal' | 'advance' | 'protect' | 'rally';
+export type OrderKind = 'focus' | 'defend' | 'heal' | 'advance' | 'protect' | 'rally' | 'contain';
 export const ORDERS: Record<OrderKind, { name: string; desc: string; color: string }> = {
   focus: { name: 'Focar no Chefe', desc: 'Todos atacam o inimigo mais forte por 8 s (+20% de dano nele).', color: '#f97316' },
   defend: { name: 'Postura Defensiva Total', desc: 'Grupo recebe metade do dano por 6 s.', color: '#60a5fa' },
@@ -113,6 +124,7 @@ export const ORDERS: Record<OrderKind, { name: string; desc: string; color: stri
   advance: { name: 'Avançar!', desc: 'Todos com +20% de ATQ e de velocidade por 6 s.', color: '#facc15' },
   protect: { name: 'Proteger', desc: 'Escolha um herói: o tanque mais próximo atrai os inimigos por 6 s.', color: '#22d3ee' },
   rally: { name: 'Encorajar', desc: 'A voz do Mestre tira o Pânico de todos. Uma vez por batalha.', color: '#f0abfc' },
+  contain: { name: 'Contenção', desc: 'Para na hora quem se voltou contra um companheiro, que fica atordoado por 2 s. Uma vez por batalha.', color: '#ef4444' },
 };
 /** Atributos de quem está em Pânico. */
 export const PANIC_MULT = 0.7;
@@ -159,6 +171,10 @@ export interface BattleOptions {
   panicked?: string[];
   /** Em Pânico: todos os atributos ×0,7 até alguém encorajar (V9.0). */
   panic?: string[];
+  /** Desgaste das armas e armaduras, Luta Desarmada e saque (V9.0). */
+  wear?: boolean;
+  /** Rivais no grupo (V9.0). Só vale junto de `wear`. */
+  rivals?: Rivals;
   /** Operação Dividida (V9.0): o que acontece no segundo `at`, quando a luta do flanco termina. */
   flank?: { kind: FlankKind; outcome: 'victory' | 'defeat'; at: number };
 }
@@ -192,6 +208,8 @@ export const EXTRACTION = { time: 30, afterWave: 1, every: 3, dmg: 0.04, exitX: 
 export const SIEGE = { every: 12, hp: 1.5, x: 22, y: 134, hold: 30 };
 /** Dano extra em quem o Vigia marcou. */
 export const MARKED = 1.5;
+/** Marca de provação: vencer depois de ficar abaixo disto. */
+const NEAR_DEATH = 0.1;
 const ORDER_TIME = { advance: 6, protect: 6 };
 const ADVANCE_DIST = 150;
 const MAX_TIME = 600;
@@ -236,6 +254,10 @@ export class BattleEngine {
   readonly seed: number;
 
   private opts: BattleOptions;
+  /** Armas da luta; ausente sem `wear`. */
+  private arms?: Arms;
+  /** Quem está conjurando agora, para saber de quem foi o golpe final. */
+  private actor?: Unit;
 
   constructor(heroes: Hero[], floor: number, seed: number, opts: BattleOptions = {}) {
     this.opts = opts;
@@ -249,6 +271,7 @@ export class BattleEngine {
     const back = heroes.filter((h) => !CLASS_INFO[h.heroClass].front);
     front.forEach((h, i) => this.units.push(this.makeHero(h, i, 128 - i * 15)));
     back.forEach((h, i) => this.units.push(this.makeHero(h, front.length + i, 68 - i * 15)));
+    if (opts.wear) this.arms = new Arms(this, opts.rivals);
     for (const u of this.units) if (u.hero && opts.panic?.includes(u.hero.id)) this.setPanic(u, true);
     if (heroes.length && (opts.mode === 'escolta' || opts.mode === 'cerco')) this.units.push(this.makeAlly(opts.mode === 'cerco'));
     // no Cerco ninguém marcha: a primeira onda vem até o grupo
@@ -311,6 +334,11 @@ export class BattleEngine {
   /** Quem está de pé e chegou a 1% da vida ou menos (título Desafiante da Morte). */
   get clutchHeroIds() {
     return this.heroes.filter((u) => !u.dead && u.minHpRatio <= CLUTCH_HP).map((u) => u.hero!.id);
+  }
+
+  /** Desgaste, apuros e brigas desta luta. */
+  get report(): BattleReport | undefined {
+    return this.arms && { gear: this.arms.gear, near: this.lowHpHeroIds(NEAR_DEATH), feuds: this.arms.feuds };
   }
 
   private makeHero(h: Hero, i: number, formX: number): Unit {
@@ -388,7 +416,19 @@ export class BattleEngine {
     return !this.rallied && this.heroes.some((h) => !h.dead && (h.panic || this.panicked(h)));
   }
 
+  /** Há alguém para conter, e a voz do Mestre chega. */
+  get canContain() {
+    return !this.done && !this.opts.sealed && !this.silenced && !!this.arms?.canContain;
+  }
+
   order(kind: OrderKind, targetId?: string): boolean {
+    // emergência: não espera a recarga das outras Ordens
+    if (kind === 'contain') {
+      if (!this.canContain) return false;
+      this.arms!.contain();
+      this.events.push({ type: 'order', kind, name: ORDERS[kind].name });
+      return true;
+    }
     if (this.done || this.opts.sealed || this.silenced || this.orderCd > 0) return false;
     if (kind === 'rally' && !this.canRally) return false;
     const guard = kind === 'protect' ? this.guardFor(targetId) : null;
@@ -527,6 +567,7 @@ export class BattleEngine {
     } else if (this.phase === 'fight') {
       this.fightT += dt;
       this.guardCasters(dt);
+      this.arms?.tick(dt);
       if (this.artifact) return this.updateExtraction(dt);
       for (const u of this.units) if (!u.dead) this.updateUnit(u, dt);
       this.updateProjectiles(dt);
@@ -594,7 +635,8 @@ export class BattleEngine {
   /** Extração: alguém carrega o Artefato até a saída enquanto os outros abrem caminho. */
   private updateExtraction(dt: number) {
     const art = this.artifact!;
-    const alive = this.heroes.filter((h) => !h.dead);
+    const alive = this.heroes.filter((h) => !h.dead && !h.assault);
+    if (!alive.length) alive.push(...this.heroes.filter((h) => !h.dead));
     let carrier = alive.find((h) => h.id === art.carrier);
     if (!carrier) {
       // caiu no chão: o mais próximo vai buscar
@@ -614,7 +656,7 @@ export class BattleEngine {
     for (const u of this.units) {
       if (u.dead || u === carrier) continue;
       const foe = u.hero && this.collapseT !== null ? this.nearest(u, 'enemy') : undefined;
-      if (u.side === 'enemy' || (foe && Math.abs(foe.x - u.x) < this.reach(u) + 40)) this.updateUnit(u, dt);
+      if (u.side === 'enemy' || u.assault || (foe && Math.abs(foe.x - u.x) < this.reach(u) + 40)) this.updateUnit(u, dt);
       else if (Math.abs(carrier.x - u.x) > 24) this.walk(u, carrier.x + (u.x > carrier.x ? 20 : -20), u.y, this.speedOf(u), dt);
     }
     this.updateProjectiles(dt);
@@ -733,6 +775,7 @@ export class BattleEngine {
 
     // Raiz Primordial: preso no lugar
     if (u.timers.rooted > this.time) return;
+    if (u.assault && this.arms!.assault(u, dt)) return;
     const foeSide: Side = u.side === 'hero' ? 'enemy' : 'hero';
     const target = u.side === 'enemy' ? this.enemyTarget(u) : this.nearest(u, foeSide);
     if (!target) {
@@ -785,11 +828,25 @@ export class BattleEngine {
     }
     u.attackT = 0.25;
 
-    if (u.side === 'hero' && !this.bets.includes('sem_magia') && this.tryCast(u, target)) return;
+    if (u.side === 'hero' && !this.bets.includes('sem_magia') && this.cast(u, target)) return;
     const ranged = u.range > 30;
     const { dmg, crit } = this.roll(u, u.atk, 1, target, false);
+    if (u.hero) this.arms?.strike(u, target);
     if (ranged) this.shoot(u, target, dmg, crit, u.hero?.heroClass === 'mago' ? '#c084fc' : u.side === 'hero' ? '#fef08a' : '#f87171', false);
     else this.applyDamage(target, dmg, crit, false, u);
+  }
+
+  // ---- usados por `Arms`
+  inPanic = (u: Unit) => !!u.panic || this.panicked(u);
+  /** Anda em linha reta até outra unidade. */
+  approach(u: Unit, to: Unit, dt: number) {
+    this.walk(u, to.x, to.y, this.speedOf(u), dt);
+  }
+  /** Um golpe de herói contra herói. */
+  brawl(u: Unit, target: Unit) {
+    u.cd = 1.4 * (12 / (12 + u.agi));
+    u.attackT = 0.25;
+    this.hit(u, target, u.atk, false);
   }
 
   private speedOf(u: Unit) {
@@ -927,6 +984,7 @@ export class BattleEngine {
       dmg -= absorbed;
     }
     target.hp -= dmg;
+    if (target.hero && !silent) this.arms?.struck(target, dmg);
     target.minHpRatio = Math.min(target.minHpRatio, Math.max(0, target.hp / target.maxHp));
     target.hurtT = 0.18;
     if (!silent) {
@@ -937,6 +995,7 @@ export class BattleEngine {
       target.dead = true;
       target.deathT = 0;
       this.events.push({ type: 'death', unit: target });
+      if (!silent) this.arms?.slain(src ?? this.actor, target);
     } else if (this.opts.limitBreak) this.tryLimitBreak(target);
   }
 
@@ -983,6 +1042,13 @@ export class BattleEngine {
     this.projectiles = this.projectiles.filter((p) => p.dmg >= 0);
   }
 
+  private cast(u: Unit, target: Unit): boolean {
+    this.actor = u;
+    const done = this.tryCast(u, target);
+    this.actor = undefined;
+    return done;
+  }
+
   private tryCast(u: Unit, target: Unit): boolean {
     const allies = this.heroes.filter((h) => !h.dead);
     const foes = this.enemies.filter((e) => !e.dead);
@@ -1022,6 +1088,7 @@ export class BattleEngine {
         if (def.ranged) this.shoot(u, target, dmg, crit, def.color, def.scale === 'int');
         else this.applyDamage(target, dmg, crit, false);
       }
+      if (def.kind !== 'heal' && def.kind !== 'shield' && def.kind !== 'taunt') this.arms?.strike(u, target);
       s.cd = def.cooldown;
       u.castT = 0.45;
       this.events.push({ type: 'cast', unit: u, skill: def });
@@ -1038,11 +1105,11 @@ export class BattleEngine {
 }
 
 /** Resolve a batalha sem tela, em passos fixos (usado quando a página fecha durante o combate). */
-export function simulateBattle(heroes: Hero[], floor: number, seed: number, opts: BattleOptions = {}): { phase: Phase; deadIds: string[]; time: number; lowHpIds: string[]; limitBreaks: LimitBreak[]; clutchIds: string[] } {
+export function simulateBattle(heroes: Hero[], floor: number, seed: number, opts: BattleOptions = {}): { phase: Phase; deadIds: string[]; time: number; lowHpIds: string[]; limitBreaks: LimitBreak[]; clutchIds: string[]; report?: BattleReport } {
   const eng = new BattleEngine(heroes, floor, seed, opts);
   while (!eng.done) {
     eng.update(1 / 30);
     eng.events.length = 0;
   }
-  return { phase: eng.phase, deadIds: eng.deadHeroIds, time: eng.time, lowHpIds: eng.lowHpHeroIds(SCAR_HP), limitBreaks: eng.limitBreaks, clutchIds: eng.clutchHeroIds };
+  return { phase: eng.phase, deadIds: eng.deadHeroIds, time: eng.time, lowHpIds: eng.lowHpHeroIds(SCAR_HP), limitBreaks: eng.limitBreaks, clutchIds: eng.clutchHeroIds, ...(eng.report ? { report: eng.report } : {}) };
 }

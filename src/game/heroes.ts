@@ -1,3 +1,5 @@
+import { personalMods } from './personalSkill';
+import { isBroken } from './durability';
 import { MYTHIC_PASSIVES } from '../data/mythic';
 import { heroTitle } from '../data/titles';
 import type { Appearance, Hero, HeroClass, Rarity, StatMods, Stats, TraitId } from '../types';
@@ -161,8 +163,9 @@ export function heroMods(hero: Hero): StatMods {
   };
   if (hero.marks?.some((m) => m.kind === 'trauma')) add({ atk: -0.1 });
   for (const id of hero.hiddenPassives ?? []) add(HIDDEN_PASSIVES[id]?.mods);
-  for (const item of [hero.equipment.weapon, hero.equipment.armor]) for (const id of item.passives ?? []) add(MYTHIC_PASSIVES[id]?.mods);
+  for (const item of [hero.equipment.weapon, hero.equipment.armor]) for (const id of isBroken(item) ? [] : item.passives ?? []) add(MYTHIC_PASSIVES[id]?.mods);
   add(heroTitle(hero)?.mods);
+  add(personalMods(hero));
   return out;
 }
 
@@ -175,7 +178,7 @@ export function effectiveStats(hero: Hero): Stats {
   // Despertar de Sobrevivência: só os atributos base
   if (hero.marks?.some((m) => m.kind === 'despertar')) for (const k of Object.keys(s) as (keyof Stats)[]) s[k] *= 1.1;
   for (const item of [hero.equipment.weapon, hero.equipment.armor, hero.equipment.relic]) {
-    if (!item) continue;
+    if (!item || ('durability' in item && isBroken(item))) continue;
     for (const [k, v] of Object.entries(item.bonus)) s[k as keyof Stats] += v ?? 0;
   }
   const { crit: _crit, ...mods } = heroMods(hero);

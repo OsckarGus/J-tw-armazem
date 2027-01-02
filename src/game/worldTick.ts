@@ -1,3 +1,4 @@
+import { rivalryDay } from './rivalry';
 import { tutorialTick } from './tutorial';
 import type { GameState } from '../types';
 import { ensureDailyMissions } from './missions';
@@ -15,7 +16,7 @@ export function worldTick(state: GameState, now = Date.now()): GameState {
   let s = expireMarks(resolveOperations(state, now), now);
   s = ensureDailyMissions(s, now);
   s = closeDays(s, now);
-  s = judgmentTick(tickRequests(dailyUpkeep(s, now, loyaltyDay), now), now);
+  s = judgmentTick(tickRequests(dailyUpkeep(s, now, (x, fed) => rivalryDay(loyaltyDay(x, fed), now)), now), now);
   s = forcedTick(s, now);
   return tutorialTick(checkTitles(s, now));
 }

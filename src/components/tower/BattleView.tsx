@@ -1,3 +1,4 @@
+import { WORN } from '../../game/durability';
 import { SQUAD_INFO, SQUAD_NUMBERS, squadIds } from '../../game/squads';
 import { BETS, type BetId } from '../../data/bets';
 import { useEffect, useRef, useState } from 'react';
@@ -26,12 +27,14 @@ interface HudUnit {
   max: number;
   dead: boolean;
   panic: boolean;
+  /** Fração que resta da arma na mão; null sem arma. */
+  arm: number | null;
   expr: Expression;
 }
 
 /** Ícone e nome curto de cada Ordem, para caber no botão redondo. */
 const ORDER_LOOK: Record<OrderKind, [IconName, string]> = {
-  focus: ['target', 'Focar'], defend: ['shield', 'Defender'], heal: ['heart', 'Curar'], advance: ['swords', 'Avançar'], protect: ['person', 'Proteger'], rally: ['flag', 'Encorajar'],
+  focus: ['target', 'Focar'], defend: ['shield', 'Defender'], heal: ['heart', 'Curar'], advance: ['swords', 'Avançar'], protect: ['person', 'Proteger'], rally: ['flag', 'Encorajar'], contain: ['hand', 'Conter'],
 };
 const RING = 2 * Math.PI * 22;
 
@@ -60,6 +63,8 @@ export function BattleView() {
   const [notice, setNotice] = useState<'panic' | 'calm' | null>(null);
   const [calmed, setCalmed] = useState<string[]>([]);
   const [canRally, setCanRally] = useState(false);
+  /** Briga no grupo: quem atacou quem, enquanto durar. */
+  const [brawl, setBrawl] = useState<{ from: string; to: string } | null>(null);
   const cooldown = useRef(ORDER_COOLDOWN);
   /** Regras da Aposta abertas: no começo da luta e ao tocar no selo. */
   const [showBets, setShowBets] = useState(true);
@@ -109,8 +114,11 @@ export function BattleView() {
       hudT += real;
       if (hudT > 0.2) {
         hudT = 0;
-        setHud(eng.heroes.map((u) => ({ id: u.hero!.id, name: u.name, hp: u.hp, max: u.maxHp, dead: u.dead, panic: !!u.panic, expr: expressionOf(u.hero!, { hp: u.hp / u.maxHp, panic: !!u.panic, resolve: renderer.captainId === u.hero!.id && eng.phase === 'fight' }) })));
+        setHud(eng.heroes.map((u) => ({ id: u.hero!.id, name: u.name, hp: u.hp, max: u.maxHp, dead: u.dead, panic: !!u.panic, arm: u.arm ? u.arm.left / u.arm.max : null, expr: expressionOf(u.hero!, { hp: u.hp / u.maxHp, panic: !!u.panic, resolve: renderer.captainId === u.hero!.id && eng.phase === 'fight' }) })));
         setCanRally(eng.canRally);
+        const mad = eng.heroes.find((u) => u.assault && !u.dead);
+        const prey = mad && eng.heroes.find((u) => u.id === mad.assault);
+        setBrawl((old) => (!mad || !prey ? null : old?.from === mad.name && old.to === prey.name ? old : { from: mad.name, to: prey.name }));
         setPhase(eng.phase);
         setOrderCd(eng.orderCd);
         setTrapped(eng.trapped);
@@ -122,7 +130,7 @@ export function BattleView() {
         if (endT > (eng.phase === 'fled' ? 1.2 : END_DELAY) && !resolved.current) {
           resolved.current = true;
           const outcome = eng.phase === 'victory' ? 'victory' : eng.phase === 'defeat' ? 'defeat' : 'fled';
-          dispatch({ type: 'RESOLVE_EXPEDITION', outcome, deadIds: eng.deadHeroIds, lowHpIds: eng.lowHpHeroIds(SCAR_HP), limitBreaks: eng.limitBreaks, clutchIds: eng.clutchHeroIds });
+          dispatch({ type: 'RESOLVE_EXPEDITION', outcome, deadIds: eng.deadHeroIds, lowHpIds: eng.lowHpHeroIds(SCAR_HP), limitBreaks: eng.limitBreaks, clutchIds: eng.clutchHeroIds, report: eng.report });
           return;
         }
       }
@@ -173,7 +181,7 @@ export function BattleView() {
   const flankSquad = sameSquad ? SQUAD_INFO[sameSquad].name : '2º grupo';
   const kind = KIND_INFO[exp.ambush ? 'investigacao' : floorKind(exp.floor)];
   const fate = exp.redPortal ? 'Sem volta, mas sem morte permanente' : exp.dungeon ? 'Sem morte permanente' : exp.guided ? 'Primeira subida: a Isel protege' : 'Morte permanente ativa';
-  const orders = (Object.keys(ORDERS) as OrderKind[]).filter((k) => (k === 'rally' ? scared.current.length > 0 : k !== 'protect' || exp.heroIds.length > 1));
+  const orders = (Object.keys(ORDERS) as OrderKind[]).filter((k) => (k === 'contain' ? !!brawl : k === 'rally' ? scared.current.length > 0 : k !== 'protect' || exp.heroIds.length > 1));
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-black">
@@ -210,10 +218,10 @@ export function BattleView() {
             if (!h) return null;
             const pct = (u.hp / u.max) * 100;
             const rebel = rebels.current.includes(u.id);
-            const note = u.dead ? (exp.dungeon ? 'Caiu' : 'Morto') : u.panic ? 'Pânico' : rebel ? 'Desobedece' : '';
+            const note = u.dead ? (exp.dungeon ? 'Caiu' : 'Morto') : u.panic ? 'Pânico' : brawl?.from === u.name ? 'Traiu' : rebel ? 'Desobedece' : u.arm === null ? 'Sem arma' : '';
             return (
               <li key={u.id}>
-                <button disabled={!choosing || u.dead || done} onClick={() => giveOrder('protect', u.id)} aria-label={`${u.name}: HP ${Math.ceil(u.hp)} de ${Math.round(u.max)}, Energia ${Math.floor(h.energy)}${note ? `, ${note}` : ''}`}
+                <button disabled={!choosing || u.dead || done} onClick={() => giveOrder('protect', u.id)} aria-label={`${u.name}: HP ${Math.ceil(u.hp)} de ${Math.round(u.max)}, Energia ${Math.floor(h.energy)}${u.dead ? '' : u.arm === null ? ', desarmado' : `, arma ${Math.ceil(u.arm * 100)}%`}${note ? `, ${note}` : ''}`}
                   title={rebel ? 'Não aceita este Capitão: ignora doutrina e ordens nesta batalha' : undefined}
                   className={`flex w-full flex-col items-center gap-1 text-left sm:flex-row sm:gap-2 ${choosing && !u.dead ? 'outline-2 outline-offset-1 outline-cyan-300' : ''}`}>
                   <span className={`relative block h-10 w-10 shrink-0 overflow-hidden border-2 ${u.panic && !u.dead ? 'bg-red-950' : 'bg-slate-800'}`} style={{ borderColor: u.dead ? '#7f1d1d' : RARITY_INFO[h.rarity].color }}>
@@ -224,6 +232,7 @@ export function BattleView() {
                     <span className="hidden truncate text-xs sm:block" style={{ color: u.dead ? '#f87171' : RARITY_INFO[h.rarity].color }}>{u.name}</span>
                     <span className="block h-1.5 overflow-hidden bg-slate-900 ring-1 ring-black sm:h-2"><span className="block h-full transition-[width]" style={{ width: `${pct}%`, background: pct > 50 ? '#22c55e' : pct > 25 ? '#facc15' : '#ef4444' }} /></span>
                     <span className="mt-0.5 block h-1 overflow-hidden bg-slate-900 ring-1 ring-black"><span className="block h-full bg-sky-400" style={{ width: `${h.energy}%` }} /></span>
+                    <span className="mt-0.5 block h-[3px] overflow-hidden bg-slate-900 ring-1 ring-black" title="Durabilidade da arma"><span className="block h-full" style={{ width: `${(u.arm ?? 0) * 100}%`, background: (u.arm ?? 0) < WORN ? '#ef4444' : '#cbd5e1' }} /></span>
                     <span className="mt-0.5 hidden font-mono text-[11px] text-slate-400 sm:block">{Math.ceil(u.hp)}/{Math.round(u.max)}{note && <span className={u.panic || u.dead ? 'text-red-300' : 'text-rose-300'}> · {note}</span>}</span>
                     {note && <span className={`block truncate text-center text-[10px] leading-tight sm:hidden ${u.panic || u.dead ? 'text-red-300' : 'text-rose-300'}`}>{note}</span>}
                   </span>
@@ -245,6 +254,11 @@ export function BattleView() {
 
           {/* avisos do Sistema, por cima da arena */}
           <div className="pointer-events-none absolute inset-x-2 top-2 flex flex-col items-center gap-2">
+            {brawl && !done && (
+              <OrnateFrame role="alert" tone="rubi" className="w-full max-w-xl px-4 py-3 text-xs font-semibold text-red-200">
+                {brawl.from} se voltou contra {brawl.to} para tomar a arma!
+              </OrnateFrame>
+            )}
             {notice && (
               <OrnateFrame role="status" tone={notice === 'panic' ? 'rubi' : 'jade'} className={`w-full max-w-xl px-4 py-3 text-xs font-semibold ${notice === 'panic' ? 'text-red-200' : 'text-emerald-200'}`}>
                 {notice === 'panic' ? <PanicLines heroes={state.heroes.filter((h) => scared.current.includes(h.id) && hud.some((u) => u.id === h.id && u.panic))} /> : calmed.map(calmText).join(' ')}
@@ -267,13 +281,13 @@ export function BattleView() {
               <span className="bg-black/70 px-2 py-0.5 font-mono text-xs text-yellow-300" title="Ganhe Energia do Mestre cumprindo missões pessoais e o quadro do Jarvis"><Icon name="bolt" /> {state.master.energy} · Ordens</span>
               <div className="flex max-w-[176px] flex-wrap justify-end gap-x-2 gap-y-1.5 sm:max-w-none">
                 {orders.map((k) => {
-                  const off = done || state.master.energy < 1 || orderCd > 0 || silenced || (k === 'rally' && !canRally);
+                  const off = done || state.master.energy < 1 || (orderCd > 0 && k !== 'contain') || silenced || (k === 'contain' && !engineRef.current?.canContain) || (k === 'rally' && !canRally);
                   const [icon, short] = ORDER_LOOK[k];
                   return (
                     <button key={k} disabled={off} title={`${ORDERS[k].name}: ${ORDERS[k].desc}`} aria-label={ORDERS[k].name} aria-pressed={k === 'protect' ? choosing : undefined} onClick={() => giveOrder(k)} className="group flex w-[50px] flex-col items-center gap-0.5">
                       <span className="relative grid h-12 w-12 place-items-center rounded-full border-2 bg-ink-950/90 transition group-active:scale-95 group-disabled:opacity-55" style={{ borderColor: choosing && k === 'protect' ? '#ffffff' : ORDERS[k].color + '88', color: ORDERS[k].color }}>
                         <Icon name={icon} size={20} />
-                        {orderCd > 0 && !done && (
+                        {orderCd > 0 && !done && k !== 'contain' && (
                           <svg viewBox="0 0 48 48" className="absolute -inset-0.5 -rotate-90" aria-hidden>
                             <circle cx="24" cy="24" r="22" fill="none" stroke={ORDERS[k].color} strokeWidth="3" strokeDasharray={RING} strokeDashoffset={RING * Math.min(1, orderCd / cooldown.current)} className="transition-[stroke-dashoffset] duration-200 ease-linear" />
                           </svg>

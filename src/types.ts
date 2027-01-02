@@ -57,6 +57,10 @@ export interface EquipItem {
   classes?: HeroClass[];
   /** Qualidade da têmpera (V4.0). Itens iniciais não têm. */
   quality?: ItemQuality;
+  /** O que resta de durabilidade (V9.0). Ausente = cheia; 0 = quebrada, sem bônus. Ler por `durabilityOf`. */
+  durability?: number;
+  /** Quem usava a peça antes de ela voltar ao baú (V9.0). */
+  from?: string;
   /** Quantas vezes já foi aprimorado. */
   upgrades?: number;
   /** Proficiência do Mestre na hora da obra: +1% nos atributos por nível, já somado em `bonus` (V9.0). */
@@ -121,7 +125,7 @@ export interface Scar {
   at: number;
 }
 
-export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda' | 'masmorra' | 'memoria' | 'passiva' | 'despertar' | 'patente' | 'quebra_limite' | 'arma_evoluiu' | 'desperto';
+export type FeatKind = 'invocado' | 'andar' | 'chefe' | 'quase_morte' | 'promovido' | 'lendaria' | 'parceiro' | 'luto' | 'operacao' | 'fenda' | 'masmorra' | 'memoria' | 'passiva' | 'despertar' | 'patente' | 'quebra_limite' | 'arma_evoluiu' | 'desperto' | 'pessoal';
 /** Um momento da história do herói (V5.0). */
 export interface Feat {
   at: number;
@@ -172,6 +176,12 @@ export interface Hero {
   training?: number;
   /** Minutos de Biblioteca de um Mago (V9.0): contam só para a técnica. */
   studied?: number;
+  /** Minutos no Labirinto (V9.0): Luta Desarmada. */
+  unarmed?: number;
+  /** Arma reserva (V9.0), fora do baú: só a saca se a principal quebrar. */
+  spare?: EquipItem;
+  /** Habilidade Pessoal (V9.0): qual é sai do id. Ausente = rank F, sem marcas. */
+  personal?: { rank: PersonalRank; marks: number };
   /** Lealdade, de 0 a 100 (V8.0). Ausente = 60, o dos veteranos; ler por `loyaltyOf`. */
   loyalty?: number;
   /** Lobby a que serve em segredo. Nunca mostrar antes do julgamento. */
@@ -353,8 +363,19 @@ export interface Expedition {
   /** Primeira subida do tutorial (V8.0): a Isel puxa quem cair, ninguém morre. */
   guided?: boolean;
   /** Operação Dividida (V9.0): o segundo grupo e como a luta dele terminou. */
-  flank?: { heroIds: string[]; kind: FlankKind; result: { phase: 'victory' | 'defeat' | 'fled'; deadIds: string[]; time: number; lowHpIds: string[] } };
+  flank?: { heroIds: string[]; kind: FlankKind; result: { phase: 'victory' | 'defeat' | 'fled'; deadIds: string[]; time: number; lowHpIds: string[]; report?: BattleReport } };
 }
+/** O que a luta deixou nos heróis, além de mortes e cicatrizes (V9.0). */
+export interface BattleReport {
+  /** Durabilidade que sobrou das peças que gastaram, por dono. */
+  gear: Record<string, { weapon?: number; armor?: number; spare?: number }>;
+  /** De pé depois de passar abaixo de 10% da vida. */
+  near: string[];
+  /** Quem se voltou contra quem. */
+  feuds: { from: string; to: string }[];
+}
+/** Rank de uma Habilidade Pessoal. */
+export type PersonalRank = 'F' | 'E' | 'D' | 'C' | 'B' | 'A' | 'S' | 'EX';
 /** Segurar o Flanco (Chefe e Cerco) ou Escoltar Suprimentos (Escolta). */
 export type FlankKind = 'flanco' | 'suprimentos';
 
@@ -375,6 +396,8 @@ export interface ExpeditionResult {
   relicIds: string[];
   firstClear: boolean;
   /** Operação Dividida: a frente do segundo grupo. */
+  /** Peças quebradas, ranks novos e brigas (V9.0), já em frases. */
+  notes?: string[];
   flank?: { kind: FlankKind; won: boolean };
   /** Aposta dos Administradores vencida ou perdida nesta luta. */
   bet?: BetId;
@@ -558,11 +581,17 @@ export interface LobbyState {
   lastLoot?: ItemBag;
   /** Dia do último Ritual de Recordação. */
   recallDay?: string;
+  /** Última conversa de reconciliação de cada par (V9.0). */
+  reconciled?: Record<string, number>;
+  /** Quem venceu o último duelo de cada par (V9.0). */
+  duelWinners?: Record<string, string>;
+  /** Casos à espera de o tribunal ficar livre (V9.0). */
+  docket?: Trial[];
 }
 
 // ---------------------------------------------------------------- Julgamento (V8.0)
 
-export type Crime = 'loot' | 'sabotagem';
+export type Crime = 'loot' | 'sabotagem' | 'agressao' | 'assassinato';
 export type Verdict = 'perdoar' | 'rebaixar' | 'banir' | 'executar';
 export interface Trial {
   heroId: string;
@@ -571,6 +600,8 @@ export interface Trial {
   /** Tudo o que sumiu, e a parte que dá para recuperar. */
   taken: ItemBag;
   stolen: ItemBag;
+  /** Quem foi atacado (agressão e assassinato). */
+  victim?: string;
 }
 export interface Judgment {
   openedAt: number;
@@ -623,6 +654,8 @@ export interface GameState {
   inventory: Record<Exclude<ItemId, NewItemId>, number> & Partial<Record<NewItemId, number>>;
   /** Proficiência de Ofício do Mestre (V9.0). */
   craft?: { xp: number };
+  /** Rivalidade por par (`bondKey`), de 0 a 100 (V9.0). Ler por `rivalryOf`. */
+  rivalries: Record<string, number>;
   missions: { day: string; list: Mission[] };
   log: LogEntry[];
   heroes: Hero[];

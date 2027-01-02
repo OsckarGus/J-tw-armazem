@@ -82,6 +82,7 @@ export function ResultModal() {
         {r.intel && <p className="mt-1 text-sm text-indigo-200">Ninguém viu o grupo. Dossiê {r.intel}: {intelText(r.intel)}.</p>}
         {r.bet && <p className="mt-1 text-sm text-emerald-200">Aposta dos Administradores: {BETS[r.bet].name}. {r.outcome === 'victory' ? 'O prêmio já está somado.' : 'Desta vez, a mesa ganhou.'}</p>}
         {r.flank && <p className={`mt-1 text-sm ${r.flank.won ? 'text-sky-200' : 'text-red-300'}`}>{FLANK_INFO[r.flank.kind].name}: {r.flank.won ? 'o 2º grupo venceu a frente dele.' : 'o 2º grupo perdeu a frente dele.'}</p>}
+        {!!r.notes?.length && <ul className="mt-3 space-y-1 border-y border-ink-700 py-2 text-sm text-slate-300">{r.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
         {r.firstClear && <p className="mt-2 text-sm text-emerald-300">Primeira conquista! Andar {r.floor + 1} desbloqueado.</p>}
         {r.upgraded && <p className="text-sm text-amber-200">{BUILDING_INFO[r.upgraded].name} subiu para o nível {state.island.buildings[r.upgraded]}.</p>}
 

@@ -8,6 +8,8 @@ export const TECHNIQUES: Record<HeroClass, string> = {
   mago: 'Manipulação de Mana',
   assassino: 'Adagas',
 };
+/** Luta Desarmada: a mesma escada para todas as classes, com os minutos do Labirinto. */
+export const UNARMED = { name: 'Luta Desarmada', base: 0.85, perLevel: 0.0075, levels: 20 };
 export const TECHNIQUE_RANKS = ['Básica', 'Intermediária', 'Avançada', 'Mestra'] as const;
 /** Níveis dentro de cada grau. */
 export const RANK_STEPS = 5;
