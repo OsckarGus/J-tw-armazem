@@ -55,7 +55,8 @@ function v8Save(): Partial<GameState> {
 describe('V9 L: save v9 → v10', () => {
   it('preenche cada campo novo', () => {
     const s = normalizeState(v8Save(), NOW);
-    expect([SAVE_VERSION, s.version]).toEqual([10, 10]);
+    expect(s.version).toBe(SAVE_VERSION);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(10);
     expect(s).toMatchObject({ forced: { lastAt: null }, craft: { xp: 0 }, rivalries: {} });
     expect(s.islandStyle).toEqual(defaultIslandStyle());
     expect([s.lobby.squad, s.lobby.squad2, s.lobby.squad3]).toEqual([['h0', 's1'], [], []]);
@@ -109,10 +110,10 @@ describe('V9 L: save v9 → v10', () => {
       const copy = JSON.parse(JSON.stringify(raw)) as Partial<GameState>;
       expect(validateSave(copy)).toBeNull();
       const s = bootState(copy, NOW);
-      expect([s.version, s.heroes.length]).toEqual([10, raw.heroes!.length]);
+      expect([s.version, s.heroes.length]).toEqual([SAVE_VERSION, raw.heroes!.length]);
       s.heroes.forEach((h, i) => expect(h.level).toBeGreaterThanOrEqual(raw.heroes![i].level));
       expect(s.log.some((l) => l.text.startsWith('Atualização 9.0'))).toBe(true);
-      expect(reducer(s, { type: 'TICK', now: NOW + 60_000 })!.version).toBe(10);
+      expect(reducer(s, { type: 'TICK', now: NOW + 60_000 })!.version).toBe(SAVE_VERSION);
     }
   });
 });

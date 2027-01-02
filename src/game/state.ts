@@ -23,8 +23,9 @@ import { DEFAULT_DIFFICULTY } from '../data/difficulty';
  * v9 = V8.0 (tutorial, andares de investigação e cerco, andares 51–100, apostas, torre infinita, lobby 3×, marcenaria,
  * mansão, labirinto, manuais, lealdade, pedras de alma, julgamentos, mundo natal);
  * v10 = V9.0 (trava 7★ no 80, história pessoal, pânico, missão forçada, ilha personalizável, técnicas, esquadrões, ofício,
- * durabilidade, habilidades pessoais, rivalidade). */
-export const SAVE_VERSION = 10;
+ * durabilidade, habilidades pessoais, rivalidade);
+ * v11 = V10.0 (sexo dos heróis, arte nova, Lobby do manhwa). */
+export const SAVE_VERSION = 11;
 
 const zeroAttrs = (): Record<Pillar, number> =>
   Object.fromEntries(PILLARS.map((p) => [p, 0])) as Record<Pillar, number>;
