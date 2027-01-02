@@ -120,9 +120,10 @@ src/
 - O reducer só chama funções de `game/`. Funções retornam um **novo** estado (imutável).
 - Canvas lê o estado por `stateRef` (sem re-render do React a cada quadro). Sprites são desenhados uma
   vez e guardados em cache: **a chave de cache precisa incluir tudo que muda o visual**.
-- Arte: até a V9, pixel art (`imageSmoothingEnabled = false`, classe `pixel`). **A partir da V10**, arte vetorial desenhada
-  pelo código e enviada como textura ao Pixi (`src/render/art/`); os módulos de pixel ficam só para os testes antigos.
-  Nenhum arquivo de imagem no projeto.
+- Arte: **pixel art** (`imageSmoothingEnabled = false`, classe `pixel`, escalas inteiras). A partir da V10, o motor novo em
+  `src/render/px/` (rampas com mudança de tom, contorno colorido, luz em degraus, moldes à mão, cache com chave completa),
+  baseado no protótipo aprovado da branch `prototipo-v10-pixel`. A arte vetorial foi rejeitada: não use. Nenhum arquivo de
+  imagem no projeto.
 - Ícones: use `components/ui/Icon.tsx` (SVG pixel). Emojis/símbolos Unicode não renderizam em todo aparelho.
 
 ## Como mudar o formato do save (passo a passo)
@@ -170,7 +171,7 @@ src/
 
 ## Documentação
 Especificações de cada versão em `docs/spec/`. **Tarefa atual: V10.0, em `docs/spec/v10.0-prompt-claude-code.md`** (branch
-`v10.0-lobby-de-verdade`). **Depois dela**, a V11.0 em `docs/spec/v11.0-prompt-claude-code.md` (só comece com a V10 na `main`).
+`v10.0-pixel`; a `v10.0-lobby-de-verdade` foi rejeitada e não deve ser usada). **Depois dela**, a V11.0 em `docs/spec/v11.0-prompt-claude-code.md` (só comece com a V10 na `main`).
 A V9.0 está em `docs/spec/v9.0.md` e a V8.0 em `docs/spec/v8.0.md`.
 A V7 está em `docs/spec/v7.0.md`, a V6 em `docs/spec/v6.0.md`, a V5 em `docs/spec/v5.0.md` e a V4 em
 `docs/spec/v4.0.md` (os pedidos originais são os `*-prompt-claude-code.md`, na mesma pasta).
