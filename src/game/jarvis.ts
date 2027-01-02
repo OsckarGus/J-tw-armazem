@@ -30,7 +30,7 @@ export const jarvis = {
     return `${base} Restam ${pending}.`;
   },
   timerStart: (title: string) => `Cronômetro iniciado para "${title}". Estou monitorando.`,
-  levelUp: (lvl: number) => `Nível do Mestre aumentou para ${lvl}. Sua evolução real fortalece a ilha.`,
+  levelUp: (lvl: number) => `Nível do Mestre aumentou para ${lvl}. Sua evolução real fortalece o Lobby.`,
   streak: (n: number) => `Sequência de ${n} dias seguidos. Não quebre a corrente.`,
   summon: (name: string, rarity: number) =>
     rarity >= 6
@@ -38,6 +38,6 @@ export const jarvis = {
       : rarity >= 5
       ? `ALERTA: assinatura lendária detectada. ${name} (${rarity}★) atendeu ao chamado!`
       : rarity >= 4
-        ? `Leitura épica: ${name} (${rarity}★) se juntou à ilha.`
-        : `${name} (${rarity}★) chegou à ilha.`,
+        ? `Leitura épica: ${name} (${rarity}★) se juntou ao Lobby.`
+        : `${name} (${rarity}★) chegou ao Lobby.`,
 };

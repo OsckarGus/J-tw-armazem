@@ -43,14 +43,14 @@ export function PlazaPanel({ onClose }: { onClose: () => void }) {
   return (
     <Modal onClose={onClose} className="max-w-2xl p-4">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-lg font-bold">Praça da Vila</h2>
+        <h2 className="text-lg font-bold">Praça de Duelos</h2>
         <button onClick={onClose} className="px-2 text-xl text-slate-400 hover:text-white" aria-label="Fechar">×</button>
       </div>
 
       <section className="mb-5">
         <div className="mb-1 flex justify-between"><h3 className="label">Duelo amistoso</h3><span className="font-mono text-xs text-slate-400">{left}/{DUELS_PER_DAY} hoje</span></div>
         <p className="mb-2 text-xs text-slate-400">Custa {DUEL_ENERGY} de energia de cada um. Quem vence ganha XP, quem perde fica 2 de sanidade abaixo, e os dois criam laço.</p>
-        {people.length < 2 ? <p className="text-sm text-slate-500">É preciso ter dois heróis na ilha.</p> : (
+        {people.length < 2 ? <p className="text-sm text-slate-500">É preciso ter dois heróis no Lobby.</p> : (
           <div className="grid max-h-56 grid-cols-2 gap-1.5 overflow-y-auto sm:grid-cols-3">
             {people.map((h) => (
               <button key={h.id} aria-pressed={chosen.includes(h.id)} onClick={() => toggle(h.id)} className={`flex items-center gap-2 rounded-lg border p-1.5 text-left ${chosen.includes(h.id) ? 'border-amber-400 bg-amber-400/10' : 'border-ink-700 bg-ink-900'}`}>

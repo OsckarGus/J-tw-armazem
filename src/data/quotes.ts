@@ -39,7 +39,7 @@ export const SUMMON_QUOTES: Record<HeroClass, readonly string[]> = {
     'Meu preço era alto. Aqui, pelo visto, é comida.',
     'Cuidado com as costas. As suas, não as minhas.',
     'Nomes não importam. O meu, menos ainda.',
-    'Tem gente demais nesta ilha e barulho demais.',
+    'Tem gente demais neste Lobby e barulho demais.',
     'Diga quem. O resto é comigo.',
   ],
 };

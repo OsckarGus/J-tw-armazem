@@ -6,7 +6,7 @@ export type MasteryId = 'treino' | 'estudo' | 'vigor' | 'banquete' | 'forja' | '
 export interface MasteryNode {
   id: MasteryId;
   name: string;
-  branch: 'Ilha' | 'Ofícios' | 'Comando';
+  branch: 'Lobby' | 'Ofícios' | 'Comando';
   desc: (rank: number) => string;
   maxRank: number;
   perRank: number;
@@ -14,11 +14,11 @@ export interface MasteryNode {
 }
 
 export const MASTERY: MasteryNode[] = [
-  { id: 'treino', name: 'Treino Intenso', branch: 'Ilha', maxRank: 3, perRank: 0.1, desc: (r) => `+${r * 10}% ganhos no Campo de Treino` },
-  { id: 'estudo', name: 'Biblioteca Arcana', branch: 'Ilha', maxRank: 3, perRank: 0.1, requires: { id: 'treino', rank: 2 }, desc: (r) => `+${r * 10}% ganhos na Biblioteca` },
-  { id: 'vigor', name: 'Vigor da Ilha', branch: 'Ilha', maxRank: 3, perRank: 0.15, requires: { id: 'estudo', rank: 1 }, desc: (r) => `+${r * 15}% recuperação de energia` },
+  { id: 'treino', name: 'Treino Intenso', branch: 'Lobby', maxRank: 3, perRank: 0.1, desc: (r) => `+${r * 10}% ganhos no Centro de Treino` },
+  { id: 'estudo', name: 'Biblioteca Arcana', branch: 'Lobby', maxRank: 3, perRank: 0.1, requires: { id: 'treino', rank: 2 }, desc: (r) => `+${r * 10}% ganhos na Biblioteca` },
+  { id: 'vigor', name: 'Vigor do Lobby', branch: 'Lobby', maxRank: 3, perRank: 0.15, requires: { id: 'estudo', rank: 1 }, desc: (r) => `+${r * 15}% recuperação de energia` },
   { id: 'banquete', name: 'Banquete', branch: 'Ofícios', maxRank: 3, perRank: 0.15, desc: (r) => `+${r * 15}% efeito das refeições` },
-  { id: 'forja', name: 'Forja Rápida', branch: 'Ofícios', maxRank: 3, perRank: 0.15, requires: { id: 'banquete', rank: 2 }, desc: (r) => `+${r * 15}% velocidade da Forja` },
+  { id: 'forja', name: 'Forja Rápida', branch: 'Ofícios', maxRank: 3, perRank: 0.15, requires: { id: 'banquete', rank: 2 }, desc: (r) => `+${r * 15}% velocidade da Oficina` },
   { id: 'fortificacoes', name: 'Saqueador', branch: 'Ofícios', maxRank: 3, perRank: 0.2, requires: { id: 'forja', rank: 1 }, desc: (r) => `+${r * 20}% itens nas Masmorras Diárias` },
   { id: 'comando', name: 'Comando', branch: 'Comando', maxRank: 2, perRank: 2, desc: (r) => `+${r * 2} Energia do Mestre máxima` },
   { id: 'tatica', name: 'Tática', branch: 'Comando', maxRank: 2, perRank: 1, requires: { id: 'comando', rank: 1 }, desc: (r) => `−${r} s de recarga nas Ordens do Mestre` },

@@ -11,7 +11,7 @@ import { MissionBoard } from './components/missions/MissionBoard';
 import { SummonAltar } from './components/summon/SummonAltar';
 import { HeroList } from './components/heroes/HeroList';
 import { HeroCard } from './components/heroes/HeroCard';
-import { IslandView } from './components/island/IslandView';
+import { LobbyView } from './components/lobby/LobbyView';
 import { TowerView } from './components/tower/TowerView';
 import { BattleView } from './components/tower/BattleView';
 import { ResultModal } from './components/tower/ResultModal';
@@ -26,10 +26,10 @@ export default function App() {
   const { tab, setTab, heroId, openHero } = useUI();
   const marching = state.expedition?.phase === 'marching';
 
-  // Durante a marcha a câmera vai para a ilha.
+  // Durante a marcha a câmera vai para o Lobby.
   useEffect(() => {
     if (!marching) return;
-    setTab('ilha');
+    setTab('lobby');
     window.scrollTo(0, 0);
   }, [marching, setTab]);
 
@@ -52,7 +52,7 @@ export default function App() {
         {tab === 'mestre' && <MasterPanel />}
         {tab === 'altar' && <SummonAltar />}
         {tab === 'herois' && <HeroList />}
-        {tab === 'ilha' && <IslandView />}
+        {tab === 'lobby' && <LobbyView />}
         {tab === 'torre' && <TowerView />}
         {tab === 'inventario' && <InventoryView />}
         {tab === 'codice' && <CodexView />}

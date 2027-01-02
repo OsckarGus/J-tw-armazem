@@ -1,3 +1,4 @@
+import { lobbyText } from '../../data/place';
 import { useEffect, useRef, useState } from 'react';
 import { TUTORIAL, TUTORIAL_STEPS, stepText } from '../../data/tutorial';
 import { canAdvance } from '../../game/tutorial';
@@ -6,12 +7,12 @@ import { OrnateFrame } from '../ui/OrnateFrame';
 import { useGame } from '../../store/GameProvider';
 import { useUI } from '../../store/UIContext';
 
-const TAB_TARGET = { ilha: 'island-tab', altar: 'altar-tab', torre: 'tower-tab' } as const;
+const TAB_TARGET = { lobby: 'lobby-tab', altar: 'altar-tab', torre: 'tower-tab' } as const;
 const SCALE = 5;
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Retrato da Isel, com o mesmo desenho que voa na ilha. */
+/** Retrato da Isel, com o mesmo desenho que voa no Lobby. */
 function IselPortrait() {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -74,7 +75,7 @@ export function FairyGuide() {
           <IselPortrait />
           <div className="min-w-0">
             <div className="flex items-baseline gap-2"><span className="font-semibold text-emerald-200">Isel</span><span className="font-mono text-[11px] text-slate-400">{at + 1}/{TUTORIAL_STEPS.length}</span></div>
-            <p className="text-sm text-slate-200">{stepText(t.step, newest?.equipment.weapon.name)}</p>
+            <p className="text-sm text-slate-200">{lobbyText(stepText(t.step, newest?.equipment.weapon.name))}</p>
           </div>
         </div>
         <div className="mt-2 flex items-center justify-end gap-2">

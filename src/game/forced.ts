@@ -8,10 +8,10 @@ import { OPERATION_RISK, operationPower, snapshotOf } from './operations/operati
 import { hashString, mulberry32, pick, randRange } from './rng';
 import { wounded } from './sanity';
 
-/** Missão Forçada (V9.0): o Sistema arranca um herói da Ilha. Ninguém pergunta ao Mestre. */
+/** Missão Forçada (V9.0): o Sistema arranca um herói do Lobby. Ninguém pergunta ao Mestre. */
 export const FORCED = { chance: 0.2, everyMs: 7 * 24 * 3600_000, minAgeMs: 3 * 24 * 3600_000, minFloor: 10, power: [1, 1.3] as const, hours: [1, 2] as const };
 
-/** Quem a Fenda pode puxar: está na Ilha, inteiro, e não deixa o Mestre sem ninguém. */
+/** Quem a Fenda pode puxar: está no Lobby, inteiro, e não deixa o Mestre sem ninguém. */
 export function forcedTargets(state: GameState): Hero[] {
   if (state.heroes.filter((h) => h.alive).length < 2) return [];
   return onIsland(state).filter((h) => !wounded(h) && state.lobby.trial?.heroId !== h.id);

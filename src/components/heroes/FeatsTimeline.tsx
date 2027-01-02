@@ -1,3 +1,4 @@
+import { lobbyText } from '../../data/place';
 import { IconText } from '../ui/IconText';
 import type { FeatKind, Hero } from '../../types';
 import { SCAR_NAME } from '../../game/feats';
@@ -50,7 +51,7 @@ export function FeatsTimeline({ hero }: { hero: Hero }) {
             <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-ink-600 bg-ink-950"><Icon name={LOOK[f.kind].icon} size={10} color={LOOK[f.kind].color} /></span>
             <span className="min-w-0 pt-0.5 text-slate-300">
               <time className="mr-1.5 font-mono text-[11px] text-slate-500">{new Date(f.at).toLocaleDateString('pt-BR')}</time>
-              <IconText>{f.text}</IconText>
+              <IconText>{lobbyText(f.text)}</IconText>
             </span>
           </li>
         ))}

@@ -24,7 +24,7 @@ export const returnGear = (state: GameState, h: Hero): GameState => ({
   relics: h.equipment.relic ? [...state.relics, h.equipment.relic] : state.relics,
 });
 
-/** O herói deixa a ilha vivo, para sempre: não vai ao Memorial e o equipamento fica. */
+/** O herói deixa o Lobby vivo, para sempre: não vai ao Memorial e o equipamento fica. */
 export function leaveIsland(state: GameState, heroId: string): GameState {
   const h = state.heroes.find((x) => x.id === heroId);
   if (!h) return state;

@@ -1,3 +1,4 @@
+import { buildFloor, confirmHall, toggleBath, type HallStep } from '../game/lobbyHall';
 import { gemCure, type GemCure } from '../game/gemShop';
 import { repairItem, type GearRef } from '../game/durability';
 import { reconcile } from '../game/rivalry';
@@ -35,7 +36,7 @@ import { addPersonalMission, completePersonalMission, removePersonalMission, spe
 import { applyDiagnosis, type Answers } from '../game/master';
 import { completeMission, ensureDailyMissions, pauseTimer, resetTimer, startTimer } from '../game/missions';
 import { applySummon } from '../game/gacha';
-import { LOBBY_TIME_SCALE, advanceTime, assignTask, cancelTask, feedHero, readTome } from '../game/simulation';
+import { LOBBY_TIME_SCALE, advanceTime, assignTask, orderError, cancelTask, feedHero, readTome } from '../game/simulation';
 import { endInvestigation, enterFloor, investigateSector, startExpedition } from '../game/tower';
 import { addLog } from '../game/jarvis';
 import { markReportSeen, sendGift, startOperation } from '../game/operations/operations';
@@ -100,6 +101,9 @@ export type Action =
   | { type: 'SET_CAPTAIN'; heroId: string | null }
   | { type: 'BUILD_MONUMENT'; id: MonumentId; quality?: ItemQuality }
   | { type: 'ISLAND_STYLE'; steps: StyleStep[] }
+  | { type: 'LOBBY_STYLE'; steps: HallStep[] }
+  | { type: 'LOBBY_FLOOR' }
+  | { type: 'BATH'; heroId: string }
   | { type: 'EVOLVE_BUILDING'; building: BuildingId; strikes: StrikeResult[] }
   | { type: 'BREW'; id: ItemId; strikes: StrikeResult[] }
   | { type: 'CANCEL_BREW' | 'SERVE_BANQUET' }
@@ -155,6 +159,8 @@ function apply(state: GameState, action: Exclude<Action, { type: 'LOAD' }>): Gam
     case 'SUMMON':
       return applySummon(state, action.source, action.hero, now);
     case 'ASSIGN':
+      // só ordens novas passam pela hierarquia: quem já trabalhava num andar termina o serviço
+      if (state.heroes.some((h) => h.id === action.heroId && orderError(state, h, action.building))) return state;
       return assignTask(state, action.heroId, action.building, action.ms / LOBBY_TIME_SCALE, now);
     case 'CANCEL_TASK':
       return cancelTask(state, action.heroId);
@@ -231,6 +237,12 @@ function apply(state: GameState, action: Exclude<Action, { type: 'LOAD' }>): Gam
       return setCaptain(state, action.heroId, now);
     case 'BUILD_MONUMENT':
       return buildMonument(state, action.id, now, action.quality);
+    case 'LOBBY_STYLE':
+      return confirmHall(state, action.steps);
+    case 'BATH':
+      return toggleBath(state, action.heroId);
+    case 'LOBBY_FLOOR':
+      return buildFloor(state);
     case 'ISLAND_STYLE':
       return confirmStyle(state, action.steps);
     case 'EVOLVE_BUILDING':

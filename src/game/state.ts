@@ -1,3 +1,4 @@
+import { defaultHall, normalizeHall } from './lobbyHall';
 import { defaultIslandStyle, normalizeStyle } from './islandLayout';
 import { seenUpTo } from './bestiary';
 import { LORE_MAX_FLOOR } from './towerLore';
@@ -73,6 +74,7 @@ export function createInitialState(now = Date.now()): GameState {
     chronicle: [],
     forced: { lastAt: null },
     islandStyle: defaultIslandStyle(),
+    lobbyHall: defaultHall(),
     craft: { xp: 0 },
     rivalries: {},
     carpentry: { job: null },
@@ -191,6 +193,7 @@ export function normalizeState(raw: Partial<GameState>, now = Date.now()): GameS
     chronicle: raw.chronicle ?? [],
     forced: raw.forced ?? base.forced,
     islandStyle: normalizeStyle(raw.islandStyle),
+    lobbyHall: normalizeHall(raw.lobbyHall, raw.tower?.bestCleared ?? 0),
     craft: raw.craft ?? base.craft,
     rivalries: raw.rivalries ?? base.rivalries,
     carpentry: raw.carpentry ?? { job: null },

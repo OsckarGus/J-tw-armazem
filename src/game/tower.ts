@@ -96,7 +96,7 @@ export function floorRewards(floor: number, first: boolean, difficulty: Difficul
     items: {
       livro_habilidade: (first ? 1 : 0) + Math.floor(floor / 3) + 1,
       racao: 2 + floor,
-      // Materiais da Forja: ferro em toda a Torre, cristal a partir das Minas (Andar 6).
+      // Materiais da Oficina: ferro em toda a Torre, cristal a partir das Minas (Andar 6).
       minerio_ferro: Math.round((2 + Math.ceil(floor / 2)) * boss * d),
       minerio_cristal: floor >= 6 ? Math.round((1 + Math.floor(floor / 5)) * boss * d) : 0,
       // Pedras de Promoção: só chefes.

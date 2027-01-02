@@ -19,7 +19,7 @@ import { ManualsSection } from './ManualsSection';
 import { MansionSection } from './MansionSection';
 import { MazeSection } from './MazeSection';
 
-/** Janela de um prédio da ilha: quem trabalha, evolução e o que se faz nele. */
+/** Janela de um prédio do Lobby: quem trabalha, evolução e o que se faz nele. */
 export function BuildingPanel({ building, onClose }: { building: BuildingId; onClose: () => void }) {
   const { state } = useGame();
   const info = BUILDING_INFO[building];
@@ -72,13 +72,13 @@ function Banquet() {
   return (
     <section>
       <h3 className="label mb-1">Banquete</h3>
-      <p className="text-xs text-slate-400">Todos na ilha ganham {BANQUET_SATIETY} de saciedade e de {banquetSanity('comum')} a {banquetSanity('lendaria')} de sanidade, conforme a qualidade.</p>
+      <p className="text-xs text-slate-400">Todos no Lobby ganham {BANQUET_SATIETY} de saciedade e de {banquetSanity('comum')} a {banquetSanity('lendaria')} de sanidade, conforme a qualidade.</p>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
         <button className="btn min-h-11 text-sm" disabled={rations < BANQUET_RATIONS} onClick={() => setCooking('comum')}><ItemIcon id="racao" /> Preparar ({rations}/{BANQUET_RATIONS} Rações)</button>
         <button className="btn btn-gold min-h-11 text-sm" disabled={!best} onClick={() => dispatch({ type: 'SERVE_BANQUET' })}>
           <ItemIcon id="banquete" /> {best ? <>Servir {feasts > 0 && 'do Mestre '}<span style={{ color: QUALITY_COLOR[best] }}>{QUALITY_NAME[best]}</span> ({stored})</> : 'Nenhum pronto'}
         </button>
-        <button className="btn min-h-11 text-sm sm:col-span-2" disabled={!!locked || rations < MASTER_BANQUET.rations} title="Além do efeito comum, +5 de Sanidade e +5 de Lealdade para todos na ilha" onClick={() => setCooking('mestre')}><Icon name="crown" /> Banquete do Mestre {locked ? `(Ofício Nv.${MASTER_BANQUET.minCraft})` : `(${rations}/${MASTER_BANQUET.rations} Rações)`}</button>
+        <button className="btn min-h-11 text-sm sm:col-span-2" disabled={!!locked || rations < MASTER_BANQUET.rations} title="Além do efeito comum, +5 de Sanidade e +5 de Lealdade para todos no Lobby" onClick={() => setCooking('mestre')}><Icon name="crown" /> Banquete do Mestre {locked ? `(Ofício Nv.${MASTER_BANQUET.minCraft})` : `(${rations}/${MASTER_BANQUET.rations} Rações)`}</button>
       </div>
     </section>
   );

@@ -46,6 +46,11 @@ export class ArtCache<T> {
   has = (key: string) => this.map.has(key);
   get size() { return this.map.size; }
 
+  /** Solta só as chaves que passam no teste. */
+  forget(test: (key: string) => boolean) {
+    for (const [k, v] of this.map) if (test(k)) { this.map.delete(k); this.drop(v); }
+  }
+
   clear() {
     for (const v of this.map.values()) this.drop(v);
     this.map.clear();

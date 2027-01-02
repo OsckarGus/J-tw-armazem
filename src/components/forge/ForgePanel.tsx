@@ -11,7 +11,7 @@ import { itemName } from '../../game/mythic';
 import { BaptismModal } from './BaptismModal';
 import { MythicInfo } from './MythicInfo';
 import { TemperMinigame } from './TemperMinigame';
-import { EvolveSection } from '../island/EvolveSection';
+import { EvolveSection } from '../lobby/EvolveSection';
 import { QualitySeal, itemColor } from './QualitySeal';
 import { CLASS_INFO } from '../../data/heroData';
 import { useGame } from '../../store/GameProvider';
@@ -24,7 +24,7 @@ import { ItemIcon } from '../inventory/ItemChips';
 const LABEL: Record<keyof Stats, string> = { hp: 'HP', atk: 'ATQ', def: 'DEF', agi: 'AGI', int: 'INT' };
 export const bonusText = (b: Partial<Stats>) => Object.entries(b).map(([k, v]) => `+${v.toLocaleString('pt-BR')} ${LABEL[k as keyof Stats]}`).join(' ');
 
-/** Encomendas da Forja, materiais e inventário de itens forjados. */
+/** Encomendas da Oficina, materiais e inventário de itens forjados. */
 export function ForgePanel({ onClose }: { onClose: () => void }) {
   const { state, dispatch } = useGame();
   const [forHero, setForHero] = useState<string>('');
@@ -78,8 +78,8 @@ export function ForgePanel({ onClose }: { onClose: () => void }) {
       <div className="p-4">
         <div className="mb-3 flex items-start justify-between gap-2">
           <div>
-            <h2 className="text-lg font-bold text-orange-300"><Icon name="hammer" size={16} /> Forja</h2>
-            <p className="text-xs text-slate-400">Tempere a peça em três marteladas: quanto melhor o ritmo, maior a qualidade. Depois, deixe um herói trabalhando na Forja até terminar.</p>
+            <h2 className="text-lg font-bold text-orange-300"><Icon name="hammer" size={16} /> Oficina de Equipamentos</h2>
+            <p className="text-xs text-slate-400">Tempere a peça em três marteladas: quanto melhor o ritmo, maior a qualidade. Depois, deixe um herói trabalhando na Oficina até terminar.</p>
           </div>
           <button onClick={onClose} className="text-xl leading-none text-slate-400 hover:text-white" aria-label="Fechar">×</button>
         </div>
@@ -103,7 +103,7 @@ export function ForgePanel({ onClose }: { onClose: () => void }) {
             </div>
             <p className="mt-1 text-[11px] text-slate-400">
               {Math.floor(job.progress)}/{jobRecipe.work} min de trabalho
-              {!smiths.length && <span className="text-amber-300"> · arraste um herói até a Forja na ilha para continuar</span>}
+              {!smiths.length && <span className="text-amber-300"> · arraste um herói até a Oficina no Lobby para continuar</span>}
             </p>
           </div>
         ) : (

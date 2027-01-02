@@ -31,7 +31,7 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
   if (raw && (raw.version ?? 1) < 5) {
     s = addLog(
       s,
-      'Atualização 4.0 instalada: heróis e monstros redesenhados e animados, luz dinâmica na Torre, ilha maior com rio e noite, poderes da Mão do Mestre (Bênção e Chuva) e têmpera na Forja com 4 qualidades. Se o celular travar, mude a Qualidade gráfica na aba Save.',
+      'Atualização 4.0 instalada: heróis e monstros redesenhados e animados, luz dinâmica na Torre, Lobby maior com rio e noite, poderes da Mão do Mestre (Bênção e Chuva) e têmpera na Oficina com 4 qualidades. Se o celular travar, mude a Qualidade gráfica na aba Save.',
       'system',
       now,
     );
@@ -40,33 +40,33 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
   if (raw && (raw.version ?? 1) < 6) {
     s = addLog(
       s,
-      'Atualização 5.0 instalada: Operações longas e Provações Solitárias com Transmissão ao Vivo (aba Torre), Preparação Tática antes dos chefes, retrato detalhado, cicatrizes e linha do tempo no cartão de cada herói, e clima novo na ilha. Nas Operações a morte também é permanente.',
+      'Atualização 5.0 instalada: Operações longas e Provações Solitárias com Transmissão ao Vivo (aba Torre), Preparação Tática antes dos chefes, retrato detalhado, cicatrizes e linha do tempo no cartão de cada herói, e clima novo no Lobby. Nas Operações a morte também é permanente.',
       'system',
       now,
     );
   }
 
   if (raw && (raw.version ?? 1) < 7) {
-    s = addLog(s, 'Atualização 6.0 instalada: a ilha, agora em vista isométrica, virou um Santuário, e as hordas foram para as Masmorras Diárias (aba Torre). Seus recursos estão na aba Inventário. A Câmara de Promoção sobe estrelas com Pedras e Ouro; a de Síntese transfere e infunde. Nas Operações, envie Rações, Poções e Pergaminhos ao vivo. Heróis e monstros ganharam sprites novos. Se o celular travar, mude a Qualidade gráfica na aba Save.', 'system', now);
+    s = addLog(s, 'Atualização 6.0 instalada: o Lobby, agora em vista isométrica, virou um Santuário, e as hordas foram para as Masmorras Diárias (aba Torre). Seus recursos estão na aba Inventário. A Câmara de Promoção sobe estrelas com Pedras e Ouro; a de Síntese transfere e infunde. Nas Operações, envie Rações, Poções e Pergaminhos ao vivo. Heróis e monstros ganharam sprites novos. Se o celular travar, mude a Qualidade gráfica na aba Save.', 'system', now);
   }
 
   if (raw && (raw.version ?? 1) < 8) {
-    s = addLog(s, 'Atualização 7.0 instalada: cada herói agora tem Potencial Oculto, mundo natal e Sanidade; a Ilha tem Patente, Fé, Capitão e uma praça com Fada e Barco Mercador. Na Torre há grade 3×3, doutrinas e andares com objetivo. Nas Masmorras III ou maiores pode surgir um Portal Vermelho. Há um Laboratório de Alquimia na ilha, armas Míticas com nome próprio e títulos. Um dia sem nenhuma missão real ativa a Zona de Penalidade. ATENÇÃO: subir de estrela agora exige vencer uma Prova Solitária, e quem perde morre.', 'system', now);
+    s = addLog(s, 'Atualização 7.0 instalada: cada herói agora tem Potencial Oculto, mundo natal e Sanidade; o Lobby tem Patente, Fé, Capitão e uma praça com Fada e Barco Mercador. Na Torre há grade 3×3, doutrinas e andares com objetivo. Nas Masmorras III ou maiores pode surgir um Portal Vermelho. Há um Laboratório de Magia no Lobby, armas Míticas com nome próprio e títulos. Um dia sem nenhuma missão real ativa a Zona de Penalidade. ATENÇÃO: subir de estrela agora exige vencer uma Prova Solitária, e quem perde morre.', 'system', now);
   }
 
   if (raw && (raw.version ?? 1) < 9) {
-    s = addLog(s, 'Atualização 8.0 instalada: a Torre vai até o Andar 100 e depois não tem fim, com andares de Investigação e Cerco e Apostas dos Administradores a partir do 51. Na Ilha o tempo passa 3× mais rápido, os prédios mudam de cara a cada estágio, e a Patente libera Marcenaria, Mansão e Labirinto. Heróis agora têm Lealdade: quem tem pouca pode trair e ir a Julgamento, e quem tem muita pode salvar o próprio Mundo Natal. Na Câmara de Síntese há Pedras de Alma. A Isel pode rever o tutorial com você na Ilha.', 'system', now);
+    s = addLog(s, 'Atualização 8.0 instalada: a Torre vai até o Andar 100 e depois não tem fim, com andares de Investigação e Cerco e Apostas dos Administradores a partir do 51. No Lobby o tempo passa 3× mais rápido, os prédios mudam de cara a cada estágio, e a Patente libera Marcenaria, Mansão e Labirinto. Heróis agora têm Lealdade: quem tem pouca pode trair e ir a Julgamento, e quem tem muita pode salvar o próprio Mundo Natal. Na Câmara de Síntese há Pedras de Alma. A Isel pode rever o tutorial com você no Lobby.', 'system', now);
   }
 
   if (raw && (raw.version ?? 1) < 10) {
-    s = addLog(s, 'Atualização 9.0 instalada: 7★ param no Nv.80 até concluir a História Pessoal, que leva ao 100. Heróis despreparados entram em Pânico, e o Sistema pode puxar alguém para uma Missão Forçada. A Ilha agora é personalizável, a luta ganhou tela nova, e há 3 esquadrões com Operação Dividida. Armas têm durabilidade e quebram na luta; rivais podem se atacar. O Mestre tem Proficiência de Ofício, e cada herói, uma Habilidade Pessoal. Gemas agora só vêm das suas missões reais.', 'system', now);
+    s = addLog(s, 'Atualização 9.0 instalada: 7★ param no Nv.80 até concluir a História Pessoal, que leva ao 100. Heróis despreparados entram em Pânico, e o Sistema pode puxar alguém para uma Missão Forçada. O Lobby agora é personalizável, a luta ganhou tela nova, e há 3 esquadrões com Operação Dividida. Armas têm durabilidade e quebram na luta; rivais podem se atacar. O Mestre tem Proficiência de Ofício, e cada herói, uma Habilidade Pessoal. Gemas agora só vêm das suas missões reais.', 'system', now);
   }
 
   if (raw && (raw.version ?? 1) < 10 && raw.heroes?.some((h) => h.alive && h.rarity === 7 && !h.awakened)) {
     s = addLog(s, 'A Torre selou o Nv.80 dos 7★. A História Pessoal abre o caminho até o 100.', 'warn', now);
   }
 
-  // Quem voltou de uma Operação no meio da ausência descansa na ilha pelo resto do tempo.
+  // Quem voltou de uma Operação no meio da ausência descansa no Lobby pelo resto do tempo.
   const summary = { minutes: 0, meals: 0, levelUps: 0, spells: 0, finished: 0 };
   const stops = s.operations.active.map((o) => o.endsAt).filter((t) => t <= now).sort((a, b) => a - b);
   for (const t of [...stops, now]) {
@@ -81,7 +81,7 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
       summary.spells && `${summary.spells} magia(s) aprendida(s)`,
       summary.finished && `${summary.finished} tarefa(s) concluída(s)`,
     ].filter(Boolean);
-    s = addLog(s, `Bem-vindo de volta. Você ficou fora por ${formatAway(summary.minutes)}.${parts.length ? ` Na ilha: ${parts.join(', ')}.` : ' A ilha esteve tranquila.'}`, 'system', now);
+    s = addLog(s, `Bem-vindo de volta. Você ficou fora por ${formatAway(summary.minutes)}.${parts.length ? ` No Lobby: ${parts.join(', ')}.` : ' O Lobby esteve tranquilo.'}`, 'system', now);
   }
 
   // Investigação interrompida: se não tinha acabado limpa, conta como descoberta.

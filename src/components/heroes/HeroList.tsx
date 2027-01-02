@@ -38,7 +38,7 @@ export function HeroList() {
   if (!heroes.length) {
     return (
       <div className="panel mx-auto max-w-md p-6 text-center">
-        <p className="mb-3 text-slate-300">Nenhum herói vivo na ilha.</p>
+        <p className="mb-3 text-slate-300">Nenhum herói vivo no Lobby.</p>
         <button className="btn btn-gold" onClick={() => setTab('altar')}><Icon name="spark" /> Ir ao Altar de Invocação</button>
       </div>
     );

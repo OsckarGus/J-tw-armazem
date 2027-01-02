@@ -133,7 +133,7 @@ export function SynthesisChamber({ onClose }: { onClose: () => void }) {
                   </button>
                 );
               })}
-              {alive.length < 2 && <p className="col-span-full text-xs text-slate-500">Você precisa de pelo menos 2 heróis vivos na ilha.</p>}
+              {alive.length < 2 && <p className="col-span-full text-xs text-slate-500">Você precisa de pelo menos 2 heróis vivos no Lobby.</p>}
             </div>
 
             {kind === 'transfer' && main && fodder[0] && <TransferPicker main={main} fodder={fodder[0]} value={choice} onChange={setChoice} />}

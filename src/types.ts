@@ -46,7 +46,7 @@ export interface Appearance {
 export type WeaponStyle = 'basico' | 'aco' | 'runico' | 'pesado' | 'longo' | 'placas' | 'manto' | 'composto' | 'freixo' | 'carvalho'
   | 'damasco' | 'obsidiana' | 'teixo' | 'cerne' | 'escamas';
 
-/** Qualidade decidida no minigame de têmpera da Forja (V4.0). */
+/** Qualidade decidida no minigame de têmpera da Oficina (V4.0). */
 export type ItemQuality = 'comum' | 'refinada' | 'obra_prima' | 'lendaria' | 'mitica';
 
 export interface EquipItem {
@@ -142,6 +142,8 @@ export interface Hero {
   heroClass: HeroClass;
   /** Ausente nos saves antigos: sai do id. Ler por `heroSex`. */
   sex?: Sex;
+  /** Descansando nos Banhos do Lobby (V10.0). */
+  bathing?: boolean;
   level: number;
   xp: number;
   stats: Stats;
@@ -176,7 +178,7 @@ export interface Hero {
   hiddenPassives: string[];
   /** Percepção de nascença mais a treinada, de 0 a 100 (V8.0). Ausente = padrão da classe; ler por `perceptionOf`. */
   perception?: number;
-  /** Minutos de Ilha no Campo de Treino e no Labirinto (V9.0). Ausente = 0; ler por `trainingOf`. */
+  /** Minutos de Lobby no Centro de Treino e no Labirinto (V9.0). Ausente = 0; ler por `trainingOf`. */
   training?: number;
   /** Minutos de Biblioteca de um Mago (V9.0): contam só para a técnica. */
   studied?: number;
@@ -239,11 +241,11 @@ export interface LogEntry {
   tone: LogTone;
 }
 
-/** Lotes da Ilha, na ordem dos prédios de `islandMap.ts` (V9.0). */
+/** Lotes do Lobby, na ordem dos prédios de `islandMap.ts` (V9.0). */
 export type PlotId = 'p1' | 'p2' | 'p3' | 'p4' | 'p5' | 'p6' | 'p7' | 'p8';
 export type IslandTheme = 'livre' | 'niflheim' | 'eldorado';
 export type DecorKind = 'estandarte' | 'lanterna' | 'estatua' | 'canteiro' | 'arvore' | 'fonte' | 'caixotes' | 'braseiro' | 'runa';
-/** Enfeite num ponto da Ilha; a estátua guarda de quem é. */
+/** Enfeite num ponto do Lobby; a estátua guarda de quem é. */
 export type DecorId = Exclude<DecorKind, 'estatua'> | `estatua:${string}`;
 export interface IslandStyle {
   theme: IslandTheme;
@@ -252,6 +254,15 @@ export interface IslandStyle {
   /** Enfeite escolhido em cada ponto livre. */
   decor: Record<string, DecorId>;
   banner: string;
+}
+
+/** Salas do Lobby (V10.0): cada prédio de antes virou uma, e há as que não têm nível. */
+export type RoomId = BuildingId | 'armazem' | 'banhos' | 'praca' | 'capela' | 'salao3' | 'salao4';
+/** O prédio do Lobby: andares acima do térreo, salas fora da ordem de sempre e enfeites por ponto. */
+export interface LobbyHall {
+  floors: number;
+  rooms: Partial<Record<RoomId, { floor: number; slot: number }>>;
+  decor: Record<string, DecorId>;
 }
 
 export interface MemorialEntry {
@@ -479,7 +490,7 @@ export interface MasterState {
   titles?: TitleBook<MasterTitleId>;
 }
 
-/** Poderes da Mão do Mestre na ilha (V4.0). */
+/** Poderes da Mão do Mestre no Lobby (V4.0). */
 export type PowerId = 'bencao' | 'chuva';
 
 export interface CodexEntry {
@@ -520,7 +531,7 @@ export interface Operation {
   /** Dificuldade e capítulo no início: mudar depois não altera a operação em andamento. */
   difficulty: Difficulty;
   chapter: number;
-  /** Atributos congelados no início (treinar na ilha não muda a operação em andamento). */
+  /** Atributos congelados no início (treinar no Lobby não muda a operação em andamento). */
   snapshot: OperationSnapshot[];
   /** Quem volta ao mundo natal nesta missão (V8.0). */
   homeHeroId?: string;
@@ -642,8 +653,10 @@ export interface GameState {
   chronicle: ChronicleEvent[];
   /** Última Missão Forçada do Sistema (V9.0). */
   forced: { lastAt: number | null };
-  /** Aparência da Ilha: tema, lotes e enfeites (V9.0). */
+  /** Aparência do Lobby: tema, lotes e enfeites (V9.0). */
   islandStyle: IslandStyle;
+  /** O prédio do Lobby (V10.0). */
+  lobbyHall: LobbyHall;
   /** Dossiê guardado para o próximo chefe (V8.0). */
   intel: { floor: number; kind: IntelKind } | null;
   /** Tutorial da Isel (V8.0). */
@@ -680,7 +693,7 @@ export interface GameState {
     /** Banquetes do Mestre prontos (V9.0). */
     masterBanquets?: ItemQuality[];
   };
-  /** Preparo em andamento no Laboratório de Alquimia (V7.0). */
+  /** Preparo em andamento no Laboratório de Magia (V7.0). */
   alchemy?: { job: AlchemyJob | null };
   /** Marcenaria (V8.0): encomenda em andamento e minutos já gastos na próxima Madeira. */
   carpentry: { job: ForgeJob | null; wood?: number };
@@ -708,7 +721,7 @@ export interface GameState {
   lastOrders?: Omit<BattlePlan, 'formation'>;
   /** Última Zona de Penalidade (V7.0), já cumprida ou não. */
   penalty?: Penalty | null;
-  /** Patente, Fé, Capitão e vida da ilha (V7.0). */
+  /** Patente, Fé, Capitão e vida do Lobby (V7.0). */
   lobby: LobbyState;
   /** Masmorras Diárias (V6.0): entradas do dia `day` e maior nível vencido. */
   dungeons: { day: string; runs: Partial<Record<DungeonId, number>>; best: Partial<Record<DungeonId, number>> };
@@ -720,7 +733,7 @@ export interface GameState {
     penaltySince?: string;
     monthsClosed: string[];
   };
-  /** Operações longas fora da ilha (V5.0). */
+  /** Operações longas fora do Lobby (V5.0). */
   tactic: PendingTactic | null;
   operations: { active: Operation[]; reports: OperationReport[] };
   expedition: Expedition | null;

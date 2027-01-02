@@ -27,7 +27,7 @@ export function killHeroes(state: GameState, ids: string[], place: DeathPlace, n
       appearance: h.appearance, traits: h.traits, floor: place.floor, diedAt: now, ...at, ...(h.sex ? { sex: h.sex } : {}),
     });
     relics.push({ ...makeRelic(h, place.floor, now), ...at });
-    // A relíquia que o herói carregava volta para o cofre da ilha.
+    // A relíquia que o herói carregava volta para o cofre do Lobby.
     if (h.equipment.relic) relics.push(h.equipment.relic);
     return { ...h, alive: false, diedAt: now, task: null, energy: 0, equipment: { ...h.equipment, relic: null } };
   });
@@ -40,7 +40,7 @@ export function killHeroes(state: GameState, ids: string[], place: DeathPlace, n
   return shake(s, memorial.map((m) => m.heroId), place.witnessIds ?? [], now);
 }
 
-/** Quem viu a queda perde Sanidade; o Parceiro de quem caiu perde mais, mesmo que estivesse na ilha. */
+/** Quem viu a queda perde Sanidade; o Parceiro de quem caiu perde mais, mesmo que estivesse no Lobby. */
 function shake(state: GameState, deadIds: string[], witnessIds: string[], now: number): GameState {
   let s = state;
   for (const h of state.heroes) {

@@ -29,7 +29,7 @@ export function chronicle(state: GameState): ChronicleChapter[] {
     {
       id: 'fundacao', title: 'Fundação',
       lines: [
-        `Em ${day(state.createdAt)}, a sétima ilha acendeu sua fogueira, e um Mestre de fora respondeu ao chamado.`,
+        `Em ${day(state.createdAt)}, o sétimo Lobby acendeu sua fogueira, e um Mestre de fora respondeu ao chamado.`,
         ...(titles.length ? [`Com o tempo, passaram a chamar o Mestre de ${list(titles)}.`] : []),
       ],
     },

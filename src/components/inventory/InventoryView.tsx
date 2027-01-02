@@ -11,7 +11,7 @@ export function InventoryView() {
     <div className="space-y-4">
       <div>
         <h1 className="text-lg font-bold text-amber-200">Inventário</h1>
-        <p className="text-sm text-slate-400">Tudo o que os heróis trouxeram. Peças forjadas e relíquias ficam na Forja e na ficha de cada herói.</p>
+        <p className="text-sm text-slate-400">Tudo o que os heróis trouxeram. Peças forjadas e relíquias ficam na Oficina e na ficha de cada herói.</p>
       </div>
       {CATEGORIES.map((c) => (
         <section key={c}>

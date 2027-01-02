@@ -60,14 +60,14 @@ export function prepareBanquet(state: GameState, strikes: StrikeResult[], now = 
   const q = qualityFromStrikes(strikes, NOTES, craftMargin(state));
   if (master) return addLog({ ...paid, island: { ...paid.island, masterBanquets: [...(paid.island.masterBanquets ?? []), q] } }, `O Banquete do Mestre está na mesa (${QUALITY_NAME[q]}). Sirva quando quiser.`, 'success', now);
   const s = { ...paid, inventory: { ...paid.inventory, banquete: itemCount(paid, 'banquete') + 1 }, island: { ...paid.island, banquets: [...(paid.island.banquets ?? []), q] } };
-  return addLog(s, `A Cozinha preparou um Banquete (${QUALITY_NAME[q]}). Sirva quando quiser.`, 'success', now);
+  return addLog(s, `O Restaurante preparou um Banquete (${QUALITY_NAME[q]}). Sirva quando quiser.`, 'success', now);
 }
 
 /** O próximo Banquete a servir: os do Mestre primeiro, depois o melhor dos comuns. */
 export const bestBanquet = (state: GameState): ItemQuality | null =>
   state.island.masterBanquets?.length ? state.island.masterBanquets.reduce(better) : itemCount(state, 'banquete') < 1 ? null : (state.island.banquets ?? []).reduce<ItemQuality>((a, q) => better(a, q), 'comum');
 
-/** Serve o melhor Banquete a todos na ilha. */
+/** Serve o melhor Banquete a todos no Lobby. */
 export function serveBanquet(state: GameState, now = Date.now()): GameState {
   const q = bestBanquet(state);
   const guests = new Set(onIsland(state).map((h) => h.id));
@@ -85,5 +85,5 @@ export function serveBanquet(state: GameState, now = Date.now()): GameState {
   if (feast) s = feastRivalry(s, now);
   const sanity = banquetSanity(q) + (feast ? MASTER_BANQUET.sanity : 0);
   for (const id of guests) s = affectSanity(s, id, sanity, now);
-  return addLog(s, `Banquete ${feast ? 'do Mestre ' : ''}${QUALITY_NAME[q]} na ilha: +${BANQUET_SATIETY} de saciedade${feast ? `, +${LOYALTY.masterBanquet} de Lealdade` : ''} e +${sanity} de sanidade para ${guests.size} ${guests.size > 1 ? 'heróis' : 'herói'}.`, 'success', now);
+  return addLog(s, `Banquete ${feast ? 'do Mestre ' : ''}${QUALITY_NAME[q]} no Lobby: +${BANQUET_SATIETY} de saciedade${feast ? `, +${LOYALTY.masterBanquet} de Lealdade` : ''} e +${sanity} de sanidade para ${guests.size} ${guests.size > 1 ? 'heróis' : 'herói'}.`, 'success', now);
 }

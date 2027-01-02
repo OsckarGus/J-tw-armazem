@@ -69,7 +69,7 @@ export function openAggression(state: GameState, from: string, victim: string, d
   const name = (id: string) => state.heroes.find((h) => h.id === id)?.name ?? '?';
   let s = state;
   if (died) {
-    s = addLog(addFaith(s, MURDER.faith), `${name(victim)} morreu depois de ser ${nounFor(sexOf(victim), 'atacado')} por ${name(from)}. A ilha inteira soube.`, 'danger', now);
+    s = addLog(addFaith(s, MURDER.faith), `${name(victim)} morreu depois de ser ${nounFor(sexOf(victim), 'atacado')} por ${name(from)}. O Lobby inteiro soube.`, 'danger', now);
     for (const id of witnessIds) if (id !== from) s = affectSanity(s, id, MURDER.sanity, now);
   }
   if (!s.heroes.find((h) => h.id === from)?.alive) return s;
@@ -84,7 +84,7 @@ function callTrial(state: GameState, trial: Trial, now: number): GameState {
   return addLog(s, `${h.name} atacou um companheiro na luta e espera o seu veredito. Sem decisão em 48 h, a fuga é certa.`, 'danger', now);
 }
 
-/** Sorteio do dia: o mesmo dia e a mesma ilha dão sempre o mesmo resultado. */
+/** Sorteio do dia: o mesmo dia e o mesmo Lobby dão sempre o mesmo resultado. */
 function openTrial(state: GameState, now: number): GameState {
   const last = state.lobby.judgments.at(-1);
   if (last && now - last.openedAt < TRIAL.everyMs) return state;
@@ -100,7 +100,7 @@ function openTrial(state: GameState, now: number): GameState {
       ...spend(state, take.taken)!,
       heroes: state.heroes.map((h) => (h.id === guilty.id ? { ...h, task: null } : h)),
     };
-    return addLog({ ...s, lobby: { ...s.lobby, trial } }, `Traição na Ilha! ${guilty.name} foi ${nounOf(guilty, 'pego')} e espera o seu veredito. Sem decisão em 48 h, a fuga é certa.`, 'danger', now);
+    return addLog({ ...s, lobby: { ...s.lobby, trial } }, `Traição no Lobby! ${guilty.name} foi ${nounOf(guilty, 'pego')} e espera o seu veredito. Sem decisão em 48 h, a fuga é certa.`, 'danger', now);
   }
   return state;
 }
@@ -124,7 +124,7 @@ export function evidence(state: GameState, t: Trial): string[] {
       ? `A conta do último prêmio da Torre não fecha. Sob a cama de ${h?.name ?? '?'} havia ${listItems(t.taken)}.`
       : `Alguém entrou na despensa à noite. ${listItems(t.taken)}: metade se perdeu, e o rastro leva a ${h?.name ?? '?'}.`,
     ...(h?.spy ? [`Uma carta cifrada entrega o resto: é espião do Lobby ${h.spy}.`] : []),
-    ...(h && loyaltyOf(h) < TRIAL.lowLoyalty ? ['Não nega nada. Diz que foi a ilha quem virou as costas primeiro.'] : []),
+    ...(h && loyaltyOf(h) < TRIAL.lowLoyalty ? ['Não nega nada. Diz que foi o Lobby quem virou as costas primeiro.'] : []),
   ];
 }
 
@@ -159,7 +159,7 @@ export function judge(state: GameState, verdict: Verdict, now = Date.now()): Gam
     text = `${who} ${crime} e cumpriu três dias de Trabalhos Pesados.`;
   } else if (verdict === 'banir') {
     s = addFaith(leaveIsland(s, h.id), h.spy ? VERDICT_FAITH.banishSpy : VERDICT_FAITH.banish);
-    text = `${who} ${crime} e foi banido da ilha.`;
+    text = `${who} ${crime} e foi banido do Lobby.`;
   } else {
     s = execute(s, h, now);
     text = `${who} ${crime} e foi executado por ordem do Mestre.`;
@@ -170,7 +170,7 @@ export function judge(state: GameState, verdict: Verdict, now = Date.now()): Gam
 
 const CRIME_TEXT: Record<Crime, string> = { loot: 'escondeu parte do prêmio da Torre', sabotagem: 'sabotou a despensa', agressao: 'atacou um companheiro na luta', assassinato: 'levou um companheiro à morte' };
 
-/** Vai ao Memorial sem deixar Relíquia, e a ilha inteira sente se não era espião. */
+/** Vai ao Memorial sem deixar Relíquia, e o Lobby inteiro sente se não era espião. */
 function execute(state: GameState, h: Hero, now: number): GameState {
   const floor = Math.max(1, state.tower.unlocked);
   let s = vacatePosts(returnGear(state, h), h.id);

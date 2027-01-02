@@ -15,7 +15,7 @@ export function Memorial() {
   return (
     <div>
       <div className="mb-4 text-center">
-        <h1 className="text-xl font-bold tracking-wide text-slate-200"><Icon name="cross" size={16} /> Memorial da Ilha</h1>
+        <h1 className="text-xl font-bold tracking-wide text-slate-200"><Icon name="cross" size={16} /> Memorial do Lobby</h1>
         <p className="text-sm text-slate-500">Aqui ficam os que partiram e não voltaram.</p>
       </div>
       <RelicVault />

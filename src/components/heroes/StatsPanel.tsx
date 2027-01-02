@@ -28,7 +28,7 @@ export function StatsPanel({ hero }: { hero: Hero }) {
         ))}
       </div>
       <p className="text-center font-mono text-[11px] text-slate-400">HP {Math.floor(now.hp)} · DEF {Math.floor(now.def)}</p>
-      <div title={`Cresce com o Campo de Treino e o Labirinto${hero.heroClass === 'mago' ? ' e, para Magos, com a Biblioteca' : ''}. Cada nível dá +1% de ${tech.stat}.`}>
+      <div title={`Cresce com o Centro de Treino e o Labirinto${hero.heroClass === 'mago' ? ' e, para Magos, com a Biblioteca' : ''}. Cada nível dá +1% de ${tech.stat}.`}>
         <Bar
           label={<>{tech.label}{tech.bonus > 0 && <span className="text-emerald-300"> +{Math.round(tech.bonus * 100)}% {tech.stat}</span>}{tech.need === null && ' · no máximo'}</>} showText={tech.need !== null}
           value={tech.need ? Math.floor(tech.done / 60) : 1} max={tech.need ? Math.max(1, Math.ceil(tech.need / 60)) : 1} color="#e2e8f0"

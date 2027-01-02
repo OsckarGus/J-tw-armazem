@@ -13,9 +13,9 @@ const H = 54;
 const SCALE = 4;
 
 const backs = new Map<string, HTMLCanvasElement>();
-/** Fundo do retrato: a parede do último bioma da Torre, ou o céu da ilha. */
+/** Fundo do retrato: a parede do último bioma da Torre, ou o céu do Lobby. */
 export function backdrop(biome: BiomeId | null): HTMLCanvasElement {
-  const key = biome ?? 'ilha';
+  const key = biome ?? 'lobby';
   let c = backs.get(key);
   if (c) return c;
   c = document.createElement('canvas');

@@ -1,6 +1,6 @@
 import { Icon } from '../ui/Icon';
 import { useCallback, useState } from 'react';
-import type { BuildingId } from '../../types';
+import type { BuildingId, RoomId } from '../../types';
 import { useGame } from '../../store/GameProvider';
 import { useUI } from '../../store/UIContext';
 import { BUILDING_INFO, MEAL_COST, TASK_DURATIONS, buildingLevel, powerLabel } from '../../game/simulation';
@@ -9,30 +9,44 @@ import { battleTitle } from '../../game/promotionTrial';
 import { evolveError } from '../../game/buildings';
 import { DurationPicker } from './DurationPicker';
 import { BuildingPanel } from './BuildingPanel';
-import { IslandCanvas } from './IslandCanvas';
+import { LobbyCanvas } from './LobbyCanvas';
 import { MasterToolbar, type MasterTool } from './MasterToolbar';
 import { WeatherChip } from './WeatherChip';
-import { IslandRoster } from './IslandRoster';
+import { LobbyRoster } from './LobbyRoster';
 import { LobbyCard } from './LobbyCard';
-import { IslandEditor, useIslandEditor } from './IslandEditor';
+import { LobbyEditor, useLobbyEditor } from './LobbyEditor';
+import { RoomPanel } from './RoomPanel';
 import { PlazaPanel } from './PlazaPanel';
 import { FairyDialog } from './FairyDialog';
 import { MerchantDialog } from './MerchantDialog';
-import type { IslandSpot } from '../../render/island/IslandScene';
+import { ROOMS } from '../../data/lobbyHall';
+import type { YardSpot } from '../../render/art/lobby/LobbyScene';
 import { ForgeCard } from '../forge/ForgeCard';
 import { ForgePanel } from '../forge/ForgePanel';
 
-export function IslandView() {
+/** O que abre pelos atalhos do painel e pelo pátio. */
+export type LobbySpot = 'fada' | 'barco' | 'praca';
+
+export function LobbyView() {
   const { state, dispatch } = useGame();
-  const { openHero } = useUI();
+  const { openHero, setTab } = useUI();
   const [dur, setDur] = useState(1);
   const [selected, setSelected] = useState<BuildingId | null>(null);
   const [forgeOpen, setForgeOpen] = useState(false);
-  const [spot, setSpot] = useState<IslandSpot | null>(null);
+  const [spot, setSpot] = useState<LobbySpot | null>(null);
+  const [room, setRoom] = useState<RoomId | null>(null);
   const closeSpot = () => setSpot(null);
   const [tool, setTool] = useState<MasterTool>('mao');
   const exp = state.expedition;
-  const editor = useIslandEditor();
+  const editor = useLobbyEditor();
+  const onRoom = (r: RoomId) => {
+    const b = ROOMS[r].building;
+    if (b === 'forge') setForgeOpen(true);
+    else if (b) setSelected(b);
+    else if (r === 'praca') setSpot('praca');
+    else setRoom(r);
+  };
+  const onYard = (s: YardSpot) => (s === 'portao' ? exp || setTab('torre') : setSpot(s));
 
   const onAssign = useCallback(
     (heroId: string, building: BuildingId) => dispatch({ type: 'ASSIGN', heroId, building, ms: TASK_DURATIONS[dur].ms }),
@@ -45,15 +59,15 @@ export function IslandView() {
       <section>
         {exp?.phase === 'marching' && (
           <div className={`mb-2 rounded-lg border px-3 py-2 text-center font-mono text-sm motion-safe:animate-pulse ${exp.redPortal ? 'border-red-500/60 bg-red-950/50 text-red-200' : 'border-fuchsia-500/50 bg-fuchsia-950/40 text-fuchsia-200'}`}>
-            <Icon name="rook" /> {exp.redPortal ? 'PORTAL VERMELHO: não há saída' : 'O grupo marcha até o Portal da Torre'} · {battleTitle(exp) ?? `Andar ${exp.floor}`}
+            <Icon name="rook" /> {exp.redPortal ? 'PORTAL VERMELHO: não há saída' : 'O grupo marcha até o Portão da Torre'} · {battleTitle(exp) ?? `Andar ${exp.floor}`}
           </div>
         )}
         <WeatherChip />
         {!editor.open && <MasterToolbar tool={tool} onChange={setTool} />}
-        <IslandCanvas tool={tool} onToolDone={() => setTool('mao')} onHeroClick={openHero} onAssign={onAssign} onBuildingClick={(b) => (b === 'forge' ? setForgeOpen(true) : setSelected(b))} onSpot={setSpot} onMarchDone={onMarchDone} editing={editor.editing} />
-        {editor.open && <IslandEditor editor={editor} />}
+        <LobbyCanvas tool={tool} onToolDone={() => setTool('mao')} onHeroClick={openHero} onAssign={onAssign} onRoom={onRoom} onYard={onYard} onMarchDone={onMarchDone} editing={editor.editing} />
+        {editor.open && <LobbyEditor editor={editor} />}
         <p className="mt-2 text-xs text-slate-500">
-          Toque num boneco para abrir a ficha. Na Ilha o tempo passa 3× mais rápido, mesmo com o app fechado.
+          Arraste para andar pelo prédio, pinça ou roda para ampliar. Toque num herói para abrir a ficha, ou arraste-o até uma sala. No Lobby o tempo passa 3× mais rápido, mesmo com o app fechado.
         </p>
       </section>
 
@@ -102,11 +116,12 @@ export function IslandView() {
         </div>
 
         <ForgeCard onOpen={() => setForgeOpen(true)} />
-        <IslandRoster />
+        <LobbyRoster />
       </aside>
       {spot === 'praca' && <PlazaPanel onClose={closeSpot} />}
       {spot === 'fada' && <FairyDialog onClose={closeSpot} />}
       {spot === 'barco' && <MerchantDialog onClose={closeSpot} />}
+      {room && <RoomPanel room={room} onClose={() => setRoom(null)} />}
       {selected && <BuildingPanel building={selected} onClose={() => setSelected(null)} />}
       {forgeOpen && <ForgePanel onClose={() => setForgeOpen(false)} />}
     </div>

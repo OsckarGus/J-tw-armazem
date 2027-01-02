@@ -1,8 +1,8 @@
 import { MASTERY, RESPEC_GOLD, masteryError, masteryPoints, masteryRank } from '../../game/mastery';
 import { useGame } from '../../store/GameProvider';
 
-const BRANCHES = ['Ilha', 'Ofícios', 'Comando'] as const;
-const COLOR = { Ilha: '#22c55e', 'Ofícios': '#f97316', Comando: '#a78bfa' };
+const BRANCHES = ['Lobby', 'Ofícios', 'Comando'] as const;
+const COLOR = { Lobby: '#22c55e', 'Ofícios': '#f97316', Comando: '#a78bfa' };
 
 /** Árvore de Maestria: 1 ponto por nível do Mestre, investido em bônus permanentes. */
 export function MasteryTree() {
@@ -14,7 +14,7 @@ export function MasteryTree() {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="label">Árvore de Maestria</div>
-          <p className="text-xs text-slate-400">{points ? 'Os bônus valem para a ilha inteira.' : 'Sem pontos. Cada nível do Mestre vale 1: suba cumprindo missões.'}</p>
+          <p className="text-xs text-slate-400">{points ? 'Os bônus valem para o Lobby inteiro.' : 'Sem pontos. Cada nível do Mestre vale 1: suba cumprindo missões.'}</p>
         </div>
         <div className="flex items-center gap-2">
           <span className={`chip py-1 font-mono ${points ? 'border-cyan-500 text-cyan-300' : 'text-slate-400'}`}>{points} ponto(s)</span>

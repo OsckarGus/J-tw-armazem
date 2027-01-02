@@ -4,7 +4,7 @@ import { isWeakParty } from './fairy';
 import { addLog } from './jarvis';
 import { hashString, mulberry32 } from './rng';
 
-/** Minutos de Ilha no Campo de Treino ou no Labirinto que acostumam um novato ao medo (V9.0). */
+/** Minutos de Lobby no Centro de Treino ou no Labirinto que acostumam um novato ao medo (V9.0). */
 export const PANIC_TRAINING = 600;
 /** Sanidade abaixo disto: crise na hora da luta. */
 export const PANIC_SANITY = 25;

@@ -6,14 +6,14 @@ import { CAPTAIN_WINS, dailyRations } from '../../game/lobby';
 import { boatIsIn } from '../../game/merchant';
 import { itemCount } from '../../game/inventory';
 import { duelsLeft } from '../../game/plaza';
-import type { IslandSpot } from '../../render/island/IslandScene';
+import type { LobbySpot } from './LobbyView';
 import { useGame } from '../../store/GameProvider';
 import { useUI } from '../../store/UIContext';
 import { Bar } from '../ui/Bar';
 import { Icon } from '../ui/Icon';
 
 /** Patente, Fé, Capitão e atalhos da praça. */
-export function LobbyCard({ onOpen, onCustomize }: { onOpen: (s: IslandSpot) => void; onCustomize: () => void }) {
+export function LobbyCard({ onOpen, onCustomize }: { onOpen: (s: LobbySpot) => void; onCustomize: () => void }) {
   const { state, dispatch } = useGame();
   const { openHero, setTab } = useUI();
   const { rank, rankPoints, faith, captain } = state.lobby;
@@ -33,7 +33,7 @@ export function LobbyCard({ onOpen, onCustomize }: { onOpen: (s: IslandSpot) => 
       <div className="flex items-center gap-3">
         <div className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border-2 bg-ink-950 font-mono text-2xl font-bold" style={{ color: LOBBY_RANKS[rank].color, borderColor: LOBBY_RANKS[rank].color }}>{rank}</div>
         <div className="min-w-0 flex-1">
-          <div className="font-semibold">Patente da Ilha</div>
+          <div className="font-semibold">Patente do Lobby</div>
           <Bar value={rankPoints} max={next ? LOBBY_RANKS[next].min : rankPoints} color={LOBBY_RANKS[rank].color} label={next ? `para a Patente ${next}` : 'patente máxima'} />
         </div>
       </div>
@@ -50,9 +50,9 @@ export function LobbyCard({ onOpen, onCustomize }: { onOpen: (s: IslandSpot) => 
       <div className="grid grid-cols-3 gap-1.5">
         <button className="btn min-h-10 px-1 text-xs" onClick={() => onOpen('praca')}><Icon name="sword" /> Praça ({duelsLeft(state)})</button>
         <button className="btn min-h-10 px-1 text-xs" onClick={() => onOpen('fada')}><Icon name="star" color="#6ee7b7" /> Isel</button>
-        <button className="btn min-h-10 px-1 text-xs" onClick={() => onOpen('barco')}><Icon name="crate" /> {boat ? 'Barco' : 'Cais'}</button>
+        <button className="btn min-h-10 px-1 text-xs" onClick={() => onOpen('barco')}><Icon name="crate" /> Mercador{!boat && <span className="sr-only"> (fora)</span>}</button>
       </div>
-      <button className="btn min-h-10 w-full text-sm" onClick={onCustomize}><Icon name="house" /> Personalizar Ilha</button>
+      <button className="btn min-h-10 w-full text-sm" onClick={onCustomize}><Icon name="house" /> Personalizar Lobby</button>
       <button className="min-h-10 w-full text-xs text-slate-400 hover:text-slate-200" disabled={state.tutorial.active} onClick={() => dispatch({ type: 'TUTORIAL', step: 'replay' })}>Rever Tutorial</button>
     </section>
   );

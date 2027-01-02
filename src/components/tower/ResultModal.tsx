@@ -132,7 +132,7 @@ export function ResultModal() {
           {entry && (
             <button className="btn" onClick={() => { close(); setTab('codice'); }}>Abrir Códice</button>
           )}
-          <button className="btn btn-primary" onClick={() => { close(); setTab('ilha'); }}>Voltar à ilha</button>
+          <button className="btn btn-primary" onClick={() => { close(); setTab('lobby'); }}>Voltar ao Lobby</button>
         </div>
       </div>
     </Modal>

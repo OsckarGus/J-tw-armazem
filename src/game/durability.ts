@@ -58,7 +58,7 @@ const FULL_REPAIR: Record<ItemQuality | 'inicial', { gold: number; iron: number;
   inicial: { gold: 40, iron: 1 }, comum: { gold: 100, iron: 2 }, refinada: { gold: 180, iron: 3 }, obra_prima: { gold: 300, iron: 5 },
   lendaria: { gold: 500, iron: 7 }, mitica: { gold: 900, iron: 10, crystal: 3 },
 };
-/** Cada nível da Forja acima do primeiro barateia o conserto. */
+/** Cada nível da Oficina acima do primeiro barateia o conserto. */
 export const FORGE_DISCOUNT = 0.06;
 export const TONIC_SHARE = 0.5;
 
@@ -78,7 +78,7 @@ export function repairError(state: GameState, ref: GearRef, tonic = false): stri
   return spend(state, repairCost(state, found.item)) ? null : 'Faltam Ouro ou minério.';
 }
 
-/** Conserto na Forja, na hora. Com o Tônico, devolve metade da durabilidade. */
+/** Conserto na Oficina, na hora. Com o Tônico, devolve metade da durabilidade. */
 export function repairItem(state: GameState, ref: GearRef, tonic = false, now = Date.now()): GameState {
   if (repairError(state, ref, tonic)) return state;
   const { item, hero, slot } = findGear(state, ref)!;
@@ -88,7 +88,7 @@ export function repairItem(state: GameState, ref: GearRef, tonic = false, now = 
   const s = hero
     ? { ...paid, heroes: paid.heroes.map((h) => (h.id === hero.id ? setPiece(h, slot!, fixed) : h)) }
     : { ...paid, items: paid.items.map((i) => (i.id === item.id ? fixed : i)) };
-  return addLog(s, `${itemName(item)}${hero ? `, de ${hero.name},` : ''} ${tonic ? 'recebeu um Tônico de Reparo' : 'foi consertada na Forja'} (${Math.ceil(durabilityOf(fixed))}/${max}).`, 'success', now);
+  return addLog(s, `${itemName(item)}${hero ? `, de ${hero.name},` : ''} ${tonic ? 'recebeu um Tônico de Reparo' : 'foi consertada na Oficina'} (${Math.ceil(durabilityOf(fixed))}/${max}).`, 'success', now);
 }
 
 // ------------------------------------------------------------------ depois da luta

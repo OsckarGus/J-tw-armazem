@@ -1,3 +1,4 @@
+import { lobbyText } from '../../data/place';
 import { useGame } from '../../store/GameProvider';
 import { heroSex, voiceFor } from '../../game/sex';
 import { GIFT_LOOK } from '../../game/operations/operations';
@@ -46,7 +47,7 @@ export function OperationLog({ events, startedAt, className = '' }: { events: Op
               <li key={i} className="flex gap-2">
                 <time className="shrink-0 font-mono text-[11px] text-slate-500">{new Date(e.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time>
                 <Icon name={e.item ? GIFT_LOOK[e.item].icon : LOOK[e.kind].icon} size={12} color={e.item ? GIFT_LOOK[e.item].color : LOOK[e.kind].color} className="mt-0.5" />
-                <span className={e.kind === 'queda' ? 'text-red-300' : e.kind === 'suprimento' || e.kind === 'retorno' ? 'text-emerald-200' : 'text-slate-300'}>{agree(e.text)}</span>
+                <span className={e.kind === 'queda' ? 'text-red-300' : e.kind === 'suprimento' || e.kind === 'retorno' ? 'text-emerald-200' : 'text-slate-300'}>{lobbyText(agree(e.text))}</span>
               </li>
             ))}
           </ul>

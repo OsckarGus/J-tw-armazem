@@ -78,7 +78,7 @@ export function PromotionChamber({ heroId, onClose }: { heroId?: string; onClose
                 </button>
               );
             })}
-            {!heroes.some(readyToPromote) && <p className="col-span-full text-xs text-amber-300">Nenhum herói na ilha chegou ao nível de promoção.</p>}
+            {!heroes.some(readyToPromote) && <p className="col-span-full text-xs text-amber-300">Nenhum herói no Lobby chegou ao nível de promoção.</p>}
           </div>
 
           <div className="rounded-lg border border-ink-700 bg-ink-950 p-3 text-sm">

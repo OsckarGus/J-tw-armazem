@@ -44,6 +44,6 @@ export function finishHomecoming(state: GameState, home: NonNullable<OperationRe
   if (home.outcome === 'falhou') {
     return addLog(set({ ...withLoyalty(h, LOYALTY.rescueFailed), homeReturnAt: now + HOME_RETRY_MS }), `${h.name} voltou ${world.of} sem salvar ninguém. Vai precisar de 7 dias antes de tentar de novo.`, 'danger', now);
   }
-  const s = addChronicle(settleAwakened(set(awaken(h, now)), h.id, now), 'desperto', `${h.name} voltou para casa, salvou o que restava ${world.of} e escolheu regressar à ilha.`, now);
+  const s = addChronicle(settleAwakened(set(awaken(h, now)), h.id, now), 'desperto', `${h.name} voltou para casa, salvou o que restava ${world.of} e escolheu regressar ao Lobby.`, now);
   return addLog(s, `DESPERTAR DEFINITIVO! ${h.name} é Salvador ${world.of}: teto de nível 100 e +10% em todos os atributos.`, 'success', now);
 }

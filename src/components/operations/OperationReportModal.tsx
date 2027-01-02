@@ -35,7 +35,7 @@ export function OperationReportModal({ report: r }: { report: OperationReport })
       <div className="p-5 text-center">
         <div className="font-mono text-xs tracking-widest text-slate-500">RELATÓRIO DE OPERAÇÃO</div>
         <h2 className={`text-2xl font-bold ${r.survivorIds.length ? 'text-amber-300' : 'text-red-400'}`}>{t?.name ?? 'Operação'}</h2>
-        <p className="text-sm text-slate-400">{r.survivorIds.length ? `${r.survivorIds.length} de ${total} ${r.survivorIds.length === 1 ? 'voltou' : 'voltaram'} à ilha.` : 'Ninguém voltou.'}</p>
+        <p className="text-sm text-slate-400">{r.survivorIds.length ? `${r.survivorIds.length} de ${total} ${r.survivorIds.length === 1 ? 'voltou' : 'voltaram'} ao Lobby.` : 'Ninguém voltou.'}</p>
         {r.home && r.home.outcome !== 'caiu' && (
           <p className={`mt-3 rounded-lg border p-3 text-sm ${r.home.outcome === 'desperto' ? 'border-amber-500/60 bg-amber-950/30 text-amber-100' : 'border-red-900/60 bg-red-950/20 text-red-200'}`}>
             {r.home.outcome === 'desperto' ? `Despertar Definitivo: ${homeName} salvou o próprio mundo. Teto 100 e +10% em todos os atributos.` : `${homeName} voltou sem conseguir salvar o próprio mundo. Nova tentativa em 7 dias.`}

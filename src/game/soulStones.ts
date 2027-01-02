@@ -38,7 +38,7 @@ export function decomposeError(state: GameState, heroId: string): string | null 
   return state.heroes.filter((x) => x.alive).length < 2 ? 'É o último herói vivo.' : null;
 }
 
-/** O herói vira Pedras de Alma. Sai da ilha, não vai ao Memorial, e só as Crônicas lembram. */
+/** O herói vira Pedras de Alma. Sai do Lobby, não vai ao Memorial, e só as Crônicas lembram. */
 export function decompose(state: GameState, heroId: string, now = Date.now()): GameState {
   if (decomposeError(state, heroId)) return state;
   const h = state.heroes.find((x) => x.id === heroId)!;

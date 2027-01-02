@@ -1,3 +1,4 @@
+import { lobbyText } from '../../data/place';
 import { IconText } from '../ui/IconText';
 import { useEffect, useRef, useState } from 'react';
 import { activePenalty } from '../../game/penalty';
@@ -18,7 +19,7 @@ const time = (t: number) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-d
 export function JarvisTerminal({ lines = 60, className = '' }: { lines?: number; className?: string }) {
   const { state } = useGame();
   const penalty = !!activePenalty(state);
-  const entries = state.log.slice(-lines);
+  const entries = state.log.slice(-lines).map((e) => ({ ...e, text: lobbyText(e.text) }));
   const last = entries[entries.length - 1];
   const [typed, setTyped] = useState(last?.text.length ?? 0);
   // Entrada já existente ao montar não é "digitada" de novo.

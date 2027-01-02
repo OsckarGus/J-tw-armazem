@@ -29,6 +29,9 @@ export class TextureBook {
     });
   }
 
+  /** Joga fora os desenhos de um tipo (`predio:`…) antes de pintá-los de novo. */
+  forget(kind: string) { this.cache.forget((k) => k.startsWith(kind)); }
+
   destroy() { this.cache.clear(); }
 }
 

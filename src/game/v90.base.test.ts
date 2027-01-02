@@ -151,18 +151,20 @@ describe('F.5: save e textos', () => {
     expect(normalizeState(bad, NOW).islandStyle).toEqual({ theme: 'livre', plots: {}, decor: { d2: 'canteiro' }, banner: '#dc2626' });
   });
 
-  it('a interface chama o lugar do jogador de Ilha, nunca de Lobby ou Base', () => {
+  it('a interface chama o lugar do jogador de Lobby, nunca de Ilha ou Base', () => {
     const files = import.meta.glob<string>(['../components/**/*.tsx', '../data/*.ts', './!(*.test).ts'], { query: '?raw', import: 'default', eager: true });
     expect(Object.keys(files).length).toBeGreaterThan(100);
     const bad: string[] = [];
     for (const [file, text] of Object.entries(files)) {
       const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
       for (const line of code.split('\n')) {
-        // só os Lobbies de outros Mestres guardam o nome
-        const own = line.replace(/outro Lobby|(espião do|de volta ao) Lobby \$\{h\.spy\}/g, '');
-        if (/\bLobby\b|\b(sua|na|da|a) Base\b/.test(own)) bad.push(`${file}: ${line.trim().slice(0, 120)}`);
+        // desde a V10.0 o lugar é o Lobby. Só os registros da Torre falam de ilhas: são o chão onde os Lobbies ficam
+        // e os três textos que outros testes fixam, trocados por `lobbyText` na hora de mostrar
+        const fixed = file.endsWith('data/place.ts') || (/gemShop|data\/tutorial/.test(file) && /Só na Ilha|sua Ilha/.test(line));
+        if ((/\bIlhas?\b|[^/\w]ilhas?\b/.test(line) && !file.includes('towerLore') && !fixed) || /\b(sua|na|da|a) Base\b/.test(line)) bad.push(`${file}: ${line.trim().slice(0, 120)}`);
       }
     }
     expect(bad).toEqual([]);
+    expect(Object.values(files).filter((t) => /\bLobby\b/.test(t)).length).toBeGreaterThan(20);
   });
 });

@@ -34,8 +34,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   },
   racao: {
     id: 'racao', name: 'Ração', category: 'consumivel', icon: 'ration', color: '#bef264',
-    desc: 'Pão duro, carne seca e ervas da ilha.',
-    uses: 'Refeições melhores na Cozinha e alimentar um herói pela ficha.',
+    desc: 'Pão duro, carne seca e ervas do Lobby.',
+    uses: 'Refeições melhores no Restaurante e alimentar um herói pela ficha.',
     sources: 'Despensa Abandonada e qualquer vitória na Torre.',
   },
   pocao: {
@@ -54,25 +54,25 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     id: 'elixir_sanidade', name: 'Elixir de Sanidade', category: 'consumivel', icon: 'flask', color: '#c4b5fd',
     desc: 'Líquido violeta que silencia as vozes por um tempo.',
     uses: '+35 de Sanidade, pela ficha do herói ou como presente numa Operação.',
-    sources: 'Barco Mercador e Laboratório de Alquimia.',
+    sources: 'Barco Mercador e Laboratório de Magia.',
   },
   elixir_maior: {
     id: 'elixir_maior', name: 'Elixir Maior de Sanidade', category: 'consumivel', icon: 'flask', color: '#f0abfc',
     desc: 'O mesmo violeta, três destilações depois. Brilha no escuro.',
     uses: '+60 de Sanidade, pela ficha do herói.',
-    sources: 'Laboratório de Alquimia, com Proficiência de Ofício Nv.3.',
+    sources: 'Laboratório de Magia, com Proficiência de Ofício Nv.3.',
   },
   tonico_reparo: {
     id: 'tonico_reparo', name: 'Tônico de Reparo', category: 'forja', icon: 'potion', color: '#fdba74',
     desc: 'Resina quente que entra nas trincas e vira metal.',
     uses: 'Devolve 50% da durabilidade de uma peça, pela ficha do herói.',
-    sources: 'Laboratório de Alquimia, com Proficiência de Ofício Nv.5.',
+    sources: 'Laboratório de Magia, com Proficiência de Ofício Nv.5.',
   },
   banquete: {
     id: 'banquete', name: 'Banquete', category: 'consumivel', icon: 'ration', color: '#fb923c',
     desc: 'Mesa farta, assados e canecas cheias. Ninguém come sozinho.',
-    uses: 'Servir pela Cozinha: +30 de saciedade e sanidade para todos na ilha.',
-    sources: 'Cozinha, com 4 Rações e o minigame de ritmo.',
+    uses: 'Servir pelo Restaurante: +30 de saciedade e sanidade para todos no Lobby.',
+    sources: 'Restaurante, com 4 Rações e o minigame de ritmo.',
   },
   minerio_ferro: {
     id: 'minerio_ferro', name: 'Minério de Ferro', category: 'forja', icon: 'ore', color: '#cbd5e1',

@@ -15,7 +15,7 @@ export const EXPIRED_SANITY = -3;
 export const REST_MS = 2 * 3600_000;
 const WISHES: ItemId[] = ['livro_habilidade', 'racao', 'pocao', 'pergaminho'];
 
-/** Pedidos do dia (0 a 2): os mesmos para o mesmo dia e a mesma ilha. */
+/** Pedidos do dia (0 a 2): os mesmos para o mesmo dia e o mesmo Lobby. */
 export function dailyRequests(state: GameState, day: string): HeroRequest[] {
   const rng = mulberry32(hashString(`${day}|pedidos|${state.createdAt}`));
   const n = Math.floor(rng() * (MAX_REQUESTS + 1));

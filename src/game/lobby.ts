@@ -55,9 +55,9 @@ export function addRankPoints(state: GameState, delta: number, now: number): Gam
   const reached = rankOf(rankPoints);
   const s = { ...state, lobby: { ...state.lobby, rankPoints } };
   if (rankAtLeast(s.lobby.rank, reached)) return s;
-  const up = addLog({ ...s, lobby: { ...s.lobby, rank: reached } }, `A Ilha subiu para a Patente ${reached}! Novas vagas e ofertas liberadas.`, 'success', now);
+  const up = addLog({ ...s, lobby: { ...s.lobby, rank: reached } }, `O Lobby subiu para a Patente ${reached}! Novas vagas e ofertas liberadas.`, 'success', now);
   const cap = up.lobby.captain.heroId;
-  return cap ? addFeatTo(up, [cap], { at: now, kind: 'patente', text: `Liderou a Ilha até a Patente ${reached}.` }) : up;
+  return cap ? addFeatTo(up, [cap], { at: now, kind: 'patente', text: `Liderou o Lobby até a Patente ${reached}.` }) : up;
 }
 
 /** Cada morte (Torre, Operação ou Prova) pesa na Fé e na patente. */
@@ -140,9 +140,9 @@ export function buildMonument(state: GameState, id: MonumentId, now = Date.now()
 
 // ---------------------------------------------------------------- racionamento
 
-/** Rações que a ilha come por dia. */
+/** Rações que o Lobby come por dia. */
 export const dailyRations = (state: GameState) => Math.ceil(onIsland(state).length / 2);
-/** Dias inteiros que a despensa aguenta (Infinity sem ninguém na ilha). */
+/** Dias inteiros que a despensa aguenta (Infinity sem ninguém no Lobby). */
 export const rationDays = (state: GameState) => {
   const need = dailyRations(state);
   return need ? Math.floor(itemCount(state, 'racao') / need) : Infinity;
@@ -160,7 +160,7 @@ export function loyaltyDay(state: GameState, fed: boolean): GameState {
   return addLoyalty(s, home.filter((h) => h.satiety < 20).map((h) => h.id), LOYALTY.hungry);
 }
 
-/** Virada do dia: a ilha come. Faltar Ração maltrata, mas nunca mata. */
+/** Virada do dia: o Lobby come. Faltar Ração maltrata, mas nunca mata. */
 export function dailyUpkeep(state: GameState, now: number, onDay: (s: GameState, fed: boolean) => GameState = (s) => s): GameState {
   const today = dayKey(now);
   const last = state.lobby.lastUpkeepDay;
@@ -175,7 +175,7 @@ export function dailyUpkeep(state: GameState, now: number, onDay: (s: GameState,
     s = spend(s, { racao: Math.min(need, have) })!;
     if (have >= need) {
       s = onDay(s, true);
-      s = addLog(s, `Racionamento: a ilha comeu ${need} ${need > 1 ? 'Rações' : 'Ração'}.`, 'info', now);
+      s = addLog(s, `Racionamento: o Lobby comeu ${need} ${need > 1 ? 'Rações' : 'Ração'}.`, 'info', now);
       continue;
     }
     const ids = onIsland(s).map((h) => h.id);

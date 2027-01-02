@@ -27,7 +27,7 @@ export function MazeSection() {
   return (
     <section>
       <h3 className="label mb-1">Sessão guiada</h3>
-      <p className="text-xs text-slate-400">Desvie de {REFLEX_PASS} das {TRAPS} armadilhas: {pct(SESSION_BONUS.pass)} de ganho no Labirinto por 1 h na Ilha. Abaixo disso, {pct(SESSION_BONUS.plain)}.</p>
+      <p className="text-xs text-slate-400">Desvie de {REFLEX_PASS} das {TRAPS} armadilhas: {pct(SESSION_BONUS.pass)} de ganho no Labirinto por 1 h no Lobby. Abaixo disso, {pct(SESSION_BONUS.plain)}.</p>
       <button className="btn btn-gold mt-2 min-h-11 w-full text-sm" disabled={left > 0} onClick={() => setPlaying(true)}>
         {left > 0 ? `Sessão ativa: ${pct(state.maze!.bonus)} por mais ${left} min reais` : 'Começar sessão'}
       </button>

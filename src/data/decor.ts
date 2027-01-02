@@ -4,11 +4,11 @@ export interface DecorDef {
   name: string;
   desc: string;
   gold: number;
-  /** Patente da Ilha que libera o enfeite. */
+  /** Patente do Lobby que libera o enfeite. */
   rank?: LobbyRank;
 }
 
-/** Enfeites da Ilha (V9.0): só aparência. */
+/** Enfeites do Lobby (V9.0): só aparência. */
 export const DECOR: Record<DecorKind, DecorDef> = {
   estandarte: { name: 'Estandarte', desc: 'As suas cores, à vista de quem chega.', gold: 150 },
   lanterna: { name: 'Lanterna', desc: 'Acende sozinha quando escurece.', gold: 120 },
@@ -17,7 +17,7 @@ export const DECOR: Record<DecorKind, DecorDef> = {
   braseiro: { name: 'Braseiro', desc: 'Fogo aceso dia e noite.', gold: 250 },
   arvore: { name: 'Árvore Antiga', desc: 'Já estava velha quando a Torre apareceu.', gold: 400 },
   fonte: { name: 'Fonte', desc: 'A água volta sempre ao mesmo lugar.', gold: 900, rank: 'C' },
-  estatua: { name: 'Estátua de Herói', desc: 'Pedra com o rosto de alguém da sua Ilha ou do Memorial. Só pedra.', gold: 1500, rank: 'B' },
+  estatua: { name: 'Estátua de Herói', desc: 'Pedra com o rosto de alguém do seu Lobby ou do Memorial. Só pedra.', gold: 1500, rank: 'B' },
   runa: { name: 'Pedra Rúnica', desc: 'As runas mudam quando ninguém olha.', gold: 2200, rank: 'A' },
 };
 export const DECOR_ORDER = Object.keys(DECOR) as DecorKind[];

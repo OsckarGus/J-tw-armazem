@@ -1,3 +1,5 @@
+import { BATH } from '../data/lobbyHall';
+import { isBathing, roomError } from './lobbyHall';
 import { nounOf } from './sex';
 import { dayKey } from './missions';
 import type { BuildingId, GameState, Hero, ItemQuality } from '../types';
@@ -19,7 +21,7 @@ import { advanceManual } from './bestiary';
 import { MAX_PERCEPTION, basePerception } from './perception';
 
 export const STEP_MS = 5 * 60_000;
-/** O Lobby vive três horas para cada hora real. Só a ilha: Operações, Masmorras, missões e recargas seguem o relógio. */
+/** O Lobby vive três horas para cada hora real. Só o Lobby: Operações, Masmorras, missões e recargas seguem o relógio. */
 export const LOBBY_TIME_SCALE = 3;
 export const MAX_OFFLINE_MS = 7 * 24 * 3600_000;
 export const MEAL_COST = 15;
@@ -29,11 +31,11 @@ export const MAZE_PERCEPTION = 0.03;
 export const MANSION_ENERGY = 0.5;
 
 export const BUILDING_INFO: Record<BuildingId, { name: string; verb: string; energy: number; desc: string }> = {
-  training: { name: 'Campo de Treino', verb: 'Treinar', energy: 0.5, desc: 'XP, Ataque e Agilidade.' },
+  training: { name: 'Centro de Treino', verb: 'Treinar', energy: 0.5, desc: 'XP, Ataque e Agilidade.' },
   library: { name: 'Biblioteca', verb: 'Estudar', energy: 0.4, desc: 'XP, Intelecto e magias.' },
-  kitchen: { name: 'Cozinha', verb: 'Cozinhar', energy: 0.4, desc: 'Refeições para toda a ilha.' },
-  forge: { name: 'Forja', verb: 'Forjar', energy: 0.5, desc: 'Forja armas e armaduras com materiais da Torre.' },
-  alchemy: { name: 'Laboratório de Alquimia', verb: 'Destilar', energy: 0.45, desc: 'Elixires, poções e pergaminhos.' },
+  kitchen: { name: 'Restaurante', verb: 'Cozinhar', energy: 0.4, desc: 'Refeições para todo o Lobby.' },
+  forge: { name: 'Oficina de Equipamentos', verb: 'Forjar', energy: 0.5, desc: 'Forja armas e armaduras com materiais da Torre.' },
+  alchemy: { name: 'Laboratório de Magia', verb: 'Destilar', energy: 0.45, desc: 'Elixires, poções e pergaminhos.' },
   carpentry: { name: 'Marcenaria', verb: 'Marcenaria', energy: 0.45, desc: 'Madeira e armas leves.' },
   mansion: { name: 'Mansão do 1º Esquadrão', verb: 'Mansão', energy: 0, desc: 'Descanso melhor para os titulares.' },
   maze: { name: 'Labirinto de Armadilhas', verb: 'Labirinto', energy: 0.5, desc: 'Agilidade e Percepção.' },
@@ -59,7 +61,7 @@ export const buildingMult = (level: number, quality: ItemQuality = 'comum') => (
 /** Prédios que precisam ser construídos: ausentes do save valem nível 0. */
 const TO_BUILD: BuildingId[] = ['carpentry', 'mansion', 'maze'];
 export const buildingLevel = (state: Pick<GameState, 'island'>, b: BuildingId) => state.island.buildings[b] ?? (TO_BUILD.includes(b) ? 0 : 1);
-/** Multiplicador de um prédio da ilha, com nível e qualidade da obra. */
+/** Multiplicador de um prédio do Lobby, com nível e qualidade da obra. */
 /** Bônus com sinal para a tela: "+20%" ou "−25%". */
 export const powerLabel = (state: GameState, b: BuildingId) => {
   const pct = Math.round((buildingPower(state, b) - 1) * 100);
@@ -100,7 +102,9 @@ function stepHero(hero: Hero, t0: number, t1: number, ctx: StepCtx): Hero {
   const lodge = h.task?.building === 'mansion';
   /** Minutos de descanso na Mansão, já com o bônus do nível. */
   let cozy = 0;
-  if (!h.task || lodge) h.sanity = clamp((h.sanity ?? 80) + (SANITY.restPerHour * dtMin) / 60, 0, sanityMax(h));
+  const bath = isBathing(h) ? BATH.mult : 1;
+  if (!h.task || lodge) h.sanity = clamp((h.sanity ?? 80) + (SANITY.restPerHour * dtMin * bath) / 60, 0, sanityMax(h));
+  if (h.bathing && (h.task || h.sanity! >= sanityMax(h))) h.bathing = false;
 
   if (h.task) {
     const task = h.task;
@@ -227,14 +231,17 @@ export function advanceTime(state: GameState, now = Date.now(), scale = 1): { st
   return { state: { ...ctx.state, lastTick: now }, summary };
 }
 
-/** Por que este prédio não recebe este herói (texto curto, para o balão da ilha), ou null. */
+/** Por que este prédio não recebe este herói (texto curto, para o balão do Lobby), ou null. */
 export function taskError(state: GameState, hero: Hero, building: BuildingId): string | null {
   if (building === 'forge' && !forgeUnlocked(state)) return 'Forja em ruínas';
   if (buildingLevel(state, building) < 1) return 'Ainda não construído';
   const held = heldReason(state, hero);
   if (held && !(hero.laborUntil && LABOR_TASKS.includes(building))) return held;
-  return building === 'mansion' && !state.lobby.squad.includes(hero.id) ? 'Só titulares entram' : null;
+  return building === 'mansion' ? roomError(state, hero, building) : null;
 }
+
+/** Regras do prédio mais a hierarquia dos andares (V10.0): é o que vale quando o Mestre dá uma ordem nova. */
+export const orderError = (state: GameState, hero: Hero, building: BuildingId) => taskError(state, hero, building) ?? roomError(state, hero, building);
 
 export function assignTask(state: GameState, heroId: string, building: BuildingId, durationMs: number, now = Date.now()): GameState {
   const hero = state.heroes.find((h) => h.id === heroId);

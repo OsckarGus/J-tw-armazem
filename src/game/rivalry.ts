@@ -85,7 +85,7 @@ export function reconcileError(state: GameState, a: string, b: string, now = Dat
   if (!rivalryOf(state, a, b)) return 'Não há o que resolver entre os dois.';
   for (const id of [a, b]) {
     const h = state.heroes.find((x) => x.id === id);
-    const away = h?.alive ? awayText(state, h) : 'Os dois precisam estar na Ilha.';
+    const away = h?.alive ? awayText(state, h) : 'Os dois precisam estar no Lobby.';
     if (away) return away;
   }
   const last = state.lobby.reconciled?.[bondKey(a, b)];

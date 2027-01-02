@@ -7,7 +7,7 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'mestre', label: 'Mestre', icon: 'target' },
   { id: 'altar', label: 'Altar', icon: 'crystal' },
   { id: 'herois', label: 'Heróis', icon: 'person' },
-  { id: 'ilha', label: 'Ilha', icon: 'tree' },
+  { id: 'lobby', label: 'Lobby', icon: 'house' },
   { id: 'torre', label: 'Torre', icon: 'tower' },
   { id: 'inventario', label: 'Inventário', icon: 'bag' },
   { id: 'codice', label: 'Códice', icon: 'scroll' },
@@ -16,7 +16,7 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
 ];
 
 /** Abas que a Isel destaca no tutorial. */
-const GUIDE: Partial<Record<Tab, string>> = { altar: 'altar-tab', ilha: 'island-tab', torre: 'tower-tab' };
+const GUIDE: Partial<Record<Tab, string>> = { altar: 'altar-tab', lobby: 'lobby-tab', torre: 'tower-tab' };
 
 export function NavTabs() {
   const { tab, setTab } = useUI();
@@ -29,7 +29,7 @@ export function NavTabs() {
       <div className="mx-auto flex max-w-6xl overflow-x-auto px-1 pb-[env(safe-area-inset-bottom)]">
         {TABS.map((t) => {
           const active = tab === t.id;
-          const disabled = locked && t.id !== 'ilha';
+          const disabled = locked && t.id !== 'lobby';
           return (
             <button
               key={t.id}

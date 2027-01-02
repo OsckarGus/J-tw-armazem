@@ -73,7 +73,7 @@ export interface TraitInfo {
 }
 
 export const TRAITS: Record<TraitId, TraitInfo> = {
-  esforcado: { name: 'Esforçado', desc: '+30% ganhos no Campo de Treino.', good: true, mods: { train: 1.3 } },
+  esforcado: { name: 'Esforçado', desc: '+30% ganhos no Centro de Treino.', good: true, mods: { train: 1.3 } },
   medroso: { name: 'Medroso', desc: 'Recua quando está com pouca vida. −10% ATQ.', good: false, mods: { atk: 0.9, flee: true } },
   glutao: { name: 'Glutão', desc: 'Fica com fome 2x mais rápido, mas cozinha +20%.', good: false, mods: { hunger: 2, cook: 1.2 } },
   corajoso: { name: 'Corajoso', desc: '+12% ATQ em combate.', good: true, mods: { atk: 1.12 } },
@@ -81,10 +81,10 @@ export const TRAITS: Record<TraitId, TraitInfo> = {
   genio: { name: 'Gênio', desc: '+40% ganhos na Biblioteca.', good: true, mods: { study: 1.4 } },
   sortudo: { name: 'Sortudo', desc: '+10% chance de crítico.', good: true, mods: { crit: 0.1 } },
   teimoso: { name: 'Teimoso', desc: '+15% DEF, −10% estudo.', good: true, mods: { def: 1.15, study: 0.9 } },
-  sociavel: { name: 'Sociável', desc: 'Conversa muito na ilha. Tarefas gastam −15% energia.', good: true, mods: { chat: 3, energyCost: 0.85 } },
+  sociavel: { name: 'Sociável', desc: 'Conversa muito no Lobby. Tarefas gastam −15% energia.', good: true, mods: { chat: 3, energyCost: 0.85 } },
   fragil: { name: 'Frágil', desc: '−15% HP máximo.', good: false, mods: { hp: 0.85 } },
   berserker: { name: 'Berserker', desc: '+40% ATQ com menos de 35% de vida.', good: true, mods: { lowHpAtk: 1.4 } },
-  cozinheiro: { name: 'Cozinheiro Nato', desc: '+50% eficiência na Cozinha.', good: true, mods: { cook: 1.5 } },
+  cozinheiro: { name: 'Cozinheiro Nato', desc: '+50% eficiência no Restaurante.', good: true, mods: { cook: 1.5 } },
 };
 
 export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];

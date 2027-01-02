@@ -4,8 +4,8 @@ import { RARITY_INFO } from '../../data/heroData';
 import { heroStatus } from '../../game/heroes';
 import { awayReason } from '../../game/availability';
 
-/** Lista compacta dos moradores da ilha. */
-export function IslandRoster() {
+/** Lista compacta dos moradores do Lobby. */
+export function LobbyRoster() {
   const { state } = useGame();
   const { openHero } = useUI();
   const alive = state.heroes.filter((h) => h.alive);
@@ -13,7 +13,7 @@ export function IslandRoster() {
   return (
     <div className="panel p-3">
       <div className="label mb-2">Moradores ({alive.length})</div>
-      {alive.length === 0 && <p className="text-xs text-slate-500">A ilha está vazia. Invoque heróis no Altar.</p>}
+      {alive.length === 0 && <p className="text-xs text-slate-500">O Lobby está vazio. Invoque heróis no Altar.</p>}
       <ul className="max-h-96 space-y-1 overflow-y-auto">
         {alive.map((h) => (
           <li key={h.id}>

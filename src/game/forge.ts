@@ -20,7 +20,7 @@ export const canAfford = (state: GameState, r: Recipe): boolean => canSpend(stat
 export const canUse = (hero: Hero, item: { classes?: string[] }) => !item.classes?.length || item.classes.includes(hero.heroClass);
 
 /**
- * Encomenda um item: paga os materiais agora; o ferreiro trabalha na Forja até concluir.
+ * Encomenda um item: paga os materiais agora; o ferreiro trabalha na Oficina até concluir.
  * A qualidade vem pronta do minigame (UI), como o `roll` da Síntese: aqui nada é sorteado.
  */
 export function startForgeJob(state: GameState, recipeId: string, forHeroId: string | null = null, quality: ItemQuality = 'comum', now = Date.now(), mythicName?: string, strikes?: StrikeResult[]): GameState {
@@ -36,7 +36,7 @@ export function startForgeJob(state: GameState, recipeId: string, forHeroId: str
     forge: { ...state.forge, job: { recipeId, progress: 0, forHeroId, quality: mythic ? 'mitica' : quality, ...craftMark(state, strikes), ...(mythic ? { customName: mythicName.trim() } : {}) } },
   };
   const hasSmith = state.heroes.some((h) => h.alive && h.task?.building === 'forge');
-  return addLog(s, `Encomenda na Forja: ${mythic ? `${mythicName.trim()}, ` : ''}${r.name} (${QUALITY_NAME[mythic ? 'mitica' : quality]}).${hasSmith ? '' : ' Designe um herói para a Forja para começar.'}`, 'info', now);
+  return addLog(s, `Encomenda na Oficina: ${mythic ? `${mythicName.trim()}, ` : ''}${r.name} (${QUALITY_NAME[mythic ? 'mitica' : quality]}).${hasSmith ? '' : ' Ponha um herói na Oficina para começar.'}`, 'info', now);
 }
 
 /** Cancela devolvendo metade dos materiais (o resto se perdeu na fornalha). O Minério Mítico volta inteiro. */

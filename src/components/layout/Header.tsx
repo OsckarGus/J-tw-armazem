@@ -45,7 +45,7 @@ export function Header() {
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-1.5 font-mono text-xs">
           {food < 2 && (
-            <span className={`chip ${food ? 'text-orange-300' : 'border-red-500/60 text-red-300'}`} title="Toda virada de dia, a ilha come 1 Ração a cada 2 heróis.">
+            <span className={`chip ${food ? 'text-orange-300' : 'border-red-500/60 text-red-300'}`} title="Toda virada de dia, o Lobby come 1 Ração a cada 2 heróis.">
               <Icon name="ration" /> Rações para {food} {food === 1 ? 'dia' : 'dias'}
             </span>
           )}

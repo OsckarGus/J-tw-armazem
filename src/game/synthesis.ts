@@ -41,7 +41,7 @@ export function synthError(state: GameState, mainId: string, fodderIds: string[]
   const fodder = fodderIds.map((id) => state.heroes.find((h) => h.id === id));
   if ([main, ...fodder].some((h) => h && state.lobby.trial?.heroId === h.id)) return 'Quem espera julgamento não entra em ritual.';
   if (fodder.length > MAX_FODDER) return `No máximo ${MAX_FODDER} sacrifícios por ritual.`;
-  if (fodder.some((f) => !f || !f.alive || f.id === mainId || isAway(state, f.id))) return 'Sacrifícios precisam estar vivos e na ilha.';
+  if (fodder.some((f) => !f || !f.alive || f.id === mainId || isAway(state, f.id))) return 'Sacrifícios precisam estar vivos e no Lobby.';
   const list = fodder as Hero[];
   const cost = opCost(op, main, list.length);
   if (state.currency.gold < cost.gold) return `Ouro insuficiente (${cost.gold}).`;

@@ -43,7 +43,7 @@ export function EvolveSection({ building }: { building: BuildingId }) {
         <>
           <div className="mt-2 flex flex-wrap gap-1 font-mono text-xs"><span className="chip text-amber-300"><Icon name="gold" /> {gold}</span><ItemChips bag={bag as ItemBag} /></div>
           <button className="btn btn-gold mt-2 min-h-11 w-full text-sm" disabled={!!error} onClick={() => setWorking(true)}>{error ?? (level ? `Evoluir para o nível ${level + 1}` : 'Construir')}</button>
-          {FREE.includes(building) && <p className="mt-1.5 text-xs text-slate-500">A 1ª vitória em andares novos também sobe Treino, Biblioteca e Cozinha de graça.</p>}
+          {FREE.includes(building) && <p className="mt-1.5 text-xs text-slate-500">A 1ª vitória em andares novos também sobe Centro de Treino, Biblioteca e Restaurante de graça.</p>}
         </>
       ) : <p className="mt-1.5 text-xs text-amber-300">No nível máximo.</p>}
     </section>

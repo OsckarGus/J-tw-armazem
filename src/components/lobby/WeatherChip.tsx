@@ -6,7 +6,7 @@ import { Icon, type IconName } from '../ui/Icon';
 const ICON: Record<Weather, IconName> = { limpo: 'sun', chuva: 'rain', vento: 'wind', neblina: 'fog' };
 const PHASE: Record<DayPhase, string> = { aurora: 'Aurora', dia: 'Dia', entardecer: 'Entardecer', noite: 'Noite' };
 
-/** Clima e fase do dia no topo da ilha. */
+/** Clima e fase do dia no topo do Lobby. */
 export function WeatherChip() {
   const w = weatherFor(dayKey());
   const { phase } = dayPhase(clockHour());
