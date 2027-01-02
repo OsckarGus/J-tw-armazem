@@ -6,10 +6,14 @@ import { BETS } from '../data/bets';
 import { BOSSES, MONSTERS } from '../data/monsters';
 import { isWeakParty, recommendedPower } from './fairy';
 import { prepareSummon } from './gacha';
-import { gainHeroXp, generateHero, heroPower, lookKey } from './heroes';
+import { gainHeroXp, generateHero, heroLevelCap, heroPower, isSealed, lookKey, promoteLevel } from './heroes';
 import { killHeroes } from './death';
 import { mulberry32 } from './rng';
-import { createInitialState } from './state';
+import { createInitialState, normalizeState } from './state';
+import { bootState } from './boot';
+import { floorConfig } from './tower';
+import { homeError, awaken } from './homecoming';
+import { promoted } from './promotion';
 import { dayKey } from './missions';
 import { reducer, type Action } from '../store/reducer';
 
@@ -104,5 +108,42 @@ describe('A: Torre sem comércio e com aviso de risco', () => {
     expect(mine).toBeLessThan(recommendedPower(weakAt, 'normal') / 2);
     expect(isWeakParty(team, 1, 'normal')).toBe(false);
     expect(isWeakParty([], 50, 'normal')).toBe(false);
+  });
+});
+
+describe('B: selo do Nv.80', () => {
+  const seven = (over: Partial<Hero> = {}): Hero => ({ ...party(1, 80, 7)[0], ...over });
+
+  it('7★ sem Despertar para no 80 com qualquer Potencial; 1★ a 6★ seguem iguais', () => {
+    for (const potential of ['F', 'S', 'U'] as const) expect(heroLevelCap({ rarity: 7, potential })).toBe(80);
+    expect(heroLevelCap({ rarity: 7, potential: 'U', awakened: true })).toBe(100);
+    for (const rarity of [1, 2, 3, 4, 5, 6] as Rarity[]) expect(heroLevelCap({ rarity, potential: 'U' })).toBe(promoteLevel({ rarity, potential: 'U' }));
+    const fresh = { ...generateHero(mulberry32(3), 7, new Set(), NOW), potential: 'U' as const };
+    const top = gainHeroXp({ ...fresh, levelCap: heroLevelCap(fresh) }, 1e12).hero;
+    expect([top.level, isSealed(top), isSealed({ ...top, awakened: true })]).toEqual([80, true, false]);
+    // quem chega a 7★ já acima do selo fica congelado onde está
+    expect(promoted({ ...seven(), rarity: 6, potential: 'S', level: 85, levelCap: 85 })).toMatchObject({ rarity: 7, level: 85, levelCap: 85 });
+    expect(promoted({ ...seven(), rarity: 6, potential: 'S', level: 70, levelCap: 85 }).levelCap).toBe(80);
+  });
+
+  it('migração: teto volta ao 80 sem tirar nível de ninguém, com aviso', () => {
+    const old = { ...withHeroes([seven({ id: 'a', potential: 'S', level: 85, levelCap: 95 }), seven({ id: 'b', potential: 'S', level: 60, levelCap: 95 }), seven({ id: 'c', awakened: true, level: 90, levelCap: 100 }), seven({ id: 'd', rarity: 6, awakened: true, levelCap: 100 })]), version: 9 };
+    const s = normalizeState(JSON.parse(JSON.stringify(old)), NOW);
+    expect(s.heroes.map((h) => [h.level, h.levelCap])).toEqual([[85, 85], [60, 80], [90, 100], [80, 100]]);
+    expect(gainHeroXp(s.heroes[0], 1e12).hero.level).toBe(85);
+    const warned = (x: Partial<GameState>) => bootState(JSON.parse(JSON.stringify(x)), NOW).log.some((l) => l.text === 'A Torre selou o Nv.80 dos 7★. A História Pessoal abre o caminho até o 100.');
+    expect([warned({ ...old, master: { ...createInitialState(NOW).master, weaknesses: ['foco'] } }), warned({ ...withHeroes(party(1, 5, 2)), version: 9 })]).toEqual([true, false]);
+  });
+
+  it('História Pessoal: 7★ no Nv.80, e o sucesso leva até o 100', () => {
+    const ready = (o: Partial<Hero> = {}) => seven({ level: 80, levelCap: 80, loyalty: 80, memories: 4, ...o });
+    expect(homeError(ready(), NOW)).toBeNull();
+    expect(homeError(ready({ rarity: 6 }), NOW)).toContain('7★');
+    expect(homeError(ready({ level: 79 }), NOW)).toContain('Nv.80');
+    expect(gainHeroXp(awaken(ready(), NOW), 1e12).hero.level).toBe(100);
+  });
+
+  it('só o Andar 100 foi reforçado', () => {
+    for (let f = 1; f <= 120; f++) expect(!!floorConfig(f).final.hp, `Andar ${f}`).toBe(f === 100);
   });
 });

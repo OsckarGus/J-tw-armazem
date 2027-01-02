@@ -40,11 +40,13 @@ const lateScale = (floor: number) =>
   earlyScale(50) * Math.pow(LATE_GROWTH.salt, Math.min(floor, 60) - 50) * Math.pow(LATE_GROWTH.arc3, Math.max(0, Math.min(floor, 75) - 60)) * Math.pow(LATE_GROWTH.arc4, Math.max(0, Math.min(floor, 100) - 75)) * Math.pow(LATE_GROWTH.infinite, Math.max(0, floor - 100));
 const earlyScale = (floor: number) =>
   Math.pow(1.12, Math.min(floor, 10) - 1) * Math.pow(1.095, Math.max(0, Math.min(floor, 25) - 10)) * Math.pow(1.035, Math.max(0, floor - 25));
+/** O Primeiro, no Andar 100: força extra para nenhum grupo Nv.80 passar, nem com todos os bônus (`v90.balance.test.ts`). */
+export const SUMMIT = { hp: 1.45, atk: 1.03 };
 export interface FloorConfig {
   floor: number;
   waves: MonsterKind[][];
   /** Fecha o andar: chefe do capítulo (andar múltiplo de 5) ou elite. */
-  final: { kind: MonsterKind | BossKind; boss: boolean; twins?: boolean };
+  final: { kind: MonsterKind | BossKind; boss: boolean; twins?: boolean; hp?: number; atk?: number };
   scale: number;
   /** Vida extra dos inimigos (Portal Vermelho). */
   hpMult?: number;
@@ -63,7 +65,7 @@ export function floorConfig(floor: number): FloorConfig {
     waves.push(Array.from({ length: size }, () => pick(rng, pool)));
   }
   const final = boss ? { kind: ALL_CHAPTERS[chapter].boss, boss: true } : { kind: CHAPTER_ELITE[chapter], boss: false };
-  return { floor, waves, final: final.kind === 'gemeos' ? { ...final, twins: true } : final, scale: floorScale(floor), chapter };
+  return { floor, waves, final: final.kind === 'gemeos' ? { ...final, twins: true } : floor === LORE_MAX_FLOOR ? { ...final, ...SUMMIT } : final, scale: floorScale(floor), chapter };
 }
 
 /** Chefes da Torre Infinita são ecos dos que já caíram. */

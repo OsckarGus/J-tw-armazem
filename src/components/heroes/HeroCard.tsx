@@ -6,7 +6,7 @@ import { promoteLabel, readyToPromote } from '../../game/promotion';
 import { useGame } from '../../store/GameProvider';
 import { CLASS_INFO, RARITY_INFO, TRAITS } from '../../data/heroData';
 import { SKILLS } from '../../data/skills';
-import { effectiveStats, heroLevelCap, heroStatus, heroXpToNext, nextSpell } from '../../game/heroes';
+import { effectiveStats, heroLevelCap, heroStatus, isSealed, heroXpToNext, nextSpell } from '../../game/heroes';
 import { LOYALTY, loyaltyOf } from '../../game/loyalty';
 import { awayReason, heldReason } from '../../game/availability';
 import { Modal } from '../ui/Modal';
@@ -32,7 +32,7 @@ import { ItemIcon } from '../inventory/ItemChips';
 
 const STAT_LABEL: Record<keyof Stats, string> = { hp: 'HP', atk: 'ATQ', def: 'DEF', agi: 'AGI', int: 'INT' };
 
-const LOYALTY_HELP = `Sobe: pedido atendido (+${LOYALTY.request}), dia com Ração (+${LOYALTY.meal}), sobreviver a uma vitória na Torre (+${LOYALTY.win}) e descanso na Mansão (+${LOYALTY.mansionPerHour} por hora no Lobby).\nDesce: dia com fome (${LOYALTY.hungry}), pedido esquecido (${LOYALTY.forgotten}) e injustiça no tribunal.\nAbaixo de 25, pode trair. Com 80, pode voltar ao mundo natal.`;
+const LOYALTY_HELP = `Sobe: pedido atendido (+${LOYALTY.request}), dia com Ração (+${LOYALTY.meal}), sobreviver a uma vitória na Torre (+${LOYALTY.win}) e descanso na Mansão (+${LOYALTY.mansionPerHour} por hora no Lobby).\nDesce: dia com fome (${LOYALTY.hungry}), pedido esquecido (${LOYALTY.forgotten}) e injustiça no tribunal.\nAbaixo de 25, pode trair. Com 80, pode viver a História Pessoal.`;
 
 export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => void }) {
   const { state, dispatch } = useGame();
@@ -47,6 +47,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
   const away = awayReason(state, hero.id);
   const held = hero.alive ? heldReason(state, hero) : null;
   const spell = nextSpell(hero);
+  const sealed = isSealed(hero);
   const captain = state.lobby.captain.heroId === hero.id;
   const memorial = state.memorial.find((m) => m.heroId === hero.id);
 
@@ -88,8 +89,9 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
           <div className="space-y-3 md:col-start-2 md:row-span-2 md:row-start-1">
             <div className="grid gap-2 sm:grid-cols-2">
               <div>
-                <Bar label={`Nível ${hero.level}/${hero.levelCap}`} value={hero.level >= hero.levelCap ? heroXpToNext(hero.level) : hero.xp} max={heroXpToNext(hero.level)} color={hero.level >= hero.levelCap ? '#f59e0b' : '#22d3ee'} />
-                {hero.alive && hero.levelCap !== heroLevelCap(hero) && <p className="mt-0.5 text-[11px] text-amber-200">{promoteLabel(hero)}</p>}
+                <Bar label={<>{sealed && <Icon name="lock" size={10} color="#fbbf24" />} Nível {hero.level}/{hero.levelCap}</>} value={hero.level >= hero.levelCap ? heroXpToNext(hero.level) : hero.xp} max={heroXpToNext(hero.level)} color={hero.level >= hero.levelCap ? '#f59e0b' : '#22d3ee'} />
+                {hero.alive && sealed && <p className="mt-0.5 text-[11px] font-semibold text-amber-300">Teto 80: conclua a História Pessoal</p>}
+                {hero.alive && !sealed && hero.levelCap !== heroLevelCap(hero) && <p className="mt-0.5 text-[11px] text-amber-200">{promoteLabel(hero)}</p>}
               </div>
               <Bar label="Energia" value={hero.energy} max={100} color="#facc15" />
               <Bar label="Saciedade" value={hero.satiety} max={100} color="#fb923c" />

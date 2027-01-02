@@ -11,8 +11,15 @@ import { pick, randRange, type Rng } from './rng';
 
 /** Teto de nível da estrela (1★ 10 … 7★ 80). Para subir, promova a estrela na Síntese. */
 export const baseLevelCap = (rarity: number) => LEVEL_CAP_BY_RARITY[Math.max(1, Math.min(7, rarity)) as Rarity];
-/** Teto do herói: o da estrela mais o bônus do Potencial. */
-export const heroLevelCap = (h: Pick<Hero, 'rarity' | 'potential' | 'awakened'>) => (h.awakened ? maxLevelCap(h) : promoteLevel(h));
+/** Todo 7★ para aqui até completar a História Pessoal, qualquer que seja o Potencial (V9.0). */
+export const SEALED_LEVEL = 80;
+const sealable = (h: Pick<Hero, 'rarity' | 'awakened'>) => h.rarity === 7 && !h.awakened;
+/** Teto do herói: o da estrela mais o bônus do Potencial; 80 para 7★ e 100 para Despertos. */
+export const heroLevelCap = (h: Pick<Hero, 'rarity' | 'potential' | 'awakened'>) => (h.awakened ? maxLevelCap(h) : sealable(h) ? SEALED_LEVEL : promoteLevel(h));
+/** O teto que fica gravado: nunca abaixo do nível já alcançado, e 7★ sem Despertar não guarda teto maior que 80. */
+export const keptLevelCap = (h: Pick<Hero, 'rarity' | 'potential' | 'awakened' | 'level'>, old = 0) => Math.max(heroLevelCap(h), h.level, sealable(h) ? 0 : old);
+/** Parado no selo do Nv.80, à espera da História Pessoal. */
+export const isSealed = (h: Pick<Hero, 'rarity' | 'awakened' | 'level'>) => sealable(h) && h.level >= SEALED_LEVEL;
 /** Nível que libera a promoção: o teto da estrela, mesmo para quem despertou. */
 export const promoteLevel = (h: Pick<Hero, 'rarity' | 'potential'>) => baseLevelCap(h.rarity) + POTENTIAL[h.potential].capBonus;
 /** Teto absoluto: 100 para Despertos, 80 para os outros (o Potencial ainda soma ao teto da estrela). */

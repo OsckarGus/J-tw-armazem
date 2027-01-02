@@ -7,21 +7,22 @@ import { addLog } from './jarvis';
 import { LOYALTY, loyaltyOf, withLoyalty } from './loyalty';
 import { recoverMemory } from './potential';
 
-/** Missão de Resgate do Mundo Natal (V8.0): o que o herói precisa ter para voltar para casa. */
-export const HOME_NEEDS = { rarity: 6, loyalty: 80, memories: 4 };
+/** História Pessoal (V8.0, com este nome desde a V9.0): o que o herói precisa ter para voltar para casa. */
+export const HOME_NEEDS = { rarity: 7, level: 80, loyalty: 80, memories: 4 };
 export const HOME_RETRY_MS = 7 * 24 * 3600_000;
 
 export function homeError(h: Hero, now = Date.now()): string | null {
   if (!h.alive) return `${h.name} não está vivo.`;
   if (h.awakened) return `${h.name} já salvou o próprio mundo.`;
-  if (h.rarity < HOME_NEEDS.rarity) return `${h.name} precisa de ${HOME_NEEDS.rarity}★ ou mais.`;
+  if (h.rarity < HOME_NEEDS.rarity) return `${h.name} precisa de ${HOME_NEEDS.rarity}★.`;
+  if (h.level < HOME_NEEDS.level) return `${h.name} precisa chegar ao Nv.${HOME_NEEDS.level}.`;
   if (h.memories < HOME_NEEDS.memories) return `${h.name} precisa de ${HOME_NEEDS.memories} memórias.`;
   if (loyaltyOf(h) < HOME_NEEDS.loyalty) return `${h.name} precisa de Lealdade ${HOME_NEEDS.loyalty}.`;
   const wait = (h.homeReturnAt ?? 0) - now;
   return wait > 0 ? `${h.name} só pode tentar de novo em ${Math.ceil(wait / 86_400_000)} dia(s).` : null;
 }
 
-/** O resgate dá certo quando quem voltou para casa sobrevive com mais da metade do grupo. */
+/** A história termina bem quando quem voltou para casa sobrevive com mais da metade do grupo. */
 export const homeOutcome = (heroId: string, survivorIds: string[], all: string[]): NonNullable<OperationReport['home']>['outcome'] =>
   !survivorIds.includes(heroId) ? 'caiu' : survivorIds.length * 2 > all.length ? 'desperto' : 'falhou';
 

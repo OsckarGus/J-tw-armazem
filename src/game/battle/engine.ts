@@ -423,8 +423,10 @@ export class BattleEngine {
       this.events.push({ type: 'wave', index: this.waveIndex, total, boss: false });
     } else {
       this.finalSpawned = true;
-      const { kind, boss } = this.cfg.final;
+      const { kind, boss, hp, atk } = this.cfg.final;
       const u = this.makeMonster(kind, boss, right, 130);
+      if (hp) u.hp = u.maxHp = u.maxHp * hp;
+      if (atk) u.atk *= atk;
       if (!boss) {
         u.elite = true;
         u.name = `Elite: ${u.name}`;

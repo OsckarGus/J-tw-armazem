@@ -37,7 +37,7 @@ export const HERO_TITLES: Record<HeroTitleId, TitleInfo<HeroTitleId, StatMods>> 
   veterano: { id: 'veterano', name: 'Veterano', how: 'Sobreviver a 50 andares', bonus: '+5% em todos os atributos', mods: { hp: 0.05, atk: 0.05, def: 0.05, agi: 0.05, int: 0.05 } },
   batizado: { id: 'batizado', name: 'Batizado em Sangue', how: 'Primeira vitória na Torre com uma arma Mítica', bonus: '+3% ATQ e INT', mods: { atk: 0.03, int: 0.03 } },
   marcado_portal: { id: 'marcado_portal', name: 'Marcado pelo Portal', how: 'Ficar de pé até o fim num Portal Vermelho (25% de chance)', bonus: '+5% HP e DEF', mods: { hp: 0.05, def: 0.05 } },
-  salvador: { id: 'salvador', name: 'Salvador do Mundo Natal', how: 'Completar a Missão de Resgate do Mundo Natal', bonus: '+5% HP e +5% ATQ', mods: { hp: 0.05, atk: 0.05 } },
+  salvador: { id: 'salvador', name: 'Salvador do Mundo Natal', how: 'Completar a História Pessoal', bonus: '+5% HP e +5% ATQ', mods: { hp: 0.05, atk: 0.05 } },
 };
 
 /** O Salvador leva o nome do próprio mundo. */

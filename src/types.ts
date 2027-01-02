@@ -478,7 +478,7 @@ export interface OperationReport {
   deadIds: string[];
   woundedIds: string[];
   rewards: Rewards;
-  /** Desfecho da Missão de Resgate do Mundo Natal. */
+  /** Desfecho da História Pessoal. */
   home?: { heroId: string; outcome: 'desperto' | 'falhou' | 'caiu' };
   /** O jogador já viu o relatório. */
   seen: boolean;

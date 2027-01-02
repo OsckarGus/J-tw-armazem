@@ -3,7 +3,7 @@ import { MAX_RARITY, RARITY_INFO } from '../data/heroData';
 import { masterTitleMod } from '../data/titles';
 import { awayText } from './availability';
 import { addFeat } from './feats';
-import { heroLevelCap, promoteLevel } from './heroes';
+import { keptLevelCap, promoteLevel } from './heroes';
 import { itemCount, spend, type Cost } from './inventory';
 import { addLog } from './jarvis';
 import { recoverMemory } from './potential';
@@ -32,7 +32,7 @@ export function promoted(h: Hero): Hero {
   const to = (h.rarity + 1) as Rarity;
   const k = RARITY_INFO[to].mult / RARITY_INFO[h.rarity].mult;
   const stats = Object.fromEntries(Object.entries(h.stats).map(([s, v]) => [s, v * k])) as unknown as Stats;
-  return { ...h, rarity: to, stats, potentialRevealed: true, levelCap: Math.max(h.levelCap, heroLevelCap({ ...h, rarity: to })) };
+  return { ...h, rarity: to, stats, potentialRevealed: true, levelCap: keptLevelCap({ ...h, rarity: to }, h.levelCap) };
 }
 
 export function promoteError(state: GameState, heroId: string): string | null {

@@ -104,8 +104,8 @@ export function OperationsPanel() {
             const on = lead === h.id;
             return (
               <button key={h.id} aria-pressed={on} onClick={() => { setTemplateId(`natal_${h.homeWorld}`); setPicked([h.id]); setConfirm(false); }} className="min-h-12 rounded-lg border bg-ink-900 p-2 text-left" style={{ borderColor: on ? world.color : `${world.color}66`, background: on ? `${world.color}1a` : undefined }}>
-                <span className="flex items-baseline justify-between gap-2"><span className="text-sm font-semibold" style={{ color: world.color }}>Resgate {world.of}</span><span className="font-mono text-xs text-cyan-300">12 h</span></span>
-                <span className="text-[11px] text-slate-400">{h.name} volta para casa com até 4 aliados</span>
+                <span className="flex items-baseline justify-between gap-2"><span className="text-sm font-semibold" style={{ color: world.color }}>História Pessoal</span><span className="font-mono text-xs text-cyan-300">12 h</span></span>
+                <span className="text-[11px] text-slate-400">{h.name} volta a {world.name} com até 4 aliados</span>
               </button>
             );
           })}

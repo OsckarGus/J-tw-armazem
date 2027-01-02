@@ -7,7 +7,7 @@ import { PILLARS } from '../data/pillars';
 import { migrateCodex } from './codex';
 import { featsFromHistory } from './feats';
 import { initialLobby, lobbyFromHistory } from './lobby';
-import { heroLevelCap } from './heroes';
+import { keptLevelCap } from './heroes';
 import { homeWorldOf, rollPotential } from './potential';
 import { addItems, emptyInventory, legacyRewardsToItems } from './inventory';
 import { REVEAL_LEVEL } from '../data/potential';
@@ -163,7 +163,8 @@ export function normalizeState(raw: Partial<GameState>, now = Date.now()): GameS
       feats: h.feats ?? featsFromHistory(h),
       // Saves antigos: o teto nunca fica abaixo do nível já alcançado.
       // V3.0: tetos novos por estrela; nunca abaixo do nível atual nem do teto antigo.
-      levelCap: Math.max(heroLevelCap({ ...h, ...withPotential(h) }), h.level, h.levelCap ?? 0),
+      // V9.0: 7★ sem Despertar volta ao selo do Nv.80, sem perder nível.
+      levelCap: keptLevelCap({ ...h, ...withPotential(h) }, h.levelCap),
       equipment: { ...h.equipment, weapon: withQuality(h.equipment?.weapon), armor: withQuality(h.equipment?.armor), relic: h.equipment?.relic ?? null },
     })),
     personalMissions: raw.personalMissions ?? [],

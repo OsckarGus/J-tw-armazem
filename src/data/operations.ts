@@ -19,7 +19,7 @@ export interface OperationTemplate {
   /** Peso de cada tipo de bloco de 15 min. */
   weights: Record<Exclude<OperationBlock, 'elite'>, number> & { elite?: number };
   rewards: Rewards;
-  /** Missão de Resgate: o mundo natal de quem a puxa (V8.0). */
+  /** História Pessoal: o mundo natal de quem a puxa (V8.0). */
   home?: HomeWorldId;
 }
 
@@ -67,9 +67,9 @@ export const OPERATIONS: OperationTemplate[] = [
   },
 ];
 
-/** Missões de Resgate do Mundo Natal (V8.0), fora da lista comum: uma por mundo, no nível do Andar 70. */
+/** Missões da História Pessoal (V8.0), fora da lista comum: uma por mundo, no nível do Andar 70. */
 export const HOME_OPERATIONS: OperationTemplate[] = HOME_WORLD_IDS.map((id) => ({
-  id: `natal_${id}`, name: `Resgate ${HOME_WORLDS[id].of}`, biome: 'mundo_natal', hours: 12, solo: false, minHeroes: 1, maxHeroes: 5, power: 460, home: id,
+  id: `natal_${id}`, name: `História Pessoal: ${HOME_WORLDS[id].name}`, biome: 'mundo_natal', hours: 12, solo: false, minHeroes: 1, maxHeroes: 5, power: 460, home: id,
   weights: { viagem: 30, acampamento: 16, combate: 40, descoberta: 14 },
   desc: 'O Altar abre o caminho de volta uma única vez. Quem foi arrancado de casa pode terminar o que ficou para trás.',
   rewards: { gold: 5000, gems: 0, xp: 4000, items: { pedra_alma: 5, minerio_mitico: 1 } },

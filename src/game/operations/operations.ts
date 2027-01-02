@@ -104,7 +104,7 @@ export function operationError(state: GameState, templateId: string, heroIds: st
   }
   if (t.home) {
     const h = state.heroes.find((x) => x.id === heroIds[0])!;
-    return h.homeWorld === t.home ? homeError(h, now) : 'Este não é o mundo natal de quem lidera o resgate.';
+    return h.homeWorld === t.home ? homeError(h, now) : 'Este não é o mundo natal de quem lidera a missão.';
   }
   return null;
 }
