@@ -2,7 +2,9 @@ import type { IconName } from '../components/ui/Icon';
 
 export type ItemId =
   | 'pedra_promocao' | 'livro_habilidade' | 'pocao' | 'racao' | 'pergaminho'
-  | 'minerio_ferro' | 'minerio_cristal' | 'elixir_sanidade' | 'banquete' | 'minerio_mitico' | 'pedra_alma' | 'madeira';
+  | 'minerio_ferro' | 'minerio_cristal' | 'elixir_sanidade' | 'banquete' | 'minerio_mitico' | 'pedra_alma' | 'madeira' | NewItemId;
+/** Chegaram na V9.0: não existem no inventário de saves antigos. */
+export type NewItemId = 'elixir_maior' | 'tonico_reparo';
 export type ItemCategory = 'promocao' | 'habilidade' | 'consumivel' | 'forja';
 
 /** Pilha do inventário (não confundir com `EquipItem`, a peça forjada de um herói). */
@@ -54,6 +56,18 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     uses: '+35 de Sanidade, pela ficha do herói ou como presente numa Operação.',
     sources: 'Barco Mercador e Laboratório de Alquimia.',
   },
+  elixir_maior: {
+    id: 'elixir_maior', name: 'Elixir Maior de Sanidade', category: 'consumivel', icon: 'flask', color: '#f0abfc',
+    desc: 'O mesmo violeta, três destilações depois. Brilha no escuro.',
+    uses: '+60 de Sanidade, pela ficha do herói.',
+    sources: 'Laboratório de Alquimia, com Proficiência de Ofício Nv.3.',
+  },
+  tonico_reparo: {
+    id: 'tonico_reparo', name: 'Tônico de Reparo', category: 'forja', icon: 'potion', color: '#fdba74',
+    desc: 'Resina quente que entra nas trincas e vira metal.',
+    uses: 'Devolve 50% da durabilidade de uma peça, pela ficha do herói.',
+    sources: 'Laboratório de Alquimia, com Proficiência de Ofício Nv.5.',
+  },
   banquete: {
     id: 'banquete', name: 'Banquete', category: 'consumivel', icon: 'ration', color: '#fb923c',
     desc: 'Mesa farta, assados e canecas cheias. Ninguém come sozinho.',
@@ -93,7 +107,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 };
 
 /** Ordem de exibição, já agrupada por categoria. */
-export const ITEM_ORDER: ItemId[] = ['pedra_promocao', 'livro_habilidade', 'racao', 'pocao', 'pergaminho', 'elixir_sanidade', 'banquete', 'madeira', 'minerio_ferro', 'minerio_cristal', 'minerio_mitico', 'pedra_alma'];
+export const ITEM_ORDER: ItemId[] = ['pedra_promocao', 'livro_habilidade', 'racao', 'pocao', 'pergaminho', 'elixir_sanidade', 'elixir_maior', 'banquete', 'tonico_reparo', 'madeira', 'minerio_ferro', 'minerio_cristal', 'minerio_mitico', 'pedra_alma'];
 
 export const CATEGORY_NAME: Record<ItemCategory, string> = {
   promocao: 'Promoção', habilidade: 'Habilidade', consumivel: 'Consumíveis', forja: 'Forja',

@@ -28,13 +28,17 @@ export const QUALITY_EXTRA: Record<ItemQuality, Partial<Stats>> = {
 export const qualityRank = (q: ItemQuality | undefined) => QUALITIES.indexOf(q ?? 'comum');
 
 /** Nunca devolve Mítica: ela nasce só do batismo (`startForgeJob`).
+ * `margin` (Proficiência do Mestre): 1 perdoa um erro; 2 também sobe um acerto a perfeito.
  * Dois terços de acertos: refinada · todos: obra-prima · todos perfeitos: lendária · menos que isso: comum. */
-export function qualityFromStrikes(s: StrikeResult[], total = STRIKES): ItemQuality {
+export function qualityFromStrikes(s: StrikeResult[], total = STRIKES, margin = 0): ItemQuality {
   const counted = s.slice(0, total);
-  const hits = counted.filter((x) => x.hit).length;
+  let hits = counted.filter((x) => x.hit).length;
+  let perfects = counted.filter((x) => x.hit && x.perfect).length;
+  if (margin >= 1 && hits < counted.length) hits++;
+  if (margin >= 2 && perfects < hits) perfects++;
   if (hits * 3 < total * 2) return 'comum';
   if (hits < total) return 'refinada';
-  return counted.every((x) => x.perfect) ? 'lendaria' : 'obra_prima';
+  return perfects === hits ? 'lendaria' : 'obra_prima';
 }
 
 export function applyQuality(bonus: Partial<Stats>, q: ItemQuality): Partial<Stats> {
@@ -42,6 +46,12 @@ export function applyQuality(bonus: Partial<Stats>, q: ItemQuality): Partial<Sta
   for (const k of Object.keys(bonus) as (keyof Stats)[]) out[k] = Math.round((bonus[k] ?? 0) * QUALITY_MULT[q]);
   for (const k of Object.keys(QUALITY_EXTRA[q]) as (keyof Stats)[]) out[k] = (out[k] ?? 0) + QUALITY_EXTRA[q][k]!;
   return out;
+}
+
+/** Capricho do Mestre: +1% por nível de Proficiência, com uma casa decimal. */
+export function applyCraft(bonus: Partial<Stats>, level = 0): Partial<Stats> {
+  if (!level) return bonus;
+  return Object.fromEntries(Object.entries(bonus).map(([k, v]) => [k, Math.round(v * (1 + level / 100) * 10) / 10]));
 }
 
 /** Desfaz `applyQuality` (itens cuja receita não existe mais). */

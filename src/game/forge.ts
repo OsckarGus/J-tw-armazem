@@ -6,7 +6,8 @@ import { addLog } from './jarvis';
 import { awayText } from './availability';
 import { itemName, validateWeaponName } from './mythic';
 import { uid } from './rng';
-import { QUALITIES, QUALITY_NAME, applyQuality, qualityFromStrikes, qualityRank, stripQuality, type StrikeResult } from './forgeQuality';
+import { craftMargin, craftMark, rareRefused } from './craft';
+import { QUALITIES, QUALITY_NAME, STRIKES, applyCraft, applyQuality, qualityFromStrikes, qualityRank, stripQuality, type StrikeResult } from './forgeQuality';
 
 export const forgeUnlocked = (state: GameState) => state.tower.bestCleared >= FORGE_UNLOCK_FLOOR;
 
@@ -21,8 +22,9 @@ export const canUse = (hero: Hero, item: { classes?: string[] }) => !item.classe
  * Encomenda um item: paga os materiais agora; o ferreiro trabalha na Forja até concluir.
  * A qualidade vem pronta do minigame (UI), como o `roll` da Síntese: aqui nada é sorteado.
  */
-export function startForgeJob(state: GameState, recipeId: string, forHeroId: string | null = null, quality: ItemQuality = 'comum', now = Date.now(), mythicName?: string): GameState {
+export function startForgeJob(state: GameState, recipeId: string, forHeroId: string | null = null, quality: ItemQuality = 'comum', now = Date.now(), mythicName?: string, strikes?: StrikeResult[]): GameState {
   const r = recipeById(recipeId);
+  if (rareRefused(state, r?.minCraft, strikes)) return state;
   // Mítica só nasce de uma Lendária (3 perfeitos) com 1 Minério Mítico e um nome válido
   const mythic = mythicName !== undefined;
   if (mythic ? quality !== 'lendaria' || !!validateWeaponName(mythicName) : quality === 'mitica') return state;
@@ -30,7 +32,7 @@ export function startForgeJob(state: GameState, recipeId: string, forHeroId: str
   if (!paid || state.forge.job || !forgeUnlocked(state)) return state;
   const s: GameState = {
     ...paid,
-    forge: { ...state.forge, job: { recipeId, progress: 0, forHeroId, quality: mythic ? 'mitica' : quality, ...(mythic ? { customName: mythicName.trim() } : {}) } },
+    forge: { ...state.forge, job: { recipeId, progress: 0, forHeroId, quality: mythic ? 'mitica' : quality, ...craftMark(state, strikes), ...(mythic ? { customName: mythicName.trim() } : {}) } },
   };
   const hasSmith = state.heroes.some((h) => h.alive && h.task?.building === 'forge');
   return addLog(s, `Encomenda na Forja: ${mythic ? `${mythicName.trim()}, ` : ''}${r.name} (${QUALITY_NAME[mythic ? 'mitica' : quality]}).${hasSmith ? '' : ' Designe um herói para a Forja para começar.'}`, 'info', now);
@@ -49,8 +51,8 @@ export function cancelForgeJob(state: GameState): GameState {
   };
 }
 
-export function makeItem(r: Recipe, quality: ItemQuality = 'comum', customName?: string): EquipItem {
-  return { id: uid('it'), name: r.name, bonus: applyQuality(r.bonus, quality), style: r.style, slot: r.slot, classes: r.classes, quality, upgrades: 0, ...(customName ? { customName, victories: 0, passives: [] } : {}) };
+export function makeItem(r: Recipe, quality: ItemQuality = 'comum', customName?: string, craft?: number): EquipItem {
+  return { id: uid('it'), name: r.name, bonus: applyCraft(applyQuality(r.bonus, quality), craft), style: r.style, slot: r.slot, classes: r.classes, quality, upgrades: 0, ...(craft ? { craft } : {}), ...(customName ? { customName, victories: 0, passives: [] } : {}) };
 }
 
 /** Chamado pela simulação com os minutos de trabalho do(s) ferreiro(s). */
@@ -62,7 +64,7 @@ export function advanceForge(state: GameState, work: number, now: number): GameS
   const progress = job.progress + work;
   if (progress < r.work) return { ...state, forge: { ...state.forge, job: { ...job, progress } } };
 
-  const item = makeItem(r, job.quality, job.customName);
+  const item = makeItem(r, job.quality, job.customName, job.craft);
   return deliverItem({ ...state, forge: { job: null, crafted: state.forge.crafted + 1 } }, item, job.forHeroId, 'Forja', now);
 }
 
@@ -131,9 +133,11 @@ export function upgradeItem(state: GameState, itemId: string, strikes: StrikeRes
   if (upgradeError(state, itemId)) return state;
   const old = forgedItems(state).find((f) => f.item.id === itemId)!.item;
   const from = old.quality ?? 'comum';
-  const quality = upgradedQuality(from, qualityFromStrikes(strikes));
+  const quality = upgradedQuality(from, qualityFromStrikes(strikes, STRIKES, craftMargin(state)));
   const base = RECIPES.find((r) => r.name === old.name && r.slot === old.slot)?.bonus ?? stripQuality(old.bonus, from);
-  const item: EquipItem = { ...old, quality, upgrades: (old.upgrades ?? 0) + 1, bonus: quality === from ? old.bonus : applyQuality(base, quality) };
+  // a peça guarda a melhor mão que já a trabalhou
+  const craft = Math.max(old.craft ?? 0, craftMark(state, strikes).craft ?? 0);
+  const item: EquipItem = { ...old, quality, upgrades: (old.upgrades ?? 0) + 1, ...(quality !== from && craft ? { craft } : {}), bonus: quality === from ? old.bonus : applyCraft(applyQuality(base, quality), craft) };
   const swap = (i: EquipItem) => (i.id === itemId ? item : i);
   const s: GameState = {
     ...spend(state, upgradeCost(old))!,

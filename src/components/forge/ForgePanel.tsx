@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { FORGE_RECIPES, RECIPES } from '../../data/forge';
 import { MAX_UPGRADES, canAfford, canUse, forgedItems, upgradeCost, upgradeError, upgradedQuality } from '../../game/forge';
-import { QUALITY_COLOR, QUALITY_NAME, qualityFromStrikes } from '../../game/forgeQuality';
+import { craftLock, craftMargin } from '../../game/craft';
+import { QUALITY_COLOR, QUALITY_NAME, STRIKES, type StrikeResult, qualityFromStrikes } from '../../game/forgeQuality';
 import { itemCount } from '../../game/inventory';
 import { itemName } from '../../game/mythic';
 import { BaptismModal } from './BaptismModal';
@@ -18,13 +19,13 @@ import type { Recipe } from '../../data/forge';
 import { ItemIcon } from '../inventory/ItemChips';
 
 const LABEL: Record<keyof Stats, string> = { hp: 'HP', atk: 'ATQ', def: 'DEF', agi: 'AGI', int: 'INT' };
-export const bonusText = (b: Partial<Stats>) => Object.entries(b).map(([k, v]) => `+${v} ${LABEL[k as keyof Stats]}`).join(' ');
+export const bonusText = (b: Partial<Stats>) => Object.entries(b).map(([k, v]) => `+${v.toLocaleString('pt-BR')} ${LABEL[k as keyof Stats]}`).join(' ');
 
 /** Encomendas da Forja, materiais e inventário de itens forjados. */
 export function ForgePanel({ onClose }: { onClose: () => void }) {
   const { state, dispatch } = useGame();
   const [forHero, setForHero] = useState<string>('');
-  const [temper, setTemper] = useState<{ recipe: Recipe } | { item: EquipItem } | { baptize: Recipe } | null>(null);
+  const [temper, setTemper] = useState<{ recipe: Recipe } | { item: EquipItem } | { baptize: Recipe; strikes: StrikeResult[] } | null>(null);
   const job = state.forge.job;
   const jobRecipe = job && RECIPES.find((r) => r.id === job.recipeId);
   const smiths = state.heroes.filter((h) => h.alive && h.task?.building === 'forge');
@@ -37,7 +38,7 @@ export function ForgePanel({ onClose }: { onClose: () => void }) {
     const close = () => setTemper(null);
     if ('baptize' in temper) {
       const order = (mythicName?: string) => {
-        dispatch({ type: 'FORGE_START', recipeId: temper.baptize.id, forHeroId: forHero || null, quality: 'lendaria', mythicName });
+        dispatch({ type: 'FORGE_START', recipeId: temper.baptize.id, forHeroId: forHero || null, quality: 'lendaria', mythicName, strikes: temper.strikes });
         close();
       };
       return <BaptismModal item={temper.baptize.name} ore={itemCount(state, 'minerio_mitico')} onName={order} onSkip={() => order()} />;
@@ -46,11 +47,12 @@ export function ForgePanel({ onClose }: { onClose: () => void }) {
       <TemperMinigame
         title={temper.recipe.name}
         work={temper.recipe.work}
+        rare={!!temper.recipe.minCraft}
         onCancel={close}
         onDone={(strikes) => {
-          const quality = qualityFromStrikes(strikes);
-          if (quality === 'lendaria' && itemCount(state, 'minerio_mitico')) return setTemper({ baptize: temper.recipe });
-          dispatch({ type: 'FORGE_START', recipeId: temper.recipe.id, forHeroId: forHero || null, quality });
+          const quality = qualityFromStrikes(strikes, STRIKES, craftMargin(state));
+          if (quality === 'lendaria' && itemCount(state, 'minerio_mitico')) return setTemper({ baptize: temper.recipe, strikes });
+          dispatch({ type: 'FORGE_START', recipeId: temper.recipe.id, forHeroId: forHero || null, quality, strikes });
           close();
         }}
       />
@@ -115,7 +117,8 @@ export function ForgePanel({ onClose }: { onClose: () => void }) {
           {FORGE_RECIPES.map((r) => {
             const target = alive.find((h) => h.id === forHero);
             const wrongClass = target && !canUse(target, r);
-            const ok = !job && canAfford(state, r) && !wrongClass;
+            const locked = craftLock(state, r.minCraft);
+            const ok = !job && !locked && canAfford(state, r) && !wrongClass;
             return (
               <div key={r.id} className="rounded-lg border border-ink-700 bg-ink-900 p-3">
                 <div className="flex items-baseline justify-between gap-2">
@@ -132,16 +135,16 @@ export function ForgePanel({ onClose }: { onClose: () => void }) {
                     <span className={gold >= r.cost.gold ? 'text-amber-300' : 'text-red-400'}><Icon name="gold" size={10} />{r.cost.gold}</span>
                   </span>
                   <button className="btn btn-gold px-2 py-1 text-xs" disabled={!ok} onClick={() => setTemper({ recipe: r })}>
-                    {wrongClass ? 'Classe errada' : 'Temperar'}
+                    {locked ? `Ofício Nv.${r.minCraft}` : wrongClass ? 'Classe errada' : 'Temperar'}
                   </button>
                 </div>
-                <button
+                {r.minCraft ? <p className="mt-1 py-1 text-right text-[11px] text-orange-300">Receita rara: só pelas mãos do Mestre</p> : <button
                   className="mt-1 w-full py-1 text-right text-[11px] text-slate-400 underline-offset-2 hover:underline disabled:opacity-40"
                   disabled={!ok}
                   onClick={() => dispatch({ type: 'FORGE_START', recipeId: r.id, forHeroId: forHero || null, quality: 'comum' })}
                 >
                   Forjar sem minigame (Comum)
-                </button>
+                </button>}
               </div>
             );
           })}

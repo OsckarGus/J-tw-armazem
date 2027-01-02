@@ -6,6 +6,8 @@ export const START_LOYALTY = 50;
 /** Heróis de saves anteriores à V8.0 não têm o campo: são veteranos de confiança. */
 export const VETERAN_LOYALTY = 60;
 export const LOYALTY = {
+  /** Banquete do Mestre (V9.0). */
+  masterBanquet: 5,
   request: 5, meal: 1, win: 2, mansionPerHour: 1, pardon: 25,
   hungry: -3, forgotten: -3, demoted: -10, executed: -5, laborDay: 2, rescueFailed: -10,
 };

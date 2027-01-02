@@ -1,3 +1,4 @@
+import { CraftLevelBar } from '../minigames/CraftLevelBar';
 import { Icon } from '../ui/Icon';
 import { useState } from 'react';
 import { useGame } from '../../store/GameProvider';
@@ -33,6 +34,7 @@ export function MasterPanel() {
           <div className="rounded-lg bg-ink-800 p-2"><div className="text-lg text-emerald-300">{master.missionsCompleted}</div>Missões</div>
         </div>
         <Bar className="mt-3 w-full" label="XP do Mestre" value={master.xp} max={xpToNext(master.level)} color="#22d3ee" />
+        <CraftLevelBar details className="mt-3 w-full" />
       </section>
 
       <section className="panel p-4">

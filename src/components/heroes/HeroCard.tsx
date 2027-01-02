@@ -182,6 +182,9 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
                   <button className="btn flex-1 text-xs" disabled={!!elixirError(state, hero.id)} title={elixirError(state, hero.id) ?? undefined} onClick={() => dispatch({ type: 'USE_ELIXIR', heroId: hero.id })}>
                     <ItemIcon id="elixir_sanidade" /> Dar Elixir ({itemCount(state, 'elixir_sanidade')})
                   </button>
+                  {itemCount(state, 'elixir_maior') > 0 && <button className="btn flex-1 text-xs" disabled={!!elixirError(state, hero.id, 'elixir_maior')} title={elixirError(state, hero.id, 'elixir_maior') ?? undefined} onClick={() => dispatch({ type: 'USE_ELIXIR', heroId: hero.id, item: 'elixir_maior' })}>
+                    <ItemIcon id="elixir_maior" /> Dar Elixir Maior ({itemCount(state, 'elixir_maior')})
+                  </button>}
                 </div>
               </section>
             )}

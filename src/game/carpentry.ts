@@ -1,7 +1,8 @@
 import type { GameState, ItemQuality } from '../types';
 import { recipeById } from '../data/forge';
 import { deliverItem, makeItem } from './forge';
-import { QUALITY_NAME, qualityFromStrikes, type StrikeResult } from './forgeQuality';
+import { craftLock, craftMargin, craftMark, rareRefused } from './craft';
+import { QUALITY_NAME, STRIKES, qualityFromStrikes, type StrikeResult } from './forgeQuality';
 import { addItems, canSpend, scaleBag, spend } from './inventory';
 import { addLog } from './jarvis';
 import { buildingLevel } from './simulation';
@@ -19,16 +20,17 @@ export function carpentryError(state: GameState, recipeId: string): string | nul
   if (!r) return 'Receita desconhecida.';
   if (buildingLevel(state, 'carpentry') < 1) return 'A Marcenaria ainda não foi construída.';
   if (state.carpentry.job) return 'A bancada já está ocupada.';
-  return canSpend(state, r.cost) ? null : 'Faltam materiais.';
+  return craftLock(state, r.minCraft) ?? (canSpend(state, r.cost) ? null : 'Faltam materiais.');
 }
 
 /** Encomenda uma arma de madeira. A qualidade vem do minigame de construção. */
 export function startCarpentry(state: GameState, recipeId: string, forHeroId: string | null, strikes: StrikeResult[], now = Date.now()): GameState {
   if (carpentryError(state, recipeId)) return state;
   const r = woodRecipe(recipeId)!;
-  const quality: ItemQuality = qualityFromStrikes(strikes);
+  if (rareRefused(state, r.minCraft, strikes)) return state;
+  const quality: ItemQuality = qualityFromStrikes(strikes, STRIKES, craftMargin(state));
   const manned = state.heroes.some((h) => h.alive && h.task?.building === 'carpentry');
-  const s = { ...spend(state, r.cost)!, carpentry: { ...state.carpentry, job: { recipeId, progress: 0, forHeroId, quality } } };
+  const s = { ...spend(state, r.cost)!, carpentry: { ...state.carpentry, job: { recipeId, progress: 0, forHeroId, quality, ...craftMark(state, strikes) } } };
   return addLog(s, `Encomenda na Marcenaria: ${r.name} (${QUALITY_NAME[quality]}).${manned ? '' : ' Designe um herói para a Marcenaria para começar.'}`, 'info', now);
 }
 
@@ -55,5 +57,5 @@ export function advanceCarpentry(state: GameState, work: number, now: number): G
   if (!r) return { ...state, carpentry: { ...state.carpentry, job: null } };
   const progress = job.progress + work;
   if (progress < r.work) return { ...state, carpentry: { ...state.carpentry, job: { ...job, progress } } };
-  return deliverItem({ ...state, carpentry: { ...state.carpentry, job: null } }, makeItem(r, job.quality), job.forHeroId, 'Marcenaria', now);
+  return deliverItem({ ...state, carpentry: { ...state.carpentry, job: null } }, makeItem(r, job.quality, undefined, job.craft), job.forHeroId, 'Marcenaria', now);
 }

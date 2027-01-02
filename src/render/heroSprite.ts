@@ -59,6 +59,10 @@ const STYLE_COLORS: Partial<Record<WeaponStyle, { w: string; g: string; k: strin
   composto: { w: '#fef3c7', g: '#65a30d', k: '#5b3a1e' },
   freixo: { w: '#e2e8f0', g: '#b91c1c', k: '#c89058' },
   carvalho: { w: '#8f6032', g: '#cbd5e1', k: '#6b4423' },
+  damasco: { w: '#cbd5e1', g: '#64748b', k: '#7f1d1d' },
+  obsidiana: { w: '#312e81', g: '#f97316', k: '#1c1917' },
+  teixo: { w: '#fef9c3', g: '#b45309', k: '#7c2d12' },
+  cerne: { w: '#7c2d12', g: '#fbbf24', k: '#431407' },
 };
 
 /** Cor do rastro do golpe: estilo da arma forjada; Lendária deixa rastro dourado. */
@@ -78,6 +82,7 @@ function colorsFor(a: Appearance, cls: HeroClass, isGray: boolean, gear?: Gear):
   let outfit = OUTFITS[a.outfit % OUTFITS.length];
   // Armaduras forjadas mudam a cor da roupa: placas acinzentadas, manto com brilho de cristal.
   if (gear?.armor === 'placas') outfit = mix(outfit, '#9ca3af', 0.6);
+  else if (gear?.armor === 'escamas') outfit = mix(outfit, '#4d7c6f', 0.6);
   else if (gear?.armor === 'manto') outfit = mix(outfit, '#67e8f9', 0.45);
   const accent = shade(OUTFITS[a.accent % OUTFITS.length], 0.35);
   const cloak = shade(OUTFITS[a.accent % OUTFITS.length], -0.12);

@@ -4,7 +4,7 @@ import type { MythicPassiveId } from './data/mythic';
 import type { HeroTitleId, MasterTitleId } from './data/titles';
 import type { Difficulty } from './data/difficulty';
 import type { DungeonId } from './data/dungeons';
-import type { ItemId } from './data/items';
+import type { ItemId, NewItemId } from './data/items';
 import type { ItemBag } from './game/inventory';
 
 export type Pillar = 'comunicacao' | 'disciplina' | 'foco' | 'vitalidade' | 'coragem' | 'intelecto';
@@ -41,7 +41,8 @@ export interface Appearance {
 }
 
 /** Visual da arma no sprite (V2.2: itens forjados mudam cor e formato). */
-export type WeaponStyle = 'basico' | 'aco' | 'runico' | 'pesado' | 'longo' | 'placas' | 'manto' | 'composto' | 'freixo' | 'carvalho';
+export type WeaponStyle = 'basico' | 'aco' | 'runico' | 'pesado' | 'longo' | 'placas' | 'manto' | 'composto' | 'freixo' | 'carvalho'
+  | 'damasco' | 'obsidiana' | 'teixo' | 'cerne' | 'escamas';
 
 /** Qualidade decidida no minigame de têmpera da Forja (V4.0). */
 export type ItemQuality = 'comum' | 'refinada' | 'obra_prima' | 'lendaria' | 'mitica';
@@ -58,6 +59,8 @@ export interface EquipItem {
   quality?: ItemQuality;
   /** Quantas vezes já foi aprimorado. */
   upgrades?: number;
+  /** Proficiência do Mestre na hora da obra: +1% nos atributos por nível, já somado em `bonus` (V9.0). */
+  craft?: number;
   /** Nome próprio, vitórias na Torre e passivas de uma peça Mítica (V7.0). */
   customName?: string;
   victories?: number;
@@ -416,6 +419,8 @@ export interface ForgeJob {
   forHeroId: string | null;
   /** Decidida no minigame de têmpera, antes de pagar. */
   quality: ItemQuality;
+  /** Proficiência do Mestre, se ele jogou o minigame (V9.0). */
+  craft?: number;
   /** Peça Mítica: nome do batismo. */
   customName?: string;
 }
@@ -614,7 +619,10 @@ export interface GameState {
   /** Só moedas. Recursos ficam em `inventory`. */
   currency: { gold: number; gems: number };
   /** Itens empilháveis (V6.0). */
-  inventory: Record<ItemId, number>;
+  /** Os itens da V9.0 não entram em saves antigos na migração: ler por `itemCount`. */
+  inventory: Record<Exclude<ItemId, NewItemId>, number> & Partial<Record<NewItemId, number>>;
+  /** Proficiência de Ofício do Mestre (V9.0). */
+  craft?: { xp: number };
   missions: { day: string; list: Mission[] };
   log: LogEntry[];
   heroes: Hero[];
@@ -631,6 +639,8 @@ export interface GameState {
     quality?: Partial<Record<BuildingId, ItemQuality>>;
     /** Qualidade de cada Banquete guardado no inventário. */
     banquets?: ItemQuality[];
+    /** Banquetes do Mestre prontos (V9.0). */
+    masterBanquets?: ItemQuality[];
   };
   /** Preparo em andamento no Laboratório de Alquimia (V7.0). */
   alchemy?: { job: AlchemyJob | null };
