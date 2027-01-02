@@ -1,3 +1,4 @@
+import { GemCures } from './GemCures';
 import { PersonalSection } from './PersonalSection';
 import { RivalsSection } from './RivalsSection';
 import { perceptionOf } from '../../game/perception';
@@ -176,6 +177,7 @@ export function HeroCard({ heroId, onClose }: { heroId: string; onClose: () => v
                 >
                   <Icon name="shield" /> {captain ? 'Dispensar do posto de Capitão' : 'Nomear Capitão de Campo'}
                 </button>
+                <GemCures hero={hero} />
                 <TaskButtons hero={hero} />
                 <div className="flex flex-wrap gap-2">
                   <button className="btn flex-1 text-xs" disabled={!itemCount(state, 'livro_habilidade')} onClick={() => dispatch({ type: 'USE_TOME', heroId: hero.id })}>

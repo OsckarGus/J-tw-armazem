@@ -74,7 +74,6 @@ export function ResultModal() {
         {(r.rewards.gold > 0 || r.rewards.xp > 0 || bagEntries(r.rewards.items).length > 0) && (
           <div className="mt-4 flex flex-wrap justify-center gap-2 font-mono text-sm">
             {r.rewards.gold > 0 && <span className="chip py-1 text-amber-300"><Icon name="gold" /> +{r.rewards.gold}</span>}
-            {r.rewards.gems > 0 && <span className="chip py-1 text-fuchsia-300"><Icon name="gem" /> +{r.rewards.gems}</span>}
             {r.rewards.xp > 0 && <span className="chip py-1 text-cyan-300">XP +{r.rewards.xp} cada</span>}
             <ItemChips bag={r.rewards.items} prefix="+" names />
           </div>

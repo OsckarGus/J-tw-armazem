@@ -16,7 +16,7 @@ import { CHAPTERS } from './towerLore';
 import { affectSanity, calmDown } from './sanity';
 import { checkTitles, withTitleGold, wonPortalTitle } from './titles';
 import { clamp, hashString, mulberry32, pick, randInt } from './rng';
-import { MAX_PARTY, canJoin, floorRewards, floorScale, rememberPlan, resolveExpedition, withPlan, type FloorConfig } from './tower';
+import { MAX_PARTY, canJoin, floorRewards, floorScale, rememberPlan, resolveExpedition, towerPayout, withPlan, type FloorConfig } from './tower';
 
 export const DUNGEON_WAVES = 3;
 /** Parte dos itens que o grupo ainda traz numa derrota. */
@@ -156,7 +156,7 @@ export function resolveBattle(before: GameState, outcome: ExpeditionResult['outc
   const exp = before.expedition;
   const full = mergeReports(report, exp?.flank?.result.report);
   const { state, broken } = applyGear(before, full?.gear);
-  const closed = exp?.trial ? resolveTrial(state, outcome, auto, now, lowHpIds, limitBreaks) : exp?.dungeon ? resolveDungeon(state, outcome, deadIds, auto, now, limitBreaks) : resolveExpedition(state, outcome, deadIds, auto, now, lowHpIds, limitBreaks);
+  const closed = exp?.trial ? resolveTrial(state, outcome, auto, now, lowHpIds, limitBreaks) : exp?.dungeon ? resolveDungeon(state, outcome, deadIds, auto, now, limitBreaks) : resolveExpedition(state, outcome, deadIds, auto, now, lowHpIds, limitBreaks, undefined, towerPayout);
   const s = exp ? aftermath(closed, exp, outcome, deadIds, full, broken, now) : closed;
   if (!exp || outcome !== 'victory') return checkTitles(s, now);
   const up = s.heroes.filter((h) => exp.heroIds.includes(h.id) && !deadIds.includes(h.id));

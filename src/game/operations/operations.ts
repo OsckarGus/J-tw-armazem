@@ -1,3 +1,5 @@
+import { BLESSING_COST } from '../gemShop';
+import type { IconName } from '../../render/icons';
 import { awardMarks } from '../personalSkill';
 import { withTitleGold } from '../titles';
 import type { GameState, Gift, GiftItem, Hero, Operation, OperationReport, OperationSnapshot } from '../../types';
@@ -186,11 +188,12 @@ export function operationTimeline(op: Operation, until: number): OpEvent[] {
       if (g.item === 'pergaminho') {
         guardUntil = g.at + SCROLL_BLOCKS * BLOCK_MS;
         push(g.at, 'suprimento', 'Um pergaminho se abre no ar e cobre o grupo com um escudo azul (−40% de dano por 1 hora).', undefined, g.item);
-      } else if (g.item === 'pocao') {
+      } else if (g.item === 'pocao' || g.item === 'bencao_mestre') {
         const target = up.find((h) => h.heroId === g.targetId);
         if (!target) continue;
-        heal(target.heroId, POTION_HEAL);
-        push(g.at, 'suprimento', `Um frasco vermelho desce até ${target.name} (+60% de vida).`, target.heroId, g.item);
+        const bless = g.item === 'bencao_mestre';
+        heal(target.heroId, bless ? 1 : POTION_HEAL);
+        push(g.at, 'suprimento', bless ? `Uma luz dourada cobre ${target.name}: a Bênção do Mestre fecha todas as feridas.` : `Um frasco vermelho desce até ${target.name} (+60% de vida).`, target.heroId, g.item);
       } else {
         for (const h of up) heal(h.heroId, RATION_HEAL);
         push(g.at, 'suprimento', 'Um caixote do Mestre caiu do céu: curativos e comida quente (+35% de vida).');
@@ -283,12 +286,23 @@ export function successChance(op: Operation): number {
 
 // ---------------------------------------------------------------- presentes
 
+/** Nome, ícone e se vai para um herói só. */
+export const GIFT_LOOK: Record<GiftItem, { name: string; icon: IconName; color: string; single: boolean }> = {
+  racao: { ...ITEMS.racao, single: false },
+  pocao: { ...ITEMS.pocao, single: true },
+  pergaminho: { ...ITEMS.pergaminho, single: false },
+  elixir_sanidade: { ...ITEMS.elixir_sanidade, single: true },
+  bencao_mestre: { name: 'Bênção do Mestre', icon: 'spark', color: '#fde68a', single: true },
+};
+
 /** Motivo pelo qual o presente não pode ser enviado, ou null. */
 export function giftError(state: GameState, opId: string, item: GiftItem, targetId: string | null, now: number): string | null {
   const op = state.operations.active.find((o) => o.id === opId);
   if (!op || now < op.startedAt || now >= op.endsAt) return 'A operação não está em andamento.';
   if (op.gifts.length >= MAX_GIFTS) return `Limite de ${MAX_GIFTS} presentes por operação.`;
-  if (itemCount(state, item) < 1) return `Falta ${ITEMS[item].name} no inventário.`;
+  if (item === 'bencao_mestre') {
+    if (state.currency.gems < BLESSING_COST) return `Faltam Gemas (${BLESSING_COST}).`;
+  } else if (itemCount(state, item) < 1) return `Falta ${ITEMS[item].name} no inventário.`;
   const hp = operationHp(op, now);
   const up = op.heroIds.filter((id) => hp[id] > 0);
   if (!up.length) return 'Não há mais ninguém para receber.';
@@ -299,20 +313,20 @@ export function giftError(state: GameState, opId: string, item: GiftItem, target
     return targetId && up.includes(targetId) && !sane(targetId) ? null : 'Escolha um herói abalado.';
   }
   if (up.every((id) => hp[id] >= 1)) return 'Ninguém está ferido agora.';
-  if (item === 'pocao' && !(targetId && up.includes(targetId) && hp[targetId] < 1)) return 'Escolha um herói ferido.';
+  if ((item === 'pocao' || item === 'bencao_mestre') && !(targetId && up.includes(targetId) && hp[targetId] < 1)) return 'Escolha um herói ferido.';
   return null;
 }
 
-/** Envia 1 item do inventário para a operação. */
+/** Envia 1 item do inventário, ou a Bênção paga em Gemas, para a operação. */
 export function sendGift(state: GameState, opId: string, item: GiftItem, targetId: string | null = null, now = Date.now()): GameState {
   if (giftError(state, opId, item, targetId, now)) return state;
-  const gift: Gift = { at: now, item, targetId: item === 'pocao' || item === 'elixir_sanidade' ? targetId : null };
+  const gift: Gift = { at: now, item, targetId: GIFT_LOOK[item].single ? targetId : null };
   let s: GameState = {
-    ...spend(state, { [item]: 1 })!,
+    ...spend(state, item === 'bencao_mestre' ? { gems: BLESSING_COST } : { [item]: 1 })!,
     operations: { ...state.operations, active: state.operations.active.map((o) => (o.id === opId ? { ...o, gifts: [...o.gifts, gift] } : o)) },
   };
   if (item === 'elixir_sanidade') s = affectSanity(s, targetId!, SANITY.elixir, now);
-  return addLog(s, `${ITEMS[item].name}: presente enviado para a operação.`, 'success', now);
+  return addLog(s, `${GIFT_LOOK[item].name}: presente enviado para a operação.`, 'success', now);
 }
 
 // ---------------------------------------------------------------- desfecho

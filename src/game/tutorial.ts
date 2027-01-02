@@ -45,7 +45,7 @@ export function advanceTutorial(s: GameState, now = Date.now()): GameState {
   if (t.step !== 'fim') return nextStep(s);
   const end = skipTutorial(s);
   if (t.replay || t.done) return end;
-  return addLog({ ...end, currency: { ...end.currency, gems: end.currency.gems + TUTORIAL_GEMS } }, `Isel deixou ${TUTORIAL_GEMS} Gemas na sua mão. "Não acostume."`, 'success', now);
+  return addLog({ ...end, currency: { ...end.currency, gems: end.currency.gems + TUTORIAL_GEMS } }, `Isel deixou ${TUTORIAL_GEMS} Gemas na sua mão. "São as Gemas do seu primeiro dia de disciplina. As próximas, só a sua vida real paga."`, 'success', now);
 }
 
 /** A primeira subida do tutorial (passo `andar1`, Andar 1) é protegida: quem cair volta exausto, sem morrer. */

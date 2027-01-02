@@ -104,6 +104,9 @@ export function floorRewards(floor: number, first: boolean, difficulty: Difficul
   };
 }
 
+/** O que a Torre paga de verdade. Gemas só vêm do mundo real (V9.0): o corte é aqui, não em `floorRewards`. */
+export const towerPayout = (r: Rewards): Rewards => ({ ...r, gems: 0 });
+
 export const upgradeTarget = (floor: number): 'training' | 'library' | 'kitchen' => (['training', 'library', 'kitchen'] as const)[(floor - 1) % 3];
 
 export function canJoin(hero: Hero, state: GameState): string | null {
@@ -163,7 +166,7 @@ export function endInvestigation(state: GameState, auto = false, now = Date.now(
   if (e?.phase !== 'investigacao' || !e.investigation) return state;
   const intel = intelOf(e.investigation);
   if (intel) {
-    const s = awardMarks(resolveExpedition(state, 'victory', [], auto, now, [], [], intel), e.heroIds, 'investigou sem ser visto', now);
+    const s = awardMarks(resolveExpedition(state, 'victory', [], auto, now, [], [], intel, towerPayout), e.heroIds, 'investigou sem ser visto', now);
     return pairRivalry(s, e.heroIds, RIVALRY.win, now);
   }
   return addLog({ ...state, expedition: { ...e, phase: 'battle', ambush: true } }, `O grupo foi descoberto no Andar ${e.floor}. Emboscada!`, 'danger', now);
@@ -195,6 +198,8 @@ export function resolveExpedition(
   limitBreaks: LimitBreak[] = [],
   /** Dossiê do andar de Investigação vencido sem luta. */
   intel?: IntelKind,
+  /** O que se paga da conta do andar. O jogo sempre passa `towerPayout`; sem isso sai a conta cheia, que a V5 gravou em teste. */
+  pay: (r: Rewards) => Rewards = (r) => r,
 ): GameState {
   const exp = state.expedition;
   if (!exp) return state;
@@ -208,7 +213,7 @@ export function resolveExpedition(
   const first = victory && floor > state.tower.bestCleared;
   const bet = expeditionBet(exp);
   const base = floorRewards(floor, first, state.settings.difficulty);
-  const rewards: Rewards = victory ? withTitleGold(state, bet ? betRewards(base, floor) : base) : { gold: 0, gems: 0, items: {}, xp: outcome === 'defeat' ? 0 : 5 * floor };
+  const rewards: Rewards = victory ? withTitleGold(state, pay(bet ? betRewards(base, floor) : base)) : { gold: 0, gems: 0, items: {}, xp: outcome === 'defeat' ? 0 : 5 * floor };
   if (intel) rewards.gold = Math.round(rewards.gold * INVESTIGATION.gold);
   if (victory && floorMode(floor) === 'extracao') rewards.items = { ...rewards.items, pedra_promocao: (rewards.items.pedra_promocao ?? 0) + 1 };
   const survivorIds: string[] = [];
@@ -275,7 +280,7 @@ export function resolveExpedition(
   if (flank) s = addLog(s, flank.result.phase === 'victory' ? (flank.kind === 'flanco' ? 'O 2º grupo segurou o flanco.' : 'O 2º grupo entregou os suprimentos.') : 'A outra frente caiu.', flank.result.phase === 'victory' ? 'success' : 'danger', now);
   if (auto) s = addLog(s, 'Conexão com a Torre perdida durante a batalha. O combate foi decidido sem você.', 'warn', now);
   if (victory) {
-    s = addLog(s, `Andar ${floor} conquistado! +${rewards.gold} Ouro${rewards.gems ? `, +${rewards.gems} Gemas` : ''}, ${bagText(rewards.items)}.`, 'success', now);
+    s = addLog(s, `Andar ${floor} conquistado! +${rewards.gold} Ouro, ${bagText(rewards.items)}.`, 'success', now);
     if (bet) s = addLog(s, `Aposta "${BETS[bet].name}" vencida. Os Administradores pagaram o combinado.`, 'success', now);
     if (first) s = addLog(s, `Andar ${floor + 1} desbloqueado.`, 'system', now);
     if (first && floor === LORE_MAX_FLOOR) s = addLog(s, 'A Torre se abriu sem fim. A Torre Infinita começa no Andar 101, e as Crônicas dos Sobreviventes estão no Códice.', 'success', now);

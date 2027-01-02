@@ -51,7 +51,7 @@ const ACTIONS: { [K in Action['type']]: Extract<Action & { type: K }, { type: K 
   ASSIGN: [{ type: 'ASSIGN', heroId: on, building: 'mansion', ms: 1000 }], CANCEL_TASK: [{ type: 'CANCEL_TASK', heroId: on }], USE_TOME: [{ type: 'USE_TOME', heroId: on }], FEED: [{ type: 'FEED', heroId: on }], USE_ELIXIR: [{ type: 'USE_ELIXIR', heroId: on }],
   START_EXPEDITION: [{ type: 'START_EXPEDITION', floor: 1, heroIds: [on] }, { type: 'START_EXPEDITION', floor: 1, heroIds: [on, 'h0'] }], START_DUNGEON: [{ type: 'START_DUNGEON', id: 'minas_minerio', tier: 1, heroIds: [on, 'h0'] }],
   TACTIC_BEGIN: [{ type: 'TACTIC_BEGIN', floor: 50, heroIds: [on, 'h0'], result: null }], TACTIC_FINISH: [{ type: 'TACTIC_FINISH', result: { kind: 'cerco' } }],
-  OPERATION_START: [{ type: 'OPERATION_START', templateId: 'patrulha_costa', heroIds: [on, 'h0', 'h1'] }], OPERATION_GIFT: [{ type: 'OPERATION_GIFT', id: 'x', item: 'pocao', targetId: on }], OPERATION_SEEN: [{ type: 'OPERATION_SEEN', id: 'x' }],
+  OPERATION_START: [{ type: 'OPERATION_START', templateId: 'patrulha_costa', heroIds: [on, 'h0', 'h1'] }], OPERATION_GIFT: [{ type: 'OPERATION_GIFT', id: 'x', item: 'pocao', targetId: on }, { type: 'OPERATION_GIFT', id: 'x', item: 'bencao_mestre', targetId: on }], OPERATION_SEEN: [{ type: 'OPERATION_SEEN', id: 'x' }],
   EXPEDITION_BATTLE: [{ type: 'EXPEDITION_BATTLE' }], INVESTIGATE: [{ type: 'INVESTIGATE', choice: null }], RESOLVE_EXPEDITION: [{ type: 'RESOLVE_EXPEDITION', outcome: 'victory', deadIds: [], lowHpIds: [] }], CLEAR_RESULT: [{ type: 'CLEAR_RESULT' }],
   START_TRIAL: [{ type: 'START_TRIAL', heroId: on }], SYNTHESIZE: [{ type: 'SYNTHESIZE', mainId: on, fodderIds: ['h0'], op: { kind: 'infuse' }, roll: 0 }],
   REPAIR_ITEM: [{ type: 'REPAIR_ITEM', piece: { heroId: on, slot: 'weapon' } }], SET_SPARE: [{ type: 'SET_SPARE', heroId: on, itemId: null }], RECONCILE: [{ type: 'RECONCILE', a: on, b: 'x' }],
@@ -65,7 +65,7 @@ const ACTIONS: { [K in Action['type']]: Extract<Action & { type: K }, { type: K 
   CARPENTRY_START: [{ type: 'CARPENTRY_START', recipeId: 'x', forHeroId: on, strikes: [] }], CARPENTRY_CANCEL: [{ type: 'CARPENTRY_CANCEL' }], MANUAL_CANCEL: [{ type: 'MANUAL_CANCEL' }], MANUAL_START: [{ type: 'MANUAL_START', boss: 'vane' }], MAZE_SESSION: [{ type: 'MAZE_SESSION', strikes: [] }],
   DECOMPOSE: [{ type: 'DECOMPOSE', heroId: on }], CRAFT_PROMOTION_STONE: [{ type: 'CRAFT_PROMOTION_STONE' }], RECALL: [{ type: 'RECALL', heroId: on }], JUDGE: (['perdoar', 'rebaixar', 'banir', 'executar'] as const).map((verdict) => ({ type: 'JUDGE', verdict })),
   MOVE_SQUAD: [{ type: 'MOVE_SQUAD', heroId: on, to: 2 }, { type: 'MOVE_SQUAD', heroId: on, to: null }],
-  TOGGLE_SQUAD: [{ type: 'TOGGLE_SQUAD', heroId: on }], DUEL: [{ type: 'DUEL', a: on, b: 'h0' }], DELIVER_REQUEST: [{ type: 'DELIVER_REQUEST', id: 'x' }], BUY_OFFER: [{ type: 'BUY_OFFER', id: 'racoes' }], BRIBE_FAIRY: [{ type: 'BRIBE_FAIRY', revealId: on }],
+  TOGGLE_SQUAD: [{ type: 'TOGGLE_SQUAD', heroId: on }], DUEL: [{ type: 'DUEL', a: on, b: 'h0' }], DELIVER_REQUEST: [{ type: 'DELIVER_REQUEST', id: 'x' }], BUY_OFFER: [{ type: 'BUY_OFFER', id: 'racoes' }], GEM_CURE: [{ type: 'GEM_CURE', heroId: on, cure: 'ferida' }, { type: 'GEM_CURE', heroId: on, cure: 'energia' }], BRIBE_FAIRY: [{ type: 'BRIBE_FAIRY', revealId: on }],
   TUTORIAL: (['next', 'skip', 'replay', 'grid'] as const).map((step) => ({ type: 'TUTORIAL', step })), RESET: [{ type: 'RESET' }],
 };
 

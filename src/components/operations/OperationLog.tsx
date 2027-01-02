@@ -1,6 +1,6 @@
+import { GIFT_LOOK } from '../../game/operations/operations';
 import { useEffect, useRef } from 'react';
 import type { OpEvent, OpEventKind } from '../../game/operations/operations';
-import { ITEMS } from '../../data/items';
 import { Icon, type IconName } from '../ui/Icon';
 
 const LOOK: Record<OpEventKind, { icon: IconName; color: string }> = {
@@ -37,7 +37,7 @@ export function OperationLog({ events, startedAt, className = '' }: { events: Op
             {list.map((e, i) => (
               <li key={i} className="flex gap-2">
                 <time className="shrink-0 font-mono text-[11px] text-slate-500">{new Date(e.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</time>
-                <Icon name={e.item ? ITEMS[e.item].icon : LOOK[e.kind].icon} size={12} color={e.item ? ITEMS[e.item].color : LOOK[e.kind].color} className="mt-0.5" />
+                <Icon name={e.item ? GIFT_LOOK[e.item].icon : LOOK[e.kind].icon} size={12} color={e.item ? GIFT_LOOK[e.item].color : LOOK[e.kind].color} className="mt-0.5" />
                 <span className={e.kind === 'queda' ? 'text-red-300' : e.kind === 'suprimento' || e.kind === 'retorno' ? 'text-emerald-200' : 'text-slate-300'}>{e.text}</span>
               </li>
             ))}

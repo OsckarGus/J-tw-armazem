@@ -1,3 +1,4 @@
+import { gemCure, type GemCure } from '../game/gemShop';
 import { repairItem, type GearRef } from '../game/durability';
 import { reconcile } from '../game/rivalry';
 import { setSpare } from '../game/forge';
@@ -115,6 +116,7 @@ export type Action =
   | { type: 'MOVE_SQUAD'; heroId: string; to: SquadNumber | null }
   | { type: 'DUEL'; a: string; b: string }
   | { type: 'DELIVER_REQUEST' | 'BUY_OFFER'; id: string }
+  | { type: 'GEM_CURE'; heroId: string; cure: GemCure }
   | { type: 'BRIBE_FAIRY'; revealId: string | null }
   | { type: 'TUTORIAL'; step: 'next' | 'skip' | 'replay' | 'grid' }
   | { type: 'RESET' };
@@ -269,6 +271,8 @@ function apply(state: GameState, action: Exclude<Action, { type: 'LOAD' }>): Gam
       return deliverRequest(state, action.id, now);
     case 'BUY_OFFER':
       return buyOffer(state, action.id, now);
+    case 'GEM_CURE':
+      return gemCure(state, action.heroId, action.cure, now);
     case 'BRIBE_FAIRY':
       return bribeFairy(state, action.revealId, now);
     case 'TUTORIAL':

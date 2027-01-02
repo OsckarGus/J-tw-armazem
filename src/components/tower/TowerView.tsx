@@ -15,7 +15,7 @@ import { PartyPicker } from './PartyPicker';
 import { heroPower as power } from '../../game/heroes';
 import { forecastColor, useForecast } from './useForecast';
 import { withTitleGold } from '../../game/titles';
-import { dreadOf, MAX_PARTY, MIN_ENERGY, canJoin, floorRewards, floorScale, floorThreat, upgradeTarget } from '../../game/tower';
+import { dreadOf, MAX_PARTY, MIN_ENERGY, canJoin, floorRewards, towerPayout, floorScale, floorThreat, upgradeTarget } from '../../game/tower';
 import { BUILDING_INFO } from '../../game/simulation';
 import { PANIC_TRAINING, panicReason } from '../../game/panic';
 import { battleOptionsFor, forecastPanic } from '../../game/battleOptions';
@@ -52,7 +52,7 @@ export function TowerView() {
 
   const alive = useMemo(() => state.heroes.filter((h) => h.alive).sort((a, b) => power(b) - power(a)), [state.heroes]);
   const first = floor > bestCleared;
-  const rewards = withTitleGold(state, floorRewards(floor, first, state.settings.difficulty));
+  const rewards = withTitleGold(state, towerPayout(floorRewards(floor, first, state.settings.difficulty)));
   const partyHeroes = party.map((id) => state.heroes.find((h) => h.id === id)).filter((h): h is Hero => !!h);
   // a grade guarda a casa de quem já passou por ela; para a batalha vai só o grupo atual
   const plan: BattlePlan = { ...draft, formation: draft.formation && arrange(partyHeroes, draft.formation) };
@@ -144,7 +144,7 @@ export function TowerView() {
               <p className="text-sm text-slate-400">{floorThreat(floor)}</p>
               <p className={`mt-1 max-w-xl text-xs ${KIND_LOOK[kind].color}`}><Icon name={KIND_LOOK[kind].icon} size={11} /> <b>{KIND_INFO[kind].name}.</b> {KIND_INFO[kind].desc}</p>
               {intel && <p className="mt-1 text-xs text-emerald-300"><Icon name="scroll" size={11} /> Dossiê {intel} pronto: {intelText(intel)}. Vale para a próxima tentativa.</p>}
-              {floor >= BET_FLOOR && <p className="mt-1 max-w-xl text-xs text-emerald-300"><Icon name="crown" size={11} /> <b>Aposta dos Administradores</b> {isBossFloor(floor) ? 'certa' : mode === 'investigacao' ? 'possível, só se houver emboscada' : 'possível (40%)'}: uma regra revelada no início da luta. Vencer paga Ouro ×1,5, Gemas e Pedras de Alma.{dread < 0 && ` Encarar o chefe custa ${-dread} de Sanidade a cada herói.`}</p>}
+              {floor >= BET_FLOOR && <p className="mt-1 max-w-xl text-xs text-emerald-300"><Icon name="crown" size={11} /> <b>Aposta dos Administradores</b> {isBossFloor(floor) ? 'certa' : mode === 'investigacao' ? 'possível, só se houver emboscada' : 'possível (40%)'}: uma regra revelada no início da luta. Vencer paga Ouro ×1,5 e Pedras de Alma.{dread < 0 && ` Encarar o chefe custa ${-dread} de Sanidade a cada herói.`}</p>}
               {isBossFloor(floor) && <p className="mt-1 text-xs text-red-300"><Icon name="skull" size={11} /> {chapterOf(floor).bossDesc}</p>}
             </div>
             <div className="font-mono text-xs sm:text-right">
@@ -161,7 +161,6 @@ export function TowerView() {
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-xs">
             <span className="chip py-1 text-amber-300"><Icon name="gold" /> {rewards.gold}</span>
-            {rewards.gems > 0 && <span className="chip py-1 text-fuchsia-300"><Icon name="gem" /> {rewards.gems}</span>}
             <ItemChips bag={mode === 'extracao' ? { ...rewards.items, pedra_promocao: 1 } : rewards.items} />
             <span className="chip py-1 text-cyan-300">XP {rewards.xp}</span>
             {first && <span className="chip py-1 text-emerald-300">1ª vitória: {BUILDING_INFO[upgradeTarget(floor)].name} +1 nível</span>}

@@ -496,8 +496,8 @@ export interface OperationSnapshot extends Stats {
   name: string;
 }
 
-/** Presente enviado pela Transmissão ao Vivo (V6.0). Só a Poção e o Elixir têm alvo. */
-export type GiftItem = 'racao' | 'pocao' | 'pergaminho' | 'elixir_sanidade';
+/** Presente enviado pela Transmissão ao Vivo (V6.0). Poção, Elixir e Bênção (paga em Gemas, V9.0) têm alvo. */
+export type GiftItem = 'racao' | 'pocao' | 'pergaminho' | 'elixir_sanidade' | 'bencao_mestre';
 export interface Gift {
   at: number;
   item: GiftItem;

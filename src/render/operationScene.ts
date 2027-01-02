@@ -481,16 +481,25 @@ export class OperationScene {
     if (this.dropT > 3.5) return;
     const before = this.dropT;
     this.dropT += dt;
-    if (this.gift === 'pocao' || this.gift === 'elixir_sanidade') {
-      const [main, light, line] = this.gift === 'pocao' ? ['#f87171', '#fecaca', '248,113,113'] : ['#a78bfa', '#ddd6fe', '167,139,250'];
+    const bless = this.gift === 'bencao_mestre';
+    if (bless || this.gift === 'pocao' || this.gift === 'elixir_sanidade') {
+      const [main, light, line] = bless ? ['#fbbf24', '#fef3c7', '251,191,36'] : this.gift === 'pocao' ? ['#f87171', '#fecaca', '248,113,113'] : ['#a78bfa', '#ddd6fe', '167,139,250'];
       const p = (this.target && this.pos.get(this.target)) || { x: 140, y: GROUND + 24 };
       const y = p.y - 42 - (1 - Math.min(1, this.dropT / 1.4)) * 120;
+      if (bless && this.dropT < 2.6) {
+        // coluna de luz dourada sobre o herói
+        const w = Math.round(Math.min(1, this.dropT / 0.5) * 9);
+        ctx.fillStyle = `rgba(253,230,138,${0.45 * Math.min(1, (2.6 - this.dropT) / 0.8)})`;
+        ctx.fillRect(p.x - w, 0, w * 2, p.y);
+      }
       if (this.dropT < 1.4) {
+        if (!bless) {
         px(ctx, p.x - 2, y - 9, 4, 3, '#d6b48a');
         px(ctx, p.x - 2, y - 6, 4, 3, '#e2e8f0');
         px(ctx, p.x - 4, y - 3, 8, 8, '#e2e8f0');
         px(ctx, p.x - 3, y - 1, 6, 5, this.gift === 'pocao' ? '#ef4444' : '#8b5cf6');
         px(ctx, p.x - 2, y, 1, 2, light);
+        }
       } else {
         if (before < 1.4) this.particles.emit(p.x, p.y - 22, 30, [main, light, '#ffffff'], { speed: 45, life: 1.1 });
         const k = (this.dropT - 1.4) / 2.1;
