@@ -75,7 +75,7 @@ function openTrial(state: GameState, now: number): GameState {
       ...spend(state, take.taken)!,
       heroes: state.heroes.map((h) => (h.id === guilty.id ? { ...h, task: null } : h)),
     };
-    return addLog({ ...s, lobby: { ...s.lobby, trial } }, `Traição no Lobby! ${guilty.name} foi pego e espera o seu veredito na Ilha. Sem decisão em 48 h, a fuga é certa.`, 'danger', now);
+    return addLog({ ...s, lobby: { ...s.lobby, trial } }, `Traição na Ilha! ${guilty.name} foi pego e espera o seu veredito. Sem decisão em 48 h, a fuga é certa.`, 'danger', now);
   }
   return state;
 }

@@ -1,5 +1,7 @@
-import type { BuildingId } from '../../types';
-import { ANVIL, type Point, BONFIRE, BUILDINGS, CAULDRON, PORTAL } from '../../game/islandMap';
+import { windForce } from './isoNature';
+import type { IslandTheme } from '../../types';
+import { inTheme } from './themes';
+import { type Point, type Rect, BONFIRE, BUILDINGS, PORTAL } from '../../game/islandMap';
 import { px } from '../island/props';
 import { stageOf } from './architecture';
 import { Model, blocks, flat } from './model';
@@ -47,14 +49,15 @@ export function drawAlembic(ctx: Ctx, o: Point, i: number, t: number, busy: bool
 
 // ---------------------------------------------------------------- Campo de Treino
 
-const floors = new Map<number, IsoSprite>();
+const floors = new Map<string, IsoSprite>();
 
 /** Piso do Campo de Treino: terra batida, pedra na oficina e pedra clara com círculo de runas na fortaleza. */
-export function trainingFloor(level: number): IsoSprite {
-  let s = floors.get(level);
+export function trainingFloor(level: number, theme: IslandTheme = 'livre'): IsoSprite {
+  const key = `${theme}|${level}`;
+  let s = floors.get(key);
   if (s) return s;
   const { w, h: d } = BUILDINGS.training.rect;
-  const m = new Model(68, 4, 164, 86);
+  const m = inTheme(theme, () => new Model(68, 4, 164, 86));
   const f = m.top(0, 0, 0, w, d);
   const stage = stageOf(level);
   const stone = blocks(stage === 3 ? PALE : GREY, '#6d6a5e', 13, 9, 8);
@@ -69,7 +72,7 @@ export function trainingFloor(level: number): IsoSprite {
     return Math.abs(r - 22) < 1 ? lit(c, 1.25) : c;
   });
   s = m.sprite();
-  floors.set(level, s);
+  floors.set(key, s);
   return s;
 }
 
@@ -128,15 +131,20 @@ export const target = () => prop('alvo', () => {
 });
 
 /** Estandarte que balança; `k` = altura do mastro em px. */
-export function drawFlag(ctx: Ctx, sx: number, sy: number, color: string, t: number, k = 15) {
+export function drawFlag(ctx: Ctx, sx: number, sy: number, color: string, t: number, k = 15, sun = false) {
   const x = Math.round(sx);
   const y = Math.round(sy);
   px(ctx, x, y - k, 1, k, '#6b4423');
   px(ctx, x, y - k - 1, 1, 1, '#fde68a');
   ctx.fillStyle = color;
   for (let i = 0; i < 8; i++) {
-    const w = Math.round(Math.sin(t * 4 - i * 0.7) * (i / 7) * 3) / 2;
+    const w = Math.round(Math.sin(t * (3 + windForce() * 3) - i * 0.7) * (i / 7) * (2 + windForce() * 2)) / 2;
     ctx.fillRect(x + 1 + i, y - k + w, 1, 6 - (i > 5 ? (i - 5) * 1.5 : 0));
+  }
+  // sol bordado dos estandartes do El Dorado
+  if (sun) {
+    px(ctx, x + 3, y - k + 2, 3, 2, '#fffbeb');
+    px(ctx, x + 4, y - k + 1, 1, 4, '#b45309');
   }
 }
 
@@ -153,8 +161,8 @@ const pot = () => prop('panela', () => {
   return { canvas: p.outline('#0b0b0e').canvas(), ax: 15, ay: 29 };
 });
 
-export function drawCauldron(ctx: Ctx, t: number, busy: boolean) {
-  const { sx, sy } = worldToIso(CAULDRON.x, CAULDRON.y, 1);
+export function drawCauldron(ctx: Ctx, o: Point, t: number, busy: boolean) {
+  const { sx, sy } = worldToIso(o.x, o.y, 1);
   isoShadow(ctx, sx, sy, 13, 8);
   if (busy) for (let i = -4; i <= 4; i++) {
     const h = 2 + Math.abs(Math.sin(t * 10 + i * 1.3)) * 3;
@@ -180,8 +188,8 @@ const anvil = () => prop('bigorna', () => {
   return { canvas: p.outline('#111317').canvas(), ax: 14, ay: 23 };
 });
 
-export function drawAnvil(ctx: Ctx, open: boolean) {
-  const { sx, sy } = worldToIso(ANVIL.x, ANVIL.y, 1);
+export function drawAnvil(ctx: Ctx, o: Point, open: boolean) {
+  const { sx, sy } = worldToIso(o.x, o.y, 1);
   isoShadow(ctx, sx, sy, 9, 6);
   if (open) return blit(ctx, anvil(), sx, sy);
   px(ctx, sx, sy - 12, 1, 12, '#6b4423');
@@ -301,8 +309,8 @@ export function drawBonfire(ctx: Ctx, t: number) {
 // ---------------------------------------------------------------- cercas e muretas
 
 /** Trecho de cerca ou mureta, ancorado no começo. */
-export function wallSprite(w: WallPiece): IsoSprite {
-  return prop(`${w.kind}|${w.axis}|${w.len}|${w.post}`, () => {
+export function wallSprite(w: WallPiece, theme: IslandTheme = 'livre'): IsoSprite {
+  return prop(`${theme}|${w.kind}|${w.axis}|${w.len}|${w.post}`, () => inTheme(theme, () => {
     const m = new Model(26, 34, 60, 62);
     const along = w.axis === 'x';
     // caixa no sistema do trecho: a = ao longo, b = espessura centrada
@@ -331,19 +339,18 @@ export function wallSprite(w: WallPiece): IsoSprite {
       if (w.post & 2) pillar(w.len - 4);
     }
     return m.sprite();
-  });
+  }));
 }
 
-export function drawWall(ctx: Ctx, w: WallPiece) {
+export function drawWall(ctx: Ctx, w: WallPiece, theme: IslandTheme) {
   const p = worldToIso(w.x, w.y, 1);
-  blit(ctx, wallSprite(w), p.sx, p.sy);
+  blit(ctx, wallSprite(w, theme), p.sx, p.sy);
 }
 
 // ---------------------------------------------------------------- volumes na tela
 
 /** Contorno de um prédio na tela: base mais topo do volume (o Campo de Treino é quase plano). */
-export function volumeHull(id: BuildingId, height: number) {
-  const r = BUILDINGS[id].rect;
+export function volumeHull(r: Rect, height: number) {
   const z = heightAt(r.x + 1, r.y + 1);
   const pts = [];
   for (const [x, y] of [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]]) {

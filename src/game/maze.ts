@@ -16,5 +16,5 @@ export const sessionLeft = (state: GameState, now: number) => Math.max(0, (state
 export function startSession(state: GameState, strikes: StrikeResult[], now = Date.now()): GameState {
   if (buildingLevel(state, 'maze') < 1 || sessionLeft(state, now)) return state;
   const bonus = sessionBonus(strikes);
-  return addLog({ ...state, maze: { until: now + SESSION_MS, bonus } }, `Sessão no Labirinto: +${Math.round(bonus * 100)}% de ganho por 1 h no Lobby.`, 'success', now);
+  return addLog({ ...state, maze: { until: now + SESSION_MS, bonus } }, `Sessão no Labirinto: +${Math.round(bonus * 100)}% de ganho por 1 h na Ilha.`, 'success', now);
 }

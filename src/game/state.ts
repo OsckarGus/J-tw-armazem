@@ -1,3 +1,4 @@
+import { defaultIslandStyle, normalizeStyle } from './islandLayout';
 import { seenUpTo } from './bestiary';
 import { LORE_MAX_FLOOR } from './towerLore';
 import { freshTutorial, veteranTutorial } from './tutorial';
@@ -70,6 +71,7 @@ export function createInitialState(now = Date.now()): GameState {
     infinite: { best: 0, records: [] },
     chronicle: [],
     forced: { lastAt: null },
+    islandStyle: defaultIslandStyle(),
     carpentry: { job: null },
     library: { project: null },
     bestiary: { seen: [], manuals: {} },
@@ -185,6 +187,7 @@ export function normalizeState(raw: Partial<GameState>, now = Date.now()): GameS
     infinite: raw.infinite ?? { best: (raw.tower?.bestCleared ?? 0) > LORE_MAX_FLOOR ? raw.tower!.bestCleared : 0, records: [] },
     chronicle: raw.chronicle ?? [],
     forced: raw.forced ?? base.forced,
+    islandStyle: normalizeStyle(raw.islandStyle),
     carpentry: raw.carpentry ?? { job: null },
     library: raw.library ?? { project: null },
     bestiary: raw.bestiary ?? { seen: seenUpTo(raw.tower?.bestCleared ?? 0), manuals: {} },

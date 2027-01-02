@@ -52,9 +52,9 @@ export function addRankPoints(state: GameState, delta: number, now: number): Gam
   const reached = rankOf(rankPoints);
   const s = { ...state, lobby: { ...state.lobby, rankPoints } };
   if (rankAtLeast(s.lobby.rank, reached)) return s;
-  const up = addLog({ ...s, lobby: { ...s.lobby, rank: reached } }, `O Lobby subiu para a Patente ${reached}! Novas vagas e ofertas liberadas.`, 'success', now);
+  const up = addLog({ ...s, lobby: { ...s.lobby, rank: reached } }, `A Ilha subiu para a Patente ${reached}! Novas vagas e ofertas liberadas.`, 'success', now);
   const cap = up.lobby.captain.heroId;
-  return cap ? addFeatTo(up, [cap], { at: now, kind: 'patente', text: `Liderou o Lobby até a Patente ${reached}.` }) : up;
+  return cap ? addFeatTo(up, [cap], { at: now, kind: 'patente', text: `Liderou a Ilha até a Patente ${reached}.` }) : up;
 }
 
 /** Cada morte (Torre, Operação ou Prova) pesa na Fé e na patente. */

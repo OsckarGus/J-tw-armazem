@@ -12,7 +12,7 @@ interface StepInfo {
 }
 
 export const TUTORIAL: Record<TutorialStep, StepInfo> = {
-  lobby: { tab: 'ilha', text: 'Isel. Fada Guia. Não, não dou autógrafo. Isto aqui é o seu Lobby; aquele Portal ali leva à Torre, que mata.' },
+  lobby: { tab: 'ilha', text: 'Isel. Fada Guia. Não, não dou autógrafo. Esta aqui é a sua Ilha; aquele Portal ali leva à Torre, que mata.' },
   invocacao: { tab: 'altar', target: 'summon', text: 'Herói não nasce em árvore. Vá ao Altar e invoque um. Com o Ouro que você tem, dá para um. Um.' },
   treino: { tab: 'ilha', target: 'training', text: 'Herói parado é herói morto. Coloque alguém no Campo de Treino: arraste o boneco até lá ou abra a ficha dele e toque em Treinar. Isso.' },
   cozinha: { tab: 'ilha', target: 'kitchen', text: 'Barriga vazia não sobe andar. Alguém na Cozinha, agora. Só tem um herói? Tire do Treino, ele não vai chorar.' },

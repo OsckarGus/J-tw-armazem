@@ -1,4 +1,7 @@
-import { BONFIRE, BRIDGES, ISLAND_H, ISLAND_W, RIVER_HALF, SECTORS, riverX } from '../../game/islandMap';
+import type { IslandTheme } from '../../types';
+import { HOME_LAYOUT, type IslandLayout } from '../../game/islandLayout';
+import { SKINS } from './themes';
+import { BONFIRE, BRIDGES, ISLAND_H, ISLAND_W, RIVER_HALF, riverX } from '../../game/islandMap';
 import { Ground, getIslandMap, groundAt } from '../island/layout';
 import type { GraphicsQuality } from '../lighting';
 import { SPRING, STREAM_HALF, TERRACE_EDGES, heightAt, inPlaza } from './isoGrid';
@@ -9,9 +12,7 @@ import { boulder, bush, mushrooms, stump } from './isoNature';
 /** Tipo de chão por px de mundo. */
 const T = { None: 0, Grass: 1, Sand: 2, Path: 3, River: 4, Bridge: 5, Stream: 6, Plaza: 7, Soil: 8 } as const;
 
-const GRASS = ['#2f7a34', '#37883a', '#3f9640', '#4aa548', '#5bb553'];
 const SAND = ['#d3ba7a', '#dfca8c', '#e8d69c', '#f0e2b0'];
-const STONE = ['#8b8f98', '#979ba4', '#a4a8b0', '#b1b5bc'];
 const DIRT = ['#6b4a2e', '#7a5636', '#8a633f'];
 const ROCK = ['#4b525d', '#59616d', '#68717d', '#7a838f'];
 const WOOD = ['#8b5a2b', '#a06a35', '#b57d43'];
@@ -20,11 +21,9 @@ const FLOWERS = ['#f472b6', '#fde047', '#ffffff', '#a78bfa'];
 const pick = (pal: string[], k: number) => rgb(pal[Math.max(0, Math.min(pal.length - 1, Math.floor(k * pal.length)))]);
 
 /** Altura e tipo do chão em cada px de mundo (o rio corre meio nível abaixo do campo). */
-function surface() {
+function surface({ garden, farm: plot }: IslandLayout) {
   const H = new Float32Array(ISLAND_W * ISLAND_H);
   const K = new Uint8Array(ISLAND_W * ISLAND_H);
-  const garden = SECTORS.library;
-  const plot = SECTORS.kitchen;
   for (let y = 0; y < ISLAND_H; y++) {
     for (let x = 0; x < ISLAND_W; x++) {
       const i = y * ISLAND_W + x;
@@ -48,8 +47,8 @@ function surface() {
       } else if (!z) k = g === Ground.Deep || g === Ground.Water ? T.None : T.Sand;
       else if (inPlaza(x, y)) k = T.Plaza;
       else if (soft === Ground.Dirt) k = T.Path;
-      else if (x > garden.x1 - 9 && x < garden.x1 - 2 && y > garden.y0 + 6 && y < garden.y1 - 4) k = T.Soil;
-      else if (x > plot.x0 + 3 && x < plot.x0 + 17 && y > plot.y0 + 5 && y < plot.y1 - 5 && (y - plot.y0) % 9 > 2) k = T.Soil;
+      else if (garden && x > garden.x1 - 9 && x < garden.x1 - 2 && y > garden.y0 + 6 && y < garden.y1 - 4) k = T.Soil;
+      else if (plot && x > plot.x0 + 3 && x < plot.x0 + 17 && y > plot.y0 + 5 && y < plot.y1 - 5 && (y - plot.y0) % 9 > 2) k = T.Soil;
       H[i] = h;
       K[i] = k;
     }
@@ -57,16 +56,21 @@ function surface() {
   return { H, K };
 }
 
-const cache = new Map<GraphicsQuality, HTMLCanvasElement>();
+const cache = new Map<string, HTMLCanvasElement>();
+/** Terrenos guardados: trocar de tema ou de lote não acumula telas. */
+const KEEP = 4;
 
 /**
- * Terreno pronto, feito uma vez por qualidade: para cada pixel da tela, desce do nível mais alto até tocar o chão,
+ * Terreno pronto, feito uma vez por qualidade, tema e arranjo de lotes: para cada pixel da tela, desce do nível mais alto até tocar o chão,
  * e pinta o topo da célula ou a face do degrau. Mar e rio ficam transparentes (a água animada passa por baixo).
  */
-export function getIsoTerrain(quality: GraphicsQuality): HTMLCanvasElement {
-  const done = cache.get(quality);
+export function getIsoTerrain(quality: GraphicsQuality, theme: IslandTheme = 'livre', layout: IslandLayout = HOME_LAYOUT): HTMLCanvasElement {
+  // só Baixo tem terreno próprio, e dele só o canteiro e a horta mudam com os lotes
+  const key = `${quality === 'baixo'}|${theme}|${layout.garden?.x0}|${layout.farm?.x0}`;
+  const done = cache.get(key);
   if (done) return done;
-  const { H, K } = surface();
+  const { grass: GRASS, stone: STONE, joint: JOINT } = SKINS[theme];
+  const { H, K } = surface(layout);
   const rich = quality !== 'baixo';
   const pix = new Pix(ISO_CANVAS.w * RES, ISO_CANVAS.h * RES);
   const idx = (x: number, y: number) => {
@@ -94,7 +98,7 @@ export function getIsoTerrain(quality: GraphicsQuality): HTMLCanvasElement {
       const col = Math.floor(u);
       const id = grain(col, row, 21);
       const joint = u - col < 0.13 || y / 5 - row < 0.17;
-      c = joint ? rgb('#6d6a5e') : id < 0.08 ? pick(DIRT, n) : pick(STONE, id * 0.8 + n * 0.2);
+      c = joint ? rgb(JOINT) : id < 0.08 ? pick(DIRT, n) : pick(STONE, id * 0.8 + n * 0.2);
       if (!joint && rich && (u - col < 0.26 || y / 5 - row < 0.34)) c = lit(c, 1.1);
     } else if (k === T.Plaza) {
       const dx = x - BONFIRE.x;
@@ -103,7 +107,7 @@ export function getIsoTerrain(quality: GraphicsQuality): HTMLCanvasElement {
       const ring = Math.floor(r);
       const a = ((Math.atan2(dy, dx) / Math.PI + 1) / 2) * (6 + ring * 7);
       const joint = r - ring < 0.16 || a - Math.floor(a) < 0.09 + 0.05 / (ring + 1);
-      c = joint ? rgb('#5f5c55') : pick(STONE, grain(Math.floor(a), ring, 22) * 0.75 + n * 0.2);
+      c = joint ? rgb(JOINT) : pick(STONE, grain(Math.floor(a), ring, 22) * 0.75 + n * 0.2);
     } else if (k === T.Bridge) {
       const plank = Math.floor(x / 4);
       c = x / 4 - plank < 0.2 ? rgb('#5c3a1e') : pick(WOOD, grain(plank, 1, 23) * 0.7 + n * 0.3);
@@ -196,15 +200,15 @@ export function getIsoTerrain(quality: GraphicsQuality): HTMLCanvasElement {
     pix.set(x, y - 3, rgb('#fef9c3'));
   }
   // canteiro da Biblioteca e horta da Cozinha
-  const bed = SECTORS.library;
-  for (let y = bed.y0 + 9; y < bed.y1 - 5; y += 5) for (const dx of [7, 4]) {
+  const bed = layout.garden;
+  if (bed) for (let y = bed.y0 + 9; y < bed.y1 - 5; y += 5) for (const dx of [7, 4]) {
     const [x, yy] = at(bed.x1 - dx, y);
     pix.rect(x, yy - 3, 1, 4, '#2f7a34');
     pix.rect(x - 1, yy - 5, 3, 3, FLOWERS[Math.floor(grain(y, dx, 40) * 4)]);
     pix.set(x, yy - 4, rgb('#fef9c3'));
   }
-  const plot = SECTORS.kitchen;
-  for (let y = plot.y0 + 10; y < plot.y1 - 5; y += 9) for (let x0 = plot.x0 + 5; x0 < plot.x0 + 17; x0 += 4) {
+  const plot = layout.farm;
+  if (plot) for (let y = plot.y0 + 10; y < plot.y1 - 5; y += 9) for (let x0 = plot.x0 + 5; x0 < plot.x0 + 17; x0 += 4) {
     if (K[idx(x0, y)] !== T.Soil) continue;
     const [x, yy] = at(x0, y);
     const row = Math.floor((y - plot.y0) / 9) % 3;
@@ -228,7 +232,8 @@ export function getIsoTerrain(quality: GraphicsQuality): HTMLCanvasElement {
     rail(pix, x, y, Math.round(b.w * 1.6));
   }
   const c = pix.canvas();
-  cache.set(quality, c);
+  cache.set(key, c);
+  if (cache.size > KEEP) cache.delete(cache.keys().next().value!);
   return c;
 }
 

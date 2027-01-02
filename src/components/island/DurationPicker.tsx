@@ -1,6 +1,6 @@
 import { TASK_DURATIONS, lobbyToReal } from '../../game/simulation';
 
-/** Duração de uma tarefa, em tempo de Lobby, com o equivalente real. */
+/** Duração de uma tarefa, em tempo de Ilha, com o equivalente real. */
 export function DurationPicker({ value, onChange }: { value: number; onChange: (i: number) => void }) {
   const d = TASK_DURATIONS[value];
   return (
@@ -12,7 +12,7 @@ export function DurationPicker({ value, onChange }: { value: number; onChange: (
           </button>
         ))}
       </div>
-      <p className="mt-1 text-[11px] text-slate-400">{d.label} no Lobby ({lobbyToReal(d.ms)} reais)</p>
+      <p className="mt-1 text-[11px] text-slate-400">{d.label} na Ilha ({lobbyToReal(d.ms)} reais)</p>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { HOME_LAYOUT, type IslandLayout } from '../../game/islandLayout';
 import { BONFIRE, BRIDGES, BUILDINGS, HILL, PORTAL, RIVER, SECTORS, inRect, riverX, type Point, type Rect, type WallKind } from '../../game/islandMap';
 import { Ground, getIslandMap, groundAt } from '../island/layout';
 import { TILE } from './projection';
@@ -91,11 +92,12 @@ export interface WallPiece {
 }
 
 const STEP = 8;
-let walls: WallPiece[] | null = null;
+const walls = new Map<string, WallPiece[]>();
 
 /** Trechos de cerca e mureta, já com vãos para portões, caminhos, rio, árvores e lampiões. */
-export function wallPieces(): WallPiece[] {
-  if (walls) return walls;
+export function wallPieces(layout: IslandLayout = HOME_LAYOUT): WallPiece[] {
+  const done = walls.get(layout.key);
+  if (done) return done;
   const m = getIslandMap();
   const free = (x: number, y: number, kind: WallKind) => {
     const g = groundAt(x, y);
@@ -104,7 +106,7 @@ export function wallPieces(): WallPiece[] {
     return ![...m.trees, ...m.lamps].some((t) => Math.hypot(t.x - x, t.y - y) < 7);
   };
   const out: WallPiece[] = [];
-  for (const s of Object.values(SECTORS)) {
+  for (const s of [...Object.values(layout.sites).map((b) => b.sector), SECTORS.vila]) {
     const side = (axis: 'x' | 'y', fixed: number, from: number, to: number, gate: 'n' | 's' | 'l' | 'o') => {
       const holes = s.gates.filter((g) => g[0] === gate);
       const run: (WallPiece | null)[] = [];
@@ -125,22 +127,19 @@ export function wallPieces(): WallPiece[] {
     side('x', s.y1, s.x0, s.x1, 's');
     side('y', s.x1, s.y0, s.y1, 'l');
   }
-  walls = out;
+  walls.set(layout.key, out);
   return out;
 }
 
 /** Quem cruza uma mureta dá um pulinho: altura extra (px) neste ponto. */
-export function wallHop(x: number, y: number): number {
+export function wallHop(x: number, y: number, layout: IslandLayout = HOME_LAYOUT): number {
   let best = 0;
-  for (const p of wallPieces()) {
+  for (const p of wallPieces(layout)) {
     const along = p.axis === 'x' ? x - p.x : y - p.y;
     const off = Math.abs(p.axis === 'x' ? y - p.y : x - p.x);
     if (off < 6 && along >= -1 && along <= p.len + 1) best = Math.max(best, 7 * Math.cos((off / 6) * (Math.PI / 2)));
   }
   return best;
 }
-
-/** Bases com volume, para a ordem de desenho e os toques. */
-export const VOLUMES = { library: BUILDINGS.library.rect, kitchen: BUILDINGS.kitchen.rect, forge: BUILDINGS.forge.rect, alchemy: BUILDINGS.alchemy.rect, carpentry: BUILDINGS.carpentry.rect, mansion: BUILDINGS.mansion.rect, maze: BUILDINGS.maze.rect };
 
 export const inPlaza = (x: number, y: number) => Math.hypot(x - BONFIRE.x, y - BONFIRE.y) < 18;

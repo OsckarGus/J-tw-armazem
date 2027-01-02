@@ -51,11 +51,11 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
   }
 
   if (raw && (raw.version ?? 1) < 8) {
-    s = addLog(s, 'Atualização 7.0 instalada: cada herói agora tem Potencial Oculto, mundo natal e Sanidade; o Lobby tem Patente, Fé, Capitão e uma praça com Fada e Barco Mercador. Na Torre há grade 3×3, doutrinas e andares com objetivo. Nas Masmorras III ou maiores pode surgir um Portal Vermelho. Há um Laboratório de Alquimia na ilha, armas Míticas com nome próprio e títulos. Um dia sem nenhuma missão real ativa a Zona de Penalidade. ATENÇÃO: subir de estrela agora exige vencer uma Prova Solitária, e quem perde morre.', 'system', now);
+    s = addLog(s, 'Atualização 7.0 instalada: cada herói agora tem Potencial Oculto, mundo natal e Sanidade; a Ilha tem Patente, Fé, Capitão e uma praça com Fada e Barco Mercador. Na Torre há grade 3×3, doutrinas e andares com objetivo. Nas Masmorras III ou maiores pode surgir um Portal Vermelho. Há um Laboratório de Alquimia na ilha, armas Míticas com nome próprio e títulos. Um dia sem nenhuma missão real ativa a Zona de Penalidade. ATENÇÃO: subir de estrela agora exige vencer uma Prova Solitária, e quem perde morre.', 'system', now);
   }
 
   if (raw && (raw.version ?? 1) < 9) {
-    s = addLog(s, 'Atualização 8.0 instalada: a Torre vai até o Andar 100 e depois não tem fim, com andares de Investigação e Cerco e Apostas dos Administradores a partir do 51. No Lobby o tempo passa 3× mais rápido, os prédios mudam de cara a cada estágio, e a Patente libera Marcenaria, Mansão e Labirinto. Heróis agora têm Lealdade: quem tem pouca pode trair e ir a Julgamento, e quem tem muita pode salvar o próprio Mundo Natal. Na Câmara de Síntese há Pedras de Alma. A Isel pode rever o tutorial com você no Lobby.', 'system', now);
+    s = addLog(s, 'Atualização 8.0 instalada: a Torre vai até o Andar 100 e depois não tem fim, com andares de Investigação e Cerco e Apostas dos Administradores a partir do 51. Na Ilha o tempo passa 3× mais rápido, os prédios mudam de cara a cada estágio, e a Patente libera Marcenaria, Mansão e Labirinto. Heróis agora têm Lealdade: quem tem pouca pode trair e ir a Julgamento, e quem tem muita pode salvar o próprio Mundo Natal. Na Câmara de Síntese há Pedras de Alma. A Isel pode rever o tutorial com você na Ilha.', 'system', now);
   }
 
   if (raw && (raw.version ?? 1) < 10 && raw.heroes?.some((h) => h.alive && h.rarity === 7 && !h.awakened)) {

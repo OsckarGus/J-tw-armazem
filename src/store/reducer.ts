@@ -1,3 +1,4 @@
+import { confirmStyle, type StyleStep } from '../game/islandLayout';
 import type { Verdict } from '../types';
 import { judge } from '../game/judgment';
 import { craftPromotionStone, decompose, recall } from '../game/soulStones';
@@ -86,6 +87,7 @@ export type Action =
   | { type: 'MASTERY_RESPEC' }
   | { type: 'SET_CAPTAIN'; heroId: string | null }
   | { type: 'BUILD_MONUMENT'; id: MonumentId; quality?: ItemQuality }
+  | { type: 'ISLAND_STYLE'; steps: StyleStep[] }
   | { type: 'EVOLVE_BUILDING'; building: BuildingId; strikes: StrikeResult[] }
   | { type: 'BREW'; id: ItemId; strikes: StrikeResult[] }
   | { type: 'CANCEL_BREW' | 'SERVE_BANQUET' }
@@ -208,6 +210,8 @@ function apply(state: GameState, action: Exclude<Action, { type: 'LOAD' }>): Gam
       return setCaptain(state, action.heroId, now);
     case 'BUILD_MONUMENT':
       return buildMonument(state, action.id, now, action.quality);
+    case 'ISLAND_STYLE':
+      return confirmStyle(state, action.steps);
     case 'EVOLVE_BUILDING':
       return evolveBuilding(state, action.building, action.strikes, now);
     case 'BREW':

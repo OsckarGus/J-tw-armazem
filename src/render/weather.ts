@@ -48,6 +48,16 @@ function fog(): HTMLCanvasElement {
   return c;
 }
 
+/** Névoa rente ao chão do tema Niflheim: duas faixas que deslizam em sentidos opostos. */
+export function drawMist(ctx: Ctx, t: number, a: number) {
+  ctx.globalAlpha = a;
+  for (const [y, v, off] of [[70, 4, 0], [150, -3, 90]]) {
+    const x = (((t * v + off) % FOG_W) + FOG_W) % FOG_W;
+    for (let k = -1; k * FOG_W + x < ISO_CANVAS.w; k++) ctx.drawImage(fog(), k * FOG_W + x, y);
+  }
+  ctx.globalAlpha = 1;
+}
+
 interface Drop { x: number; y: number; ty: number }
 interface Splash { x: number; y: number; t: number; river: boolean }
 interface Leaf { x: number; y: number; v: number; ph: number; c: string }

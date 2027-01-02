@@ -1,3 +1,4 @@
+import { currentTone } from './themes';
 import { Pix, grain, lit, rgb, type IsoSprite, type Shader } from './pix';
 
 /** Face plana de um volume, medida em texels (1 texel ≈ 1 pixel do canvas). */
@@ -20,6 +21,7 @@ const RIGHT = 1;
 /** Volume isométrico montado face a face. (x, y) em px de mundo a partir da quina norte da base; z em px lógicos. */
 export class Model {
   readonly pix: Pix;
+  private tone = currentTone();
   constructor(readonly ax: number, readonly ay: number, w: number, h: number) {
     this.pix = new Pix(w, h);
   }
@@ -45,9 +47,10 @@ export class Model {
   }
 
   fill(f: Face, s: Shader) {
+    const tone = s.raw ? null : this.tone;
     this.pix.quad(f.ox, f.oy, f.ux * f.nu, f.uy * f.nu, f.vx * f.nv, f.vy * f.nv, f.nu, f.nv, (u, v) => {
       const c = s(u, v);
-      return c ? lit(c, f.f) : 0;
+      return c ? lit(tone ? tone(c) : c, f.f) : 0;
     });
   }
 
@@ -55,7 +58,7 @@ export class Model {
   on(f: Face, u: number, v: number, w: number, h: number, s: Shader, raw = false) {
     this.pix.quad(f.ox + f.ux * u + f.vx * v, f.oy + f.uy * u + f.vy * v, f.ux * w, f.uy * w, f.vx * h, f.vy * h, w, h, (a, b) => {
       const c = s(a, b);
-      return c ? (raw ? c : lit(c, f.f)) : 0;
+      return c ? (raw ? c : lit(s.raw ? c : this.tone(c), f.f)) : 0;
     });
   }
 
@@ -98,7 +101,7 @@ export class Model {
 
   /** Telhado de quatro águas em ponta (torres). */
   spire(x: number, y: number, z: number, w: number, d: number, rise: number, over: number, tile: Shader) {
-    const tri = (f: Face) => this.fill(f, (u, v) => (Math.abs(u / f.nu - 0.5) * 2 <= v / f.nv ? tile(u, v) : 0));
+    const tri = (f: Face) => this.fill(f, Object.assign((u: number, v: number) => (Math.abs(u / f.nu - 0.5) * 2 <= v / f.nv ? tile(u, v) : 0), { raw: tile.raw }));
     const tip = this.p(x + w / 2, y + d / 2, z + rise);
     const s = this.p(x + w + over, y + d + over, z);
     const l = this.p(x - over, y + d + over, z);
@@ -118,7 +121,7 @@ export class Model {
 
   /** Aresta de 2 px entre dois pontos. */
   edge(a: [number, number], b: [number, number], hex: string, f = 1) {
-    const c = lit(rgb(hex), f);
+    const c = lit(this.tone(rgb(hex)), f);
     const n = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]), 1);
     for (let i = 0; i <= n; i++) {
       const x = Math.floor(a[0] + ((b[0] - a[0]) * i) / n);

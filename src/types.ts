@@ -220,6 +220,21 @@ export interface LogEntry {
   tone: LogTone;
 }
 
+/** Lotes da Ilha, na ordem dos prédios de `islandMap.ts` (V9.0). */
+export type PlotId = 'p1' | 'p2' | 'p3' | 'p4' | 'p5' | 'p6' | 'p7' | 'p8';
+export type IslandTheme = 'livre' | 'niflheim' | 'eldorado';
+export type DecorKind = 'estandarte' | 'lanterna' | 'estatua' | 'canteiro' | 'arvore' | 'fonte' | 'caixotes' | 'braseiro' | 'runa';
+/** Enfeite num ponto da Ilha; a estátua guarda de quem é. */
+export type DecorId = Exclude<DecorKind, 'estatua'> | `estatua:${string}`;
+export interface IslandStyle {
+  theme: IslandTheme;
+  /** Em qual lote fica cada prédio. Ausente = o lote de sempre. */
+  plots: Partial<Record<BuildingId, PlotId>>;
+  /** Enfeite escolhido em cada ponto livre. */
+  decor: Record<string, DecorId>;
+  banner: string;
+}
+
 export interface MemorialEntry {
   heroId: string;
   name: string;
@@ -575,6 +590,8 @@ export interface GameState {
   chronicle: ChronicleEvent[];
   /** Última Missão Forçada do Sistema (V9.0). */
   forced: { lastAt: number | null };
+  /** Aparência da Ilha: tema, lotes e enfeites (V9.0). */
+  islandStyle: IslandStyle;
   /** Dossiê guardado para o próximo chefe (V8.0). */
   intel: { floor: number; kind: IntelKind } | null;
   /** Tutorial da Isel (V8.0). */

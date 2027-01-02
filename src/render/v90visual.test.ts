@@ -1,3 +1,5 @@
+import { currentTheme, currentTone, inTheme } from './iso/themes';
+import { rgb } from './iso/pix';
 import { describe, expect, it } from 'vitest';
 import { GROUND_BOTTOM, GROUND_TOP } from '../game/battle/engine';
 import type { Light } from './lighting';
@@ -166,5 +168,23 @@ describe('V9.0 E: rostos sem clones', () => {
     const base = { id: 'a', expr: 'normal' as const, tier: 1 };
     const keys = [base, { ...base, id: 'b' }, { ...base, expr: 'ferido' as const }, { ...base, tier: 2 }, { ...base, weapon: 'aco' as const }, { ...base, armor: 'placas' as const }, { ...base, quality: 'lendaria' as const }, { ...base, scars: 'olho' }].map(gearKey);
     expect(new Set(keys).size).toBe(8);
+  });
+});
+
+describe('F.3: temas da Ilha', () => {
+  const light = (c: number) => ((c & 255) + ((c >> 8) & 255) + ((c >> 16) & 255)) / 765;
+  it('Livre não mexe em nada; Niflheim escurece pedra e madeira; El Dorado clareia', () => {
+    for (const hex of ['#7d828c', '#dfe2ec', '#8f6032', '#4a4644']) {
+      const c = rgb(hex);
+      expect(inTheme('livre', () => currentTone()(c))).toBe(c);
+      expect(light(inTheme('niflheim', () => currentTone()(c))), hex).toBeLessThan(light(c));
+      expect(light(inTheme('niflheim', () => currentTone()(c))), hex).toBeLessThan(0.45);
+      expect(light(inTheme('eldorado', () => currentTone()(c))), hex).toBeGreaterThan(light(c));
+    }
+  });
+
+  it('o tema vale só durante o desenho, mesmo se ele falhar', () => {
+    expect(() => inTheme('eldorado', () => { throw new Error('x'); })).toThrow();
+    expect(currentTheme()).toBe('livre');
   });
 });

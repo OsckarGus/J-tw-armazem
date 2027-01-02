@@ -14,6 +14,7 @@ import { MasterToolbar, type MasterTool } from './MasterToolbar';
 import { WeatherChip } from './WeatherChip';
 import { IslandRoster } from './IslandRoster';
 import { LobbyCard } from './LobbyCard';
+import { IslandEditor, useIslandEditor } from './IslandEditor';
 import { PlazaPanel } from './PlazaPanel';
 import { FairyDialog } from './FairyDialog';
 import { MerchantDialog } from './MerchantDialog';
@@ -31,6 +32,7 @@ export function IslandView() {
   const closeSpot = () => setSpot(null);
   const [tool, setTool] = useState<MasterTool>('mao');
   const exp = state.expedition;
+  const editor = useIslandEditor();
 
   const onAssign = useCallback(
     (heroId: string, building: BuildingId) => dispatch({ type: 'ASSIGN', heroId, building, ms: TASK_DURATIONS[dur].ms }),
@@ -47,15 +49,19 @@ export function IslandView() {
           </div>
         )}
         <WeatherChip />
-        <MasterToolbar tool={tool} onChange={setTool} />
-        <IslandCanvas tool={tool} onToolDone={() => setTool('mao')} onHeroClick={openHero} onAssign={onAssign} onBuildingClick={(b) => (b === 'forge' ? setForgeOpen(true) : setSelected(b))} onSpot={setSpot} onMarchDone={onMarchDone} />
+        {!editor.open && <MasterToolbar tool={tool} onChange={setTool} />}
+        <IslandCanvas tool={tool} onToolDone={() => setTool('mao')} onHeroClick={openHero} onAssign={onAssign} onBuildingClick={(b) => (b === 'forge' ? setForgeOpen(true) : setSelected(b))} onSpot={setSpot} onMarchDone={onMarchDone} editing={editor.editing} />
+        {editor.open && <IslandEditor editor={editor} />}
         <p className="mt-2 text-xs text-slate-500">
-          Toque num boneco para abrir a ficha. No Lobby o tempo passa 3× mais rápido, mesmo com o app fechado.
+          Toque num boneco para abrir a ficha. Na Ilha o tempo passa 3× mais rápido, mesmo com o app fechado.
         </p>
       </section>
 
       <aside className="space-y-3">
-        <LobbyCard onOpen={setSpot} />
+        <LobbyCard onOpen={setSpot} onCustomize={() => {
+          setTool('mao');
+          editor.start();
+        }} />
         <div className="panel p-3">
           <div className="label mb-1.5">Duração ao arrastar</div>
           <DurationPicker value={dur} onChange={setDur} />
