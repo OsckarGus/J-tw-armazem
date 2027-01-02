@@ -27,6 +27,8 @@ import { LOYALTY, withLoyalty } from './loyalty';
 
 export const MAX_PARTY = 5;
 export const MIN_ENERGY = 25;
+/** Parte do XP do andar que cabe ao segundo grupo da Operação Dividida. */
+export const FLANK_XP = 0.5;
 export const MAX_BUILDING_LEVEL = 5;
 
 /** Crescimento por andar depois do 50; calibrado por simulação (`v80.balance.test.ts`). */
@@ -191,10 +193,12 @@ export function resolveExpedition(
 ): GameState {
   const exp = state.expedition;
   if (!exp) return state;
-  const { floor } = exp;
+  const { floor, flank } = exp;
+  /** Todos os que subiram, nas duas frentes. */
+  const team = [...exp.heroIds, ...(flank?.heroIds ?? [])];
   // Primeira subida do tutorial: a Isel tira quem cair. Ninguém morre, ninguém vai ao Memorial.
   const rescued = exp.guided ? deadIds.filter((id) => exp.heroIds.includes(id)) : [];
-  const dead = new Set(exp.guided ? [] : deadIds);
+  const dead = new Set(exp.guided ? [] : [...deadIds, ...(flank?.result.deadIds ?? [])]);
   const victory = outcome === 'victory';
   const first = victory && floor > state.tower.bestCleared;
   const bet = expeditionBet(exp);
@@ -205,9 +209,9 @@ export function resolveExpedition(
   const survivorIds: string[] = [];
 
   let s = applyLimitBreaks(state, limitBreaks, floorPlace(floor), now);
-  if (first) s = recordFloor(s, floor, exp.heroIds.filter((id) => !dead.has(id)), now);
+  if (first) s = recordFloor(s, floor, team.filter((id) => !dead.has(id)), now);
   const heroes = s.heroes.map((h) => {
-    if (!exp.heroIds.includes(h.id) || dead.has(h.id)) return h;
+    if (!team.includes(h.id) || dead.has(h.id)) return h;
     if (rescued.includes(h.id)) return { ...calmDown(h), energy: 0, satiety: clamp(h.satiety - 30, 0, 100) };
     survivorIds.push(h.id);
     let hero: Hero = {
@@ -216,10 +220,10 @@ export function resolveExpedition(
       satiety: clamp(h.satiety - 15, 0, 100),
       floorsSurvived: [...h.floorsSurvived, { floor, at: now, victory }],
     };
-    const r = gainHeroXp(hero, rewards.xp);
+    const r = gainHeroXp(hero, flank?.heroIds.includes(h.id) ? Math.round(rewards.xp * FLANK_XP) : rewards.xp);
     hero = r.hero;
     if (victory && !h.floorsSurvived.some((f) => f.victory && f.floor === floor)) hero = addFeat(hero, floorFeat(floor, now));
-    if (lowHpIds.includes(h.id)) hero = addScar(hero, floorPlace(floor), now);
+    if (lowHpIds.includes(h.id) || flank?.result.lowHpIds.includes(h.id)) hero = addScar(hero, floorPlace(floor), now);
     if (victory) {
       hero = withLoyalty(hero, LOYALTY.win);
       const credit = creditVictory(hero, now);
@@ -240,7 +244,7 @@ export function resolveExpedition(
     }
   }
 
-  const result: ExpeditionResult = { floor, outcome, deadIds: [...dead], survivorIds, rewards, firstClear: first, upgraded, auto, at: now, relicIds: [], ...(intel ? { intel } : {}), ...(bet ? { bet } : {}), ...(rescued.length ? { exhaustedIds: rescued, guided: true } : {}) };
+  const result: ExpeditionResult = { floor, outcome, deadIds: [...dead], survivorIds, rewards, firstClear: first, upgraded, auto, at: now, relicIds: [], ...(intel ? { intel } : {}), ...(bet ? { bet } : {}), ...(flank ? { flank: { kind: flank.kind, won: flank.result.phase === 'victory' } } : {}), ...(rescued.length ? { exhaustedIds: rescued, guided: true } : {}) };
   s = {
     ...addRewards(s, rewards),
     heroes,
@@ -259,10 +263,11 @@ export function resolveExpedition(
   if (victory) s = { ...s, lobby: { ...s.lobby, lastLoot: rewards.items } };
   s = dreadBoss(s, floor, survivorIds, exp.intel, now);
   s = killHeroes(s, [...dead], { floor, witnessIds: survivorIds }, now);
-  if (victory) s = celebrateLobby(s, exp.heroIds, dead.size, first, now);
+  if (victory) s = celebrateLobby(s, team, dead.size, first, now);
   s = { ...s, lastResult: { ...result, relicIds: s.relics.slice(state.relics.length).filter((r) => dead.has(r.heroId)).map((r) => r.id) } };
   if (rescued.length) s = addLog(s, `A Isel puxou ${rescued.map((id) => state.heroes.find((h) => h.id === id)?.name ?? '?').join(', ')} pelo colarinho antes do fim. "Só desta vez. Na próxima, a Torre não devolve."`, 'warn', now);
   if (intel) s = addLog(s, `Dossiê ${intel} do próximo chefe: ${intelText(intel)}.`, 'success', now);
+  if (flank) s = addLog(s, flank.result.phase === 'victory' ? (flank.kind === 'flanco' ? 'O 2º grupo segurou o flanco.' : 'O 2º grupo entregou os suprimentos.') : 'A outra frente caiu.', flank.result.phase === 'victory' ? 'success' : 'danger', now);
   if (auto) s = addLog(s, 'Conexão com a Torre perdida durante a batalha. O combate foi decidido sem você.', 'warn', now);
   if (victory) {
     s = addLog(s, `Andar ${floor} conquistado! +${rewards.gold} Ouro${rewards.gems ? `, +${rewards.gems} Gemas` : ''}, ${bagText(rewards.items)}.`, 'success', now);

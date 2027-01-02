@@ -4,7 +4,6 @@ import { LOBBY_TIME_SCALE, advanceTime } from './simulation';
 import { resolveOperations } from './operations/operations';
 import { worldTick } from './worldTick';
 import { addLog } from './jarvis';
-import { awayReason } from './availability';
 import { resolveBattle } from './dungeons';
 import { simulateBattle } from './battle/engine';
 import { battleOptionsFor } from './battleOptions';
@@ -83,7 +82,7 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
   // Investigação interrompida: se não tinha acabado limpa, conta como descoberta.
   s = endInvestigation(s, true, now);
   if (s.expedition?.phase === 'battle') {
-    const party = s.heroes.filter((h) => awayReason(s, h.id) === 'torre');
+    const party = s.heroes.filter((h) => s.expedition!.heroIds.includes(h.id));
     const r = simulateBattle(party, s.expedition.floor, s.expedition.seed, battleOptionsFor(s, s.expedition.heroIds));
     const outcome = r.phase === 'victory' ? 'victory' : r.phase === 'defeat' ? 'defeat' : 'fled';
     s = resolveBattle(s, outcome, r.deadIds, true, now, r.lowHpIds, r.limitBreaks, r.clutchIds);

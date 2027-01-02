@@ -3,7 +3,7 @@ import type { BuildingId, GameState, Hero } from '../../types';
 import { BONFIRE, PLAZA, PORTAL, bridgeRoute, isWalkable, randomWalkPoint, type Point } from './layout';
 import type { EmoteKind } from './props';
 import { traitAdd } from '../../game/heroes';
-import { awayReason } from '../../game/availability';
+import { expeditionIds, awayReason } from '../../game/availability';
 import { heightAt } from '../iso/isoGrid';
 import { isoDepth, worldToIso } from '../iso/projection';
 
@@ -105,7 +105,8 @@ export class AgentSystem {
     if (layout.key !== this.layout.key) this.relocate(layout);
     const exp = state.expedition;
     const inBattle = exp?.phase === 'battle';
-    const party = new Set(exp?.heroIds ?? []);
+    const climbers = expeditionIds(state);
+    const party = new Set(climbers);
     const visible = state.heroes.filter((h) => h.alive && !(inBattle && party.has(h.id)) && awayReason(state, h.id) !== 'operacao');
     const ids = new Set(visible.map((h) => h.id));
     for (const id of [...this.agents.keys()]) if (!ids.has(id)) this.release(id, true);
@@ -125,7 +126,7 @@ export class AgentSystem {
       }
       if (a.mode === 'held') continue;
       if (key && party.has(h.id)) {
-        if (a.marchIndex < 0) this.startMarch(a, exp!.heroIds.indexOf(h.id));
+        if (a.marchIndex < 0) this.startMarch(a, climbers.indexOf(h.id));
         continue;
       }
       if (a.marchIndex >= 0) {

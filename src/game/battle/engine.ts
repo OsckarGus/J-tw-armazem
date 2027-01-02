@@ -1,7 +1,7 @@
 import { BET_RULES, type BetId } from '../../data/bets';
 import { AMBUSHED } from '../tactics/investigation';
 import { CLUTCH_HP } from '../titles';
-import type { BattleRules, DoctrineId, Formation, Hero, LimitBreak, TacticResult } from '../../types';
+import type { BattleRules, DoctrineId, Formation, Hero, LimitBreak, TacticResult, FlankKind } from '../../types';
 import { CLASS_INFO } from '../../data/heroData';
 import { BOSSES, CHAPTER_BOSS_MULT, ELITE_MULT, MONSTERS, type BossKind, type MonsterKind } from '../../data/monsters';
 import { SKILLS, type SkillDef } from '../../data/skills';
@@ -99,6 +99,7 @@ export type BattleEvent =
   | { type: 'hesitate'; unit: Unit }
   | { type: 'artifact'; x: number; y: number }
   | { type: 'collapse' }
+  | { type: 'flank'; kind: FlankKind; won: boolean }
   | { type: 'rockfall'; x: number; y: number }
   | { type: 'limitBreak'; unit: Unit; skill: SkillDef | null }
   | { type: 'order'; kind: OrderKind; name: string }
@@ -158,7 +159,11 @@ export interface BattleOptions {
   panicked?: string[];
   /** Em Pânico: todos os atributos ×0,7 até alguém encorajar (V9.0). */
   panic?: string[];
+  /** Operação Dividida (V9.0): o que acontece no segundo `at`, quando a luta do flanco termina. */
+  flank?: { kind: FlankKind; outcome: 'victory' | 'defeat'; at: number };
 }
+/** Flanco seguro: ATQ do grupo; suprimentos entregues: vida que volta. */
+export const FLANK_EFFECT = { atk: 1.1, heal: 0.25 };
 
 export interface Projectile {
   x: number;
@@ -211,6 +216,8 @@ export class BattleEngine {
   /** O Mestre já encorajou o grupo nesta batalha. */
   private rallied = false;
   advanceT = 0;
+  /** Como terminou a outra frente, a partir do segundo em que se soube. */
+  flankState: 'victory' | 'defeat' | null = null;
   /** Segundos de combate, sem contar a caminhada. */
   fightT = 0;
   /** `fightT` quando a onda atual entrou. */
@@ -493,6 +500,7 @@ export class BattleEngine {
     this.advanceT = Math.max(0, this.advanceT - dt);
     this.orderCd = Math.max(0, this.orderCd - dt);
     if (this.time > MAX_TIME) return this.end('fled');
+    if (this.opts.flank && !this.flankState && this.time >= this.opts.flank.at) this.settleFlank(this.opts.flank);
 
     for (const u of this.units) {
       u.attackT = Math.max(0, u.attackT - dt);
@@ -535,6 +543,25 @@ export class BattleEngine {
         else this.phase = 'advance';
       }
     }
+  }
+
+  /** A outra frente se decidiu: o bônus do flanco, a vida dos suprimentos ou uma cópia da última onda. */
+  private settleFlank({ kind, outcome }: NonNullable<BattleOptions['flank']>) {
+    this.flankState = outcome;
+    this.events.push({ type: 'flank', kind, won: outcome === 'victory' });
+    if (outcome === 'victory') {
+      if (kind !== 'suprimentos') return;
+      for (const h of this.heroes) {
+        if (h.dead) continue;
+        const amount = Math.min(h.maxHp - h.hp, h.maxHp * FLANK_EFFECT.heal * this.healMult);
+        h.hp += amount;
+        this.events.push({ type: 'heal', x: h.x, y: h.y, amount });
+      }
+      return;
+    }
+    this.cfg.waves[this.cfg.waves.length - 1].forEach((k, i) => this.units.push(this.makeMonster(k, false, this.camX + 340 + i * 18, LANES[i % LANES.length])));
+    // pegou o grupo na marcha: a luta recomeça ali mesmo
+    this.phase = 'fight';
   }
 
   private walk(u: Unit, x: number, y: number, speed: number, dt: number) {
@@ -834,6 +861,7 @@ export class BattleEngine {
     if (!u.hero) return u.timers.rush > this.time ? atk * 1.25 : atk;
     if (u.timers.limit > this.time) atk *= LIMIT.atk;
     if (this.advanceT > 0 && this.obeys(u)) atk *= 1.2;
+    if (this.flankState === 'victory' && this.opts.flank?.kind === 'flanco') atk *= FLANK_EFFECT.atk;
     if (this.follows(u, 'pinca') && u.range <= 30 && u.cell && u.cell.lane !== 1) atk *= PINCER.atk;
     return atk;
   }

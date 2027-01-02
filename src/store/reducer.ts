@@ -1,3 +1,5 @@
+import { startSplit } from '../game/flank';
+import { moveToSquad, type SquadNumber } from '../game/squads';
 import { confirmStyle, type StyleStep } from '../game/islandLayout';
 import type { Verdict } from '../types';
 import { judge } from '../game/judgment';
@@ -56,7 +58,7 @@ export type Action =
   /** `ms` em tempo de Lobby. */
   | { type: 'ASSIGN'; heroId: string; building: BuildingId; ms: number }
   | { type: 'CANCEL_TASK' | 'USE_TOME' | 'FEED' | 'USE_ELIXIR'; heroId: string }
-  | { type: 'START_EXPEDITION'; floor: number; heroIds: string[]; plan?: BattlePlan }
+  | { type: 'START_EXPEDITION'; floor: number; heroIds: string[]; plan?: BattlePlan; flankIds?: string[] }
   | { type: 'START_DUNGEON'; id: DungeonId; tier: number; heroIds: string[]; plan?: BattlePlan }
   | { type: 'TACTIC_BEGIN'; floor: number; heroIds: string[]; result: TacticResult | null }
   | { type: 'TACTIC_FINISH'; result: TacticResult }
@@ -101,6 +103,7 @@ export type Action =
   | { type: 'RECALL'; heroId: string }
   | { type: 'JUDGE'; verdict: Verdict }
   | { type: 'TOGGLE_SQUAD'; heroId: string }
+  | { type: 'MOVE_SQUAD'; heroId: string; to: SquadNumber | null }
   | { type: 'DUEL'; a: string; b: string }
   | { type: 'DELIVER_REQUEST' | 'BUY_OFFER'; id: string }
   | { type: 'BRIBE_FAIRY'; revealId: string | null }
@@ -151,6 +154,7 @@ function apply(state: GameState, action: Exclude<Action, { type: 'LOAD' }>): Gam
     case 'FEED':
       return feedHero(state, action.heroId);
     case 'START_EXPEDITION':
+      if (action.flankIds?.length) return startSplit(state, action.floor, action.heroIds, action.flankIds, tacticFor(state, action.floor, action.heroIds), now, action.plan);
       return startExpedition(state, action.floor, action.heroIds, tacticFor(state, action.floor, action.heroIds), now, action.plan);
     case 'START_DUNGEON':
       return startDungeon(state, action.id, action.tier, action.heroIds, now, action.plan);
@@ -242,6 +246,8 @@ function apply(state: GameState, action: Exclude<Action, { type: 'LOAD' }>): Gam
       return startSession(state, action.strikes, now);
     case 'TOGGLE_SQUAD':
       return toggleSquad(state, action.heroId, now);
+    case 'MOVE_SQUAD':
+      return moveToSquad(state, action.heroId, action.to, now);
     case 'DUEL':
       return duel(state, action.a, action.b, now);
     case 'DELIVER_REQUEST':

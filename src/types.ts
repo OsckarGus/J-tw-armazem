@@ -349,7 +349,11 @@ export interface Expedition {
   trial?: { heroId: string; toRarity: Rarity };
   /** Primeira subida do tutorial (V8.0): a Isel puxa quem cair, ninguém morre. */
   guided?: boolean;
+  /** Operação Dividida (V9.0): o segundo grupo e como a luta dele terminou. */
+  flank?: { heroIds: string[]; kind: FlankKind; result: { phase: 'victory' | 'defeat' | 'fled'; deadIds: string[]; time: number; lowHpIds: string[] } };
 }
+/** Segurar o Flanco (Chefe e Cerco) ou Escoltar Suprimentos (Escolta). */
+export type FlankKind = 'flanco' | 'suprimentos';
 
 /** Recompensa de batalhas e operações. O XP é por herói. */
 export interface Rewards {
@@ -367,6 +371,8 @@ export interface ExpeditionResult {
   rewards: Rewards;
   relicIds: string[];
   firstClear: boolean;
+  /** Operação Dividida: a frente do segundo grupo. */
+  flank?: { kind: FlankKind; won: boolean };
   /** Aposta dos Administradores vencida ou perdida nesta luta. */
   bet?: BetId;
   /** Andar de Investigação vencido sem luta: o Dossiê conquistado. */
@@ -536,6 +542,9 @@ export interface LobbyState {
   merchant: { day: string; bought: string[] };
   /** Titulares do 1º Esquadrão (V8.0). */
   squad: string[];
+  /** 2º e 3º Esquadrões (V9.0). Ausentes = vazios; ler por `squadIds`. */
+  squad2?: string[];
+  squad3?: string[];
   /** Julgamento à espera de veredito, os já encerrados e o dia do último sorteio (V8.0). */
   trial?: Trial;
   judgments: Judgment[];

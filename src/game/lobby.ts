@@ -1,3 +1,4 @@
+import { leaveSquads } from './squads';
 import type { GameState, Hero, ItemQuality, LobbyRank, LobbyState, MemorialEntry, MonumentId } from '../types';
 import { LOBBY_RANKS, MONUMENTS, MONUMENT_FAITH, RANK_ORDER, monumentById } from '../data/monuments';
 import { heldReason, onIsland } from './availability';
@@ -60,7 +61,7 @@ export function addRankPoints(state: GameState, delta: number, now: number): Gam
 /** Cada morte (Torre, Operação ou Prova) pesa na Fé e na patente. */
 export function mournLobby(state: GameState, deadIds: string[], now: number): GameState {
   let s = addRankPoints(addFaith(state, FAITH.death * deadIds.length), RANK_POINTS.death * deadIds.length, now);
-  if (s.lobby.squad.some((id) => deadIds.includes(id))) s = { ...s, lobby: { ...s.lobby, squad: s.lobby.squad.filter((id) => !deadIds.includes(id)) } };
+  s = { ...s, lobby: leaveSquads(s.lobby, deadIds) };
   if (s.lobby.captain.heroId && deadIds.includes(s.lobby.captain.heroId)) {
     s = addLog({ ...s, lobby: { ...s.lobby, captain: { heroId: null, proven: false, wins: 0 } } }, 'O Capitão de Campo caiu. O posto está vago.', 'danger', now);
   }

@@ -249,6 +249,12 @@ export class DungeonRenderer {
           this.banner = { text: 'O TETO ESTÁ CEDENDO', sub: 'Voltem à saída em 30 segundos!', color: '#f97316', t: 0 };
           this.addTrauma(1);
           break;
+        case 'flank':
+          this.banner = e.won
+            ? { text: e.kind === 'flanco' ? 'FLANCO SEGURO' : 'SUPRIMENTOS ENTREGUES', sub: e.kind === 'flanco' ? 'O grupo ganha 10% de ATQ' : 'O grupo recupera 25% da vida', color: '#7dd3fc', t: 0 }
+            : { text: 'O FLANCO CAIU', sub: 'Reforços inimigos chegando!', color: '#ef4444', t: 0 };
+          if (!e.won) this.addTrauma(0.6);
+          break;
         case 'rockfall':
           this.addTrauma(0.3);
           this.particles.emit(e.x, e.y - 60, 8, ['#a8a29e', '#78716c', '#57534e'], { speed: 26, life: 0.7, angle: Math.PI / 2, spread: 0.5, gravity: 220, size: 2 });

@@ -1,3 +1,4 @@
+import { SquadButtons } from '../heroes/SquadButtons';
 import { useMemo, useState } from 'react';
 import { DIFFICULTIES } from '../../data/difficulty';
 import { BIOME_NAME, OPERATIONS, operationById } from '../../data/operations';
@@ -121,6 +122,7 @@ export function OperationsPanel() {
           <ItemChips bag={scaleBag(t.rewards.items, reward)} />
           <span className="chip py-1 text-cyan-300">XP {Math.round(t.rewards.xp * reward)}</span>
         </div>
+        {!t.solo && <div className="mt-3"><SquadButtons max={t.maxHeroes} can={(id) => heroes.some((x) => x.h.id === id && !x.error)} onPick={(ids) => { setConfirm(false); setPicked((lead ? [lead, ...ids.filter((x) => x !== lead)] : ids).slice(0, t.maxHeroes)); }} /></div>}
         <div className="mt-3 grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
           {heroes.map(({ h, error: why }) => {
             const sel = ids.includes(h.id);

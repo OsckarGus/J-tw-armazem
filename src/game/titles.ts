@@ -1,3 +1,4 @@
+import { expeditionIds } from './availability';
 import type { GameState, Hero, Rewards, TitleBook } from '../types';
 import { HERO_TITLES, MASTER_TITLES, masterTitleMod, type HeroTitleId, type MasterTitleId } from '../data/titles';
 import { longestGreenRun } from './discipline';
@@ -71,7 +72,7 @@ export function equipMasterTitle(state: GameState, id: MasterTitleId | null): Ga
 
 export function equipHeroTitle(state: GameState, heroId: string, id: HeroTitleId | null): GameState {
   const h = state.heroes.find((x) => x.id === heroId);
-  if (!h?.alive || !h.titles || state.expedition?.heroIds.includes(heroId) || (id && !has(h.titles, id))) return state;
+  if (!h?.alive || !h.titles || expeditionIds(state).includes(heroId) || (id && !has(h.titles, id))) return state;
   const worn = { ...h, titles: { ...h.titles, equipped: id } };
   return { ...state, heroes: state.heroes.map((x) => (x.id === heroId ? { ...worn, sanity: clamp(worn.sanity, 0, sanityMax(worn)) } : x)) };
 }

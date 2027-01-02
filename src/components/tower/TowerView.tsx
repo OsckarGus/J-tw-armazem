@@ -1,3 +1,6 @@
+import { FlankPanel } from './FlankPanel';
+import { SquadButtons } from '../heroes/SquadButtons';
+import { flankError, flankKind } from '../../game/flank';
 import { InfinitePanel } from './InfinitePanel';
 import { infiniteOpen } from '../../game/infinite';
 import { BET_FLOOR } from '../../data/bets';
@@ -43,6 +46,8 @@ export function TowerView() {
   const { unlocked, bestCleared } = state.tower;
   const [floor, setFloor] = useState(Math.min(unlocked, bestCleared + 1));
   const [party, setParty] = useState<string[]>([]);
+  const [split, setSplit] = useState(false);
+  const [flank, setFlank] = useState<string[]>([]);
   const [draft, setDraft] = useState<BattlePlan>({ ...state.lastOrders, formation: state.lastFormation });
 
   const alive = useMemo(() => state.heroes.filter((h) => h.alive).sort((a, b) => power(b) - power(a)), [state.heroes]);
@@ -59,6 +64,12 @@ export function TowerView() {
   const weak = !guided && isWeakParty(partyHeroes, floor, state.settings.difficulty);
   const scared = guided ? [] : partyHeroes.filter((h) => panicReason(h, weak));
   const forecast = useForecast(partyHeroes, floor, { ...battleOptionsFor(state, party, tacticFor(state, floor, party), plan), ...(guided ? {} : forecastPanic(state, party, floor)), ...(mode ? { mode } : {}), ...(mode === 'investigacao' ? { ambush: true } : {}), ...(intel ? { intel: INTEL[intel] } : {}) });
+
+  const canSplit = !guided && !!flankKind(floor);
+  // quem entrou no grupo principal sai do segundo
+  const second = flank.filter((id) => !party.includes(id));
+  const flankIds = canSplit && split ? second : undefined;
+  const blocked = flankIds ? flankError(state, floor, party, flankIds) : null;
 
   const toggle = (id: string) =>
     setParty((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < MAX_PARTY ? [...p, id] : p));
@@ -77,8 +88,10 @@ export function TowerView() {
   }, [onGrid, dispatch]);
 
   const start = () => {
-    dispatch({ type: 'START_EXPEDITION', floor, heroIds: party, plan });
+    dispatch({ type: 'START_EXPEDITION', floor, heroIds: party, plan, ...(flankIds ? { flankIds } : {}) });
     setParty([]);
+    setFlank([]);
+    setSplit(false);
   };
 
   return (
@@ -177,17 +190,19 @@ export function TowerView() {
         <div className="panel p-3">
           <div className="mb-2 flex items-center justify-between">
             <div className="label">Grupo ({party.length}/{MAX_PARTY})</div>
-            <button data-tutorial="start-expedition" className="btn btn-primary" disabled={!party.length || !!state.expedition} onClick={start}>
+            <button data-tutorial="start-expedition" className="btn btn-primary" disabled={!party.length || !!state.expedition || !!blocked} title={blocked ?? undefined} onClick={start}>
               <Icon name="rook" size={12} /> Iniciar expedição
             </button>
           </div>
+          <div className="mb-2"><SquadButtons can={(id) => alive.some((h) => h.id === id && !canJoin(h, state))} onPick={setParty} /></div>
           {alive.length === 0 && <p className="text-sm text-slate-500">Nenhum herói vivo. Invoque heróis no Altar.</p>}
           {partyHeroes.length > 0 && <div data-tutorial="formation-grid" className="mb-3"><FormationGrid heroes={partyHeroes} plan={draft} onChange={setDraft} onRemove={toggle} /></div>}
           <div data-tutorial={partyHeroes.length ? undefined : 'formation-grid'}><PartyPicker heroes={alive} party={party} onToggle={toggle} /></div>
           <p className="mt-2 text-[11px] text-slate-500">Requisitos: vivo, livre (sem tarefa) e energia ≥ {MIN_ENERGY}.</p>
         </div>
+        {canSplit && <FlankPanel floor={floor} main={party} ids={second} open={split} onOpen={setSplit} onChange={setFlank} />}
         {isBossFloor(floor) && <TacticPanel floor={floor} heroes={partyHeroes} onRestore={(f, ids) => { setFloor(f); setParty(ids.filter((id) => alive.some((h) => h.id === id && !canJoin(h, state)))); }} />}
-        <DungeonsPanel heroes={alive} party={party} plan={plan} onToggle={toggle} />
+        <DungeonsPanel heroes={alive} party={party} plan={plan} onToggle={toggle} onPick={setParty} />
         <OperationsPanel />
       </section>
     </div>

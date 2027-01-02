@@ -3,8 +3,11 @@ import type { BuildingId, GameState, Hero } from '../types';
 /** Onde o herói está quando não está na ilha. */
 export type AwayReason = 'torre' | 'operacao';
 
+/** Todos os que estão na Torre agora: o grupo principal e o do flanco. */
+export const expeditionIds = (state: Pick<GameState, 'expedition'>): string[] => [...(state.expedition?.heroIds ?? []), ...(state.expedition?.flank?.heroIds ?? [])];
+
 export function awayReason(state: GameState, heroId: string): AwayReason | null {
-  if (state.expedition?.heroIds.includes(heroId)) return 'torre';
+  if (expeditionIds(state).includes(heroId)) return 'torre';
   if (state.operations.active.some((o) => o.heroIds.includes(heroId))) return 'operacao';
   return null;
 }

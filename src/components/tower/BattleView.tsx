@@ -1,3 +1,4 @@
+import { SQUAD_INFO, SQUAD_NUMBERS, squadIds } from '../../game/squads';
 import { BETS, type BetId } from '../../data/bets';
 import { useEffect, useRef, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
@@ -48,6 +49,7 @@ export function BattleView() {
   const [confirmFlee, setConfirmFlee] = useState(false);
   const [trapped, setTrapped] = useState(!!exp.ambush);
   const [bets, setBets] = useState<BetId[]>([]);
+  const [front, setFront] = useState<'victory' | 'defeat' | null>(null);
   const [orderCd, setOrderCd] = useState(0);
   /** Escolhendo quem a ordem Proteger vai cobrir. */
   const [choosing, setChoosing] = useState(false);
@@ -113,6 +115,7 @@ export function BattleView() {
         setOrderCd(eng.orderCd);
         setTrapped(eng.trapped);
         setBets(eng.bets);
+        setFront(eng.flankState);
       }
       if (eng.done) {
         endT += real;
@@ -165,6 +168,9 @@ export function BattleView() {
   const done = phase === 'victory' || phase === 'defeat' || phase === 'fled';
 
   const ranked = !exp.dungeon && !exp.trial && !exp.redPortal;
+  // o nome do esquadrão só aparece se o segundo grupo inteiro vier dele
+  const sameSquad = exp.flank && SQUAD_NUMBERS.find((n) => exp.flank!.heroIds.every((id) => squadIds(state, n).includes(id)));
+  const flankSquad = sameSquad ? SQUAD_INFO[sameSquad].name : '2º grupo';
   const kind = KIND_INFO[exp.ambush ? 'investigacao' : floorKind(exp.floor)];
   const fate = exp.redPortal ? 'Sem volta, mas sem morte permanente' : exp.dungeon ? 'Sem morte permanente' : exp.guided ? 'Primeira subida: a Isel protege' : 'Morte permanente ativa';
   const orders = (Object.keys(ORDERS) as OrderKind[]).filter((k) => (k === 'rally' ? scared.current.length > 0 : k !== 'protect' || exp.heroIds.length > 1));
@@ -229,6 +235,13 @@ export function BattleView() {
 
         <div className="relative flex min-w-0 flex-1 items-center justify-center p-1 sm:p-2">
           <canvas ref={canvasRef} width={ARENA_W * arenaScale(state.settings.graphics)} height={ARENA_H * arenaScale(state.settings.graphics)} className="pixel max-h-full w-full max-w-[1100px] object-contain" style={{ aspectRatio: `${ARENA_W}/${ARENA_H}` }} />
+
+          {exp.flank && (
+            <p role="status" className={`absolute bottom-2 left-2 max-w-[45%] border-l-4 bg-black/75 px-2 py-1 text-xs sm:bottom-4 sm:left-4 ${front === 'defeat' ? 'border-red-500 text-red-200' : front ? 'border-sky-400 text-sky-200' : 'border-slate-400 text-slate-200'}`}>
+              <b>{exp.flank.kind === 'flanco' ? 'Flanco' : 'Suprimentos'} · {flankSquad}:</b>{' '}
+              {front === 'defeat' ? (exp.flank.kind === 'flanco' ? 'o flanco caiu' : 'o comboio caiu') : front ? (exp.flank.kind === 'flanco' ? 'flanco seguro' : 'entregues') : exp.flank.kind === 'flanco' ? 'segurando…' : 'a caminho…'}
+            </p>
+          )}
 
           {/* avisos do Sistema, por cima da arena */}
           <div className="pointer-events-none absolute inset-x-2 top-2 flex flex-col items-center gap-2">

@@ -1,3 +1,4 @@
+import { SquadsView } from './SquadsView';
 import { useMemo, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
 import { useUI } from '../../store/UIContext';
@@ -20,6 +21,7 @@ export function HeroList() {
   const { openHero, setTab } = useUI();
   const [sort, setSort] = useState<Sort>('rarity');
   const [chamber, setChamber] = useState<'promocao' | 'sintese' | null>(null);
+  const [view, setView] = useState<'lista' | 'esquadroes'>('lista');
   const ready = state.heroes.filter(readyToPromote).length;
 
   const heroes = useMemo(() => {
@@ -41,8 +43,18 @@ export function HeroList() {
     );
   }
 
+  const tabs = (
+    <div className="mb-3 flex gap-1.5">
+      {(['lista', 'esquadroes'] as const).map((v) => (
+        <button key={v} aria-pressed={view === v} onClick={() => setView(v)} className={`btn min-h-10 ${view === v ? 'border-cyan-500 text-cyan-300' : 'text-slate-400'}`}>{v === 'lista' ? 'Heróis' : 'Esquadrões'}</button>
+      ))}
+    </div>
+  );
+  if (view === 'esquadroes') return <div>{tabs}<SquadsView heroes={heroes} /></div>;
+
   return (
     <div>
+      {tabs}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-bold">Heróis <span className="font-mono text-sm text-slate-500">({heroes.length})</span></h1>
         <div className="flex flex-wrap gap-1">

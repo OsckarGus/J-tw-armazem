@@ -63,6 +63,7 @@ const ACTIONS: { [K in Action['type']]: Extract<Action & { type: K }, { type: K 
   EVOLVE_BUILDING: [{ type: 'EVOLVE_BUILDING', building: 'maze', strikes: [] }], BREW: [{ type: 'BREW', id: 'elixir_sanidade', strikes: [] }], CANCEL_BREW: [{ type: 'CANCEL_BREW' }], SERVE_BANQUET: [{ type: 'SERVE_BANQUET' }], PREPARE_BANQUET: [{ type: 'PREPARE_BANQUET', strikes: [] }],
   CARPENTRY_START: [{ type: 'CARPENTRY_START', recipeId: 'x', forHeroId: on, strikes: [] }], CARPENTRY_CANCEL: [{ type: 'CARPENTRY_CANCEL' }], MANUAL_CANCEL: [{ type: 'MANUAL_CANCEL' }], MANUAL_START: [{ type: 'MANUAL_START', boss: 'vane' }], MAZE_SESSION: [{ type: 'MAZE_SESSION', strikes: [] }],
   DECOMPOSE: [{ type: 'DECOMPOSE', heroId: on }], CRAFT_PROMOTION_STONE: [{ type: 'CRAFT_PROMOTION_STONE' }], RECALL: [{ type: 'RECALL', heroId: on }], JUDGE: (['perdoar', 'rebaixar', 'banir', 'executar'] as const).map((verdict) => ({ type: 'JUDGE', verdict })),
+  MOVE_SQUAD: [{ type: 'MOVE_SQUAD', heroId: on, to: 2 }, { type: 'MOVE_SQUAD', heroId: on, to: null }],
   TOGGLE_SQUAD: [{ type: 'TOGGLE_SQUAD', heroId: on }], DUEL: [{ type: 'DUEL', a: on, b: 'h0' }], DELIVER_REQUEST: [{ type: 'DELIVER_REQUEST', id: 'x' }], BUY_OFFER: [{ type: 'BUY_OFFER', id: 'racoes' }], BRIBE_FAIRY: [{ type: 'BRIBE_FAIRY', revealId: on }],
   TUTORIAL: (['next', 'skip', 'replay', 'grid'] as const).map((step) => ({ type: 'TUTORIAL', step })), RESET: [{ type: 'RESET' }],
 };

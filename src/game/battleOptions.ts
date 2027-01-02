@@ -23,7 +23,7 @@ export const forecastPanic = (state: GameState, heroIds: string[], floor: number
 /** Mesmas regras na batalha ao vivo, na previsão e na resolução offline. */
 export function battleOptionsFor(state: GameState, heroIds: string[], tactic: TacticResult | undefined = state.expedition?.tactic, plan: BattlePlan | undefined = state.expedition?.plan): BattleOptions {
   const party = state.heroes.filter((h) => heroIds.includes(h.id));
-  const { dungeon, trial, floor, redPortal, ambush, intel } = state.expedition ?? {};
+  const { dungeon, trial, floor, redPortal, ambush, intel, flank } = state.expedition ?? {};
   const mode = floor && !dungeon && !trial ? floorMode(floor) : undefined;
   const bet = state.expedition && expeditionBet(state.expedition);
   const contender = trial && party[0];
@@ -44,6 +44,7 @@ export function battleOptionsFor(state: GameState, heroIds: string[], tactic: Ta
     ...(mode ? { mode } : {}),
     ...(contender ? { config: trialConfig(contender) } : {}),
     ...(ambush ? { ambush: true } : {}),
+    ...(flank ? { flank: { kind: flank.kind, outcome: flank.result.phase === 'victory' ? 'victory' as const : 'defeat' as const, at: flank.result.time } } : {}),
     ...(bet ? { bet } : {}),
     ...(Object.keys(state.bestiary.manuals).length ? { bestiary: state.bestiary.manuals } : {}),
     ...(intel ? { intel: INTEL[intel] } : {}),
