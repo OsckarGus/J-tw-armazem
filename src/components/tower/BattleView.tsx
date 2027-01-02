@@ -7,7 +7,7 @@ import { battleTitle } from '../../game/promotionTrial';
 import { calmText, expeditionPanic } from '../../game/panic';
 import { PanicLines } from './PanicLines';
 import { battleOptionsFor } from '../../game/battleOptions';
-import { ARENA_H, ARENA_SCALE, ARENA_W, DungeonRenderer } from '../../render/dungeon';
+import { ARENA_H, ARENA_W, DungeonRenderer, arenaScale } from '../../render/dungeon';
 import { RARITY_INFO } from '../../data/heroData';
 import { HeroAvatar } from '../heroes/HeroAvatar';
 import { gearOf } from '../../render/heroSprite';
@@ -161,7 +161,7 @@ export function BattleView() {
       </div>
 
       <div className="flex min-h-0 flex-1 items-center justify-center p-2">
-        <canvas ref={canvasRef} width={ARENA_W * ARENA_SCALE} height={ARENA_H * ARENA_SCALE} className="pixel max-h-full w-full max-w-[1100px] rounded-lg border border-ink-700 object-contain" style={{ aspectRatio: `${ARENA_W}/${ARENA_H}` }} />
+        <canvas ref={canvasRef} width={ARENA_W * arenaScale(state.settings.graphics)} height={ARENA_H * arenaScale(state.settings.graphics)} className="pixel max-h-full w-full max-w-[1100px] rounded-lg border border-ink-700 object-contain" style={{ aspectRatio: `${ARENA_W}/${ARENA_H}` }} />
       </div>
 
       {notice && (

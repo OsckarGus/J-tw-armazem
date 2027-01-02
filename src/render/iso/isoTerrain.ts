@@ -67,7 +67,7 @@ export function getIsoTerrain(quality: GraphicsQuality): HTMLCanvasElement {
   const done = cache.get(quality);
   if (done) return done;
   const { H, K } = surface();
-  const rich = quality === 'alto';
+  const rich = quality !== 'baixo';
   const pix = new Pix(ISO_CANVAS.w * RES, ISO_CANVAS.h * RES);
   const idx = (x: number, y: number) => {
     const ix = Math.floor(x);

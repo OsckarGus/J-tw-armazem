@@ -11,7 +11,7 @@ export interface Light {
   flicker?: number;
 }
 
-export type GraphicsQuality = 'alto' | 'baixo';
+export type GraphicsQuality = 'ultra' | 'alto' | 'baixo';
 
 /** O sistema pede menos movimento: sem tremor de tela. */
 export const prefersReducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

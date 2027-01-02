@@ -1,3 +1,4 @@
+import { QUALITY } from './hd2d/quality';
 import type { GiftItem, Hero, Operation } from '../types';
 import { CHAPTER_MONSTERS } from '../data/monsters';
 import { HOME_WORLDS } from '../data/memories';
@@ -254,8 +255,8 @@ export class OperationScene {
     this.biome = t.biome;
     this.color = t.home ? HOME_WORLDS[t.home].color : '';
     this.layers = layersOf(this.biome, this.color);
-    this.lights = quality === 'alto' ? new LightLayer(SCENE_W, SCENE_H) : null;
-    this.particles.density = quality === 'alto' ? 1 : 0.5;
+    this.lights = quality !== 'baixo' ? new LightLayer(SCENE_W, SCENE_H) : null;
+    this.particles.density = QUALITY[quality].particles;
   }
 
   /** Presente do Mestre chegando: caixote de paraquedas, frasco no alvo ou pergaminho que se abre. */

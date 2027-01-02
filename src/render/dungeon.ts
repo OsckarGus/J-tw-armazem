@@ -2,11 +2,16 @@ import { BETS } from '../data/bets';
 import { drawIcon, type IconName } from './icons';
 import type { HeroClass } from '../types';
 import { EXTRACTION, type BattleEngine, type BattleEvent, type Unit } from '../game/battle/engine';
-import { FOOT, HEROIC_SCALE, attackFrame, castFrame, drawWeaponQuality, gearOf, heroSprite, silhouette, trailColor, type Anim } from './heroSprite';
+import { FOOT, attackFrame, castFrame, drawWeaponQuality, gearOf, heroSprite, silhouette, trailColor, type Anim } from './heroSprite';
 import { drawAura } from './aura';
 import { monsterAttackFrame, monsterSprite } from './monsterSprite';
 import { Particles } from './particles';
-import { ARENA_H, ARENA_W, BiomeScenery } from './biomes';
+import { ARENA_H, ARENA_W } from './biomes';
+import { HdScenery } from './hd2d/scenery';
+import { HeavyBlow, Shake, Slashes } from './hd2d/fx';
+import { castsFor, drawCast } from './hd2d/light';
+import { QUALITY, type QualitySpec } from './hd2d/quality';
+import { project, type Spot } from './hd2d/scene';
 import { ALL_CHAPTERS } from '../game/towerLore';
 import { shade } from './palette';
 import { artifactSprite, exitSprite, barricadeSprite, survivorSprite } from './floorModeProps';
@@ -15,10 +20,10 @@ import { ELEMENT_FX, elementOf, type Element } from './elements';
 import { LightLayer, prefersReducedMotion, type GraphicsQuality } from './lighting';
 
 export { ARENA_W, ARENA_H };
-/** O canvas tem o triplo da resolução lógica: heróis 32×48 em escala real 2 e chefes 48×48 em escala 3. */
-export const ARENA_SCALE = 3;
+/** Pixels reais por pixel lógico. Com 4 (Ultra e Alto), heróis em escala real 3 e chefes em 4; com 3 (Baixo), 2 e 3. */
+export const arenaScale = (q: GraphicsQuality) => QUALITY[q].scale;
 /** Altura lógica de cada tipo de unidade, para barras, miras e textos. */
-const tall = (u: Unit) => (u.boss ? 48 : u.hero || u.echo || u.ally ? 32 : 22);
+const tall = (u: Unit) => (u.boss ? 48 : u.hero || u.echo || u.ally ? 35 : 25);
 /** Ponta da arma no frame do golpe (px do sprite, a partir do pé). */
 const TIP: Record<HeroClass, [number, number]> = { guerreiro: [16, -20], assassino: [16, -20], mago: [15, -22], escudeiro: [16, -18], arqueiro: [12, -21] };
 
@@ -58,15 +63,24 @@ function makeVignette(edge: number): HTMLCanvasElement {
 
 /** Desenha a arena e transforma eventos do motor em efeitos visuais. */
 export class DungeonRenderer {
-  private scenery: BiomeScenery;
+  private scenery: HdScenery;
+  private spec: QualitySpec;
+  /** Escala lógica dos sprites 32×48: o pixel do sprite cai sempre em pixels reais inteiros. */
+  private unitScale: number;
+  private slashes = new Slashes();
+  private heavy = new HeavyBlow();
+  /** Último `attackT` de cada herói: o arco do golpe nasce no quadro do impacto. */
+  private swings = new Map<string, number>();
+  /** Há quanto tempo cada inimigo está em cena (entra surgindo da neblina). */
+  private seen = new Map<string, number>();
+  private stepT = 0;
   private accent: string;
   private particles = new Particles();
   private floaters: Floater[] = [];
   private rings: Ring[] = [];
   private casts: { unit: Unit; name: string; color: string; t: number }[] = [];
   private banner: { text: string; sub: string; color: string; t: number } | null = null;
-  /** Tremor acumulado (0 a 1); o deslocamento cresce com o quadrado. */
-  private trauma = 0;
+  private shake: Shake;
   /** Distância voada desde a última partícula do rastro, por projétil. */
   private trails = new WeakMap<object, number>();
   private redFlash = 0;
@@ -84,10 +98,13 @@ export class DungeonRenderer {
 
   constructor(private eng: BattleEngine, quality: GraphicsQuality = 'alto', private title?: string, private trial = false, private red = false) {
     const ch = ALL_CHAPTERS[eng.cfg.chapter];
-    this.scenery = new BiomeScenery(ch.biome, quality);
-    this.lights = quality === 'alto' ? new LightLayer(ARENA_W, ARENA_H) : null;
-    this.vignette = makeVignette(quality === 'alto' ? 0.35 : 0.6);
-    this.particles.density = quality === 'alto' ? 1 : 0.5;
+    this.spec = QUALITY[quality];
+    this.unitScale = (this.spec.scale - 1) / this.spec.scale;
+    this.scenery = new HdScenery(ch.biome, quality);
+    this.lights = this.spec.liveLight ? new LightLayer(ARENA_W, ARENA_H) : null;
+    this.vignette = makeVignette(this.spec.liveLight ? 0.35 : 0.6);
+    this.particles.density = this.spec.particles;
+    this.shake = new Shake(this.calm, this.spec.liveLight ? 6 : 3);
     this.accent = this.scenery.def.accent;
     this.banner = { text: title?.toUpperCase() ?? `ANDAR ${eng.cfg.floor}`, sub: red ? 'O chefe espera no fim' : ch.title, color: red ? '#ef4444' : this.accent, t: 0 };
     if (eng.bets.length) this.betBanner();
@@ -100,7 +117,24 @@ export class DungeonRenderer {
   }
 
   private addTrauma(v: number) {
-    this.trauma = Math.min(1, this.trauma + v);
+    this.shake.add(v);
+  }
+
+  /** Pé da unidade na tela. */
+  private spot(u: Pick<Unit, 'x' | 'y'>): Spot {
+    return project(u.x, u.y, this.eng.camX);
+  }
+
+  /** Ponto solto do motor (dano, explosão) preso à unidade mais próxima, em coordenadas de tela + câmera. */
+  private pin(x: number, y: number) {
+    let gy = y;
+    let best = 46;
+    for (const u of this.eng.units) {
+      const d = Math.abs(u.x - x) + Math.abs(u.y - y) * 0.3;
+      if (d < best && u.y >= y - 4) [best, gy] = [d, u.y];
+    }
+    const p = project(x, gy, this.eng.camX);
+    return { x: p.x + this.eng.camX, y: p.y + (y - gy) * 1.1 };
   }
 
   /** Partículas no comportamento do elemento; `n` pontos espalhados em `spreadX`. */
@@ -123,18 +157,20 @@ export class DungeonRenderer {
     // lanterna do grupo: a ação nunca fica no breu
     const alive = this.eng.heroes.filter((h) => !h.dead);
     if (alive.length) {
-      const cx = alive.reduce((s, h) => s + h.x, 0) / alive.length - cam;
+      const cx = alive.reduce((s, h) => s + this.spot(h).x, 0) / alive.length;
       L.add({ x: cx + 24, y: 134, r: 110, color: '#000000', intensity: 0.5 }, this.t);
     }
+    this.scenery.beams(L, this.t);
     for (const u of this.eng.units) {
       if (u.dead) continue;
+      const at = this.spot(u);
       const casting = u.castT > 0;
       const r = casting ? 38 : u.boss ? 40 : 24;
-      L.add({ x: u.x - cam, y: u.y - tall(u) * 0.45, r, color: u.boss ? torch : '#000000', intensity: casting ? 0.8 : 0.55 }, this.t);
+      L.add({ x: at.x, y: at.y - tall(u) * 0.45, r, color: u.boss ? torch : '#000000', intensity: casting ? 0.8 : 0.55 }, this.t);
     }
     const glows = { lendaria: '#fde047', mitica: '#f0abfc' } as Record<string, string | undefined>;
-    for (const h of alive) if (glows[h.hero?.equipment.weapon.quality ?? '']) L.add({ x: h.x + 6 - cam, y: h.y - 10, r: 24, color: glows[h.hero!.equipment.weapon.quality!]!, intensity: 0.6, flicker: 0.06 }, this.t);
-    for (const p of this.eng.projectiles) if (p.magic) L.add({ x: p.x - cam, y: p.y, r: 20, color: p.color, intensity: 0.9 }, this.t);
+    for (const h of alive) if (glows[h.hero?.equipment.weapon.quality ?? '']) L.add({ x: this.spot(h).x + 6, y: this.spot(h).y - 10, r: 24, color: glows[h.hero!.equipment.weapon.quality!]!, intensity: 0.6, flicker: 0.06 }, this.t);
+    for (const p of this.eng.projectiles) if (p.magic) L.add({ ...this.flight(p), r: 20, color: p.color, intensity: 0.9 }, this.t);
     for (const f of this.flashes) {
       f.t += dt;
       const k = Math.max(0, 1 - f.t / f.dur);
@@ -145,13 +181,21 @@ export class DungeonRenderer {
   }
 
   private consume(events: BattleEvent[]) {
-    for (const e of events) {
+    for (const raw of events) {
+      // daqui em diante os pontos do evento já são da tela (mais a câmera)
+      const e = 'x' in raw ? { ...raw, ...this.pin(raw.x, raw.y) } : raw;
+      const at = 'unit' in e ? this.pin(e.unit.x, e.unit.y) : { x: 0, y: 0 };
       switch (e.type) {
         case 'damage':
           this.floaters.push({ x: e.x, y: e.y, text: e.crit ? `${e.amount}!` : String(e.amount), color: e.side === 'hero' ? '#f87171' : e.crit ? '#fde047' : '#f8fafc', t: 0, big: e.crit });
           this.particles.emit(e.x, e.y + 6, e.crit ? 8 : 3, e.side === 'hero' ? ['#ef4444', '#b91c1c'] : ['#ffffff', '#fde68a'], { speed: 40, life: 0.35 });
+          if (this.heavy.hit(e.amount) && !e.crit) {
+            this.addTrauma(0.3);
+            this.particles.emit(e.x, e.y + 8, 6, ['#fff7ed', '#fdba74'], { speed: 70, life: 0.3 });
+          }
           if (e.crit) {
-            this.addTrauma(0.15);
+            this.addTrauma(0.35);
+            this.slashes.add(e.x, e.y + 6, e.side === 'hero' ? -1 : 1, 22, e.side === 'hero' ? '#f87171' : '#fde047');
             this.flash(e.x, e.y + 8, 30, '#fde047', 0.22);
           }
           break;
@@ -170,29 +214,29 @@ export class DungeonRenderer {
           break;
         case 'cast':
           this.casts.push({ unit: e.unit, name: e.skill.name, color: e.skill.color, t: 0 });
-          this.flash(e.unit.x, e.unit.y - 12, 36, e.skill.color, 0.45);
-          this.particles.emit(e.unit.x, e.unit.y - 10, 10, [e.skill.color, '#ffffff'], { speed: 30, life: 0.5 });
+          this.flash(at.x, at.y - 12, 36, e.skill.color, 0.45);
+          this.particles.emit(at.x, at.y - 10, 10, [e.skill.color, '#ffffff'], { speed: 30, life: 0.5 });
           break;
         case 'death':
           if (e.unit.side === 'hero') {
             this.redFlash = 1;
             this.addTrauma(0.6);
             this.banner = { text: e.unit.name.toUpperCase(), sub: 'caiu em combate', color: '#ef4444', t: 0 };
-            this.particles.emit(e.unit.x, e.unit.y - 10, 40, ['#ffffff', '#e5e7eb', '#ef4444'], { speed: 70, life: 1 });
+            this.particles.emit(at.x, at.y - 10, 40, ['#ffffff', '#e5e7eb', '#ef4444'], { speed: 70, life: 1 });
           } else {
-            this.particles.emit(e.unit.x, e.unit.y - 8, e.unit.boss ? 70 : 16, [shade(this.accent, 0.3), '#ffffff', '#6b7280'], { speed: e.unit.boss ? 110 : 50, life: 0.7 });
+            this.particles.emit(at.x, at.y - 8, e.unit.boss ? 70 : 16, [shade(this.accent, 0.3), '#ffffff', '#6b7280'], { speed: e.unit.boss ? 110 : 50, life: 0.7 });
             if (e.unit.boss) this.addTrauma(0.8);
           }
           break;
         case 'bossSkill':
           this.casts.push({ unit: e.unit, name: e.name, color: e.color, t: 0 });
           this.addTrauma(0.4);
-          this.flash(e.unit.x, e.unit.y - 20, 60, e.color, 0.6);
-          this.particles.emit(e.unit.x, e.unit.y - 20, 18, [e.color, '#ffffff'], { speed: 50, life: 0.6 });
+          this.flash(at.x, at.y - 20, 60, e.color, 0.6);
+          this.particles.emit(at.x, at.y - 20, 18, [e.color, '#ffffff'], { speed: 50, life: 0.6 });
           break;
         case 'hesitate':
           this.casts.push({ unit: e.unit, name: 'Não consigo!', color: '#c4b5fd', t: 0 });
-          this.particles.emit(e.unit.x, e.unit.y - 30, 5, ['#c4b5fd', '#ffffff'], { speed: 18, life: 0.6 });
+          this.particles.emit(at.x, at.y - 30, 5, ['#c4b5fd', '#ffffff'], { speed: 18, life: 0.6 });
           break;
         case 'artifact':
           this.banner = { text: 'O ARTEFATO', sub: 'Alguém precisa carregá-lo até a saída', color: '#22d3ee', t: 0 };
@@ -211,13 +255,13 @@ export class DungeonRenderer {
           this.goldFlash = 1;
           this.banner = { text: 'QUEBRA DE LIMITE', sub: e.skill ? `${e.unit.name} despertou ${e.skill.name}` : e.unit.name, color: '#fbbf24', t: 0 };
           this.addTrauma(0.7);
-          this.flash(e.unit.x, e.unit.y - 14, 130, '#fde047', 1.1);
-          this.rings.push({ x: e.unit.x, y: e.unit.y, r: 70, color: '#fde047', t: 0, element: elementOf('#fde047') });
-          this.particles.emit(e.unit.x, e.unit.y - 12, 70, ['#fde047', '#fffbeb', '#f59e0b'], { speed: 120, life: 1.1 });
+          this.flash(at.x, at.y - 14, 130, '#fde047', 1.1);
+          this.rings.push({ x: at.x, y: at.y, r: 70, color: '#fde047', t: 0, element: elementOf('#fde047') });
+          this.particles.emit(at.x, at.y - 12, 70, ['#fde047', '#fffbeb', '#f59e0b'], { speed: 120, life: 1.1 });
           break;
         case 'order':
           this.banner = { text: e.name.toUpperCase(), sub: 'Ordem do Mestre', color: '#fde047', t: 0 };
-          for (const h of this.eng.heroes) if (!h.dead) this.particles.emit(h.x, h.y - 10, 8, ['#fde047', '#ffffff'], { speed: 40, life: 0.5 });
+          for (const h of this.eng.heroes) if (!h.dead) this.particles.emit(this.pin(h.x, h.y).x, this.pin(h.x, h.y).y - 10, 8, ['#fde047', '#ffffff'], { speed: 40, life: 0.5 });
           break;
         case 'bet':
           this.betBanner();
@@ -227,7 +271,7 @@ export class DungeonRenderer {
           this.banner = { text: e.unit.monster === 'primeiro' ? 'O CONSELHO SE LEVANTA' : 'O SELO SE ROMPE', sub: e.unit.phase === 3 ? 'Última fase' : 'Segunda fase', color: '#ef4444', t: 0 };
           this.addTrauma(0.8);
           this.redFlash = 0.8;
-          this.particles.emit(e.unit.x, e.unit.y - 20, 80, ['#ef4444', '#fbbf24', '#ffffff'], { speed: 120, life: 1 });
+          this.particles.emit(at.x, at.y - 20, 80, ['#ef4444', '#fbbf24', '#ffffff'], { speed: 120, life: 1 });
           break;
         case 'wave':
           if (e.elite) {
@@ -255,21 +299,18 @@ export class DungeonRenderer {
     this.t += dt;
     this.consume(this.eng.drainEvents());
     this.particles.update(dt);
-    this.trauma = Math.max(0, this.trauma - dt * 1.5);
+    this.shake.update(dt);
+    this.slashes.update(dt);
+    this.scenery.marching(this.eng.phase === 'advance', dt);
+    this.footDust(dt);
     this.redFlash = Math.max(0, this.redFlash - dt * 1.2);
     this.goldFlash = Math.max(0, this.goldFlash - dt * 1.1);
     const cam = this.eng.camX;
 
     ctx.save();
-    ctx.setTransform(ARENA_SCALE, 0, 0, ARENA_SCALE, 0, 0);
+    ctx.setTransform(this.spec.scale, 0, 0, this.spec.scale, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    if (this.trauma > 0 && !this.calm) {
-      const amp = this.trauma * this.trauma * (this.lights ? 6 : 3);
-      // ruído suave: soma de senos sem período comum
-      const nx = Math.sin(this.t * 41) * 0.6 + Math.sin(this.t * 67 + 1.3) * 0.4;
-      const ny = Math.sin(this.t * 53 + 2.1) * 0.6 + Math.sin(this.t * 71 + 0.4) * 0.4;
-      ctx.translate(Math.round(nx * amp), Math.round(ny * amp));
-    }
+    ctx.translate(...this.shake.offset(this.t));
     ctx.fillStyle = '#05060a';
     ctx.fillRect(-6, -6, ARENA_W + 12, ARENA_H + 12);
 
@@ -277,7 +318,7 @@ export class DungeonRenderer {
     this.scenery.drawBack(ctx, cam, this.t);
 
     // lápides de quem caiu
-    for (const g of this.graves) this.drawGrave(ctx, g.x - cam, g.y);
+    for (const g of this.graves) this.drawGrave(ctx, this.spot(g).x, this.spot(g).y);
 
     // anéis de área
     for (const r of this.rings) {
@@ -309,22 +350,22 @@ export class DungeonRenderer {
     const { artifact } = this.eng;
     if (artifact) {
       const door = exitSprite();
-      ctx.drawImage(door, Math.round(EXTRACTION.exitX - cam) - 13, 74, door.width / 2, door.height / 2);
-      if (!artifact.carrier) this.drawArtifact(ctx, artifact.x - cam, artifact.y);
+      ctx.drawImage(door, Math.round(project(EXTRACTION.exitX, 108, cam).x) - 13, 70, door.width / 2, door.height / 2);
+      if (!artifact.carrier) this.drawArtifact(ctx, this.spot(artifact).x, this.spot(artifact).y);
     }
 
     // unidades ordenadas por y
     const units = [...this.eng.units].sort((a, b) => a.y - b.y);
-    for (const u of units) this.drawUnit(ctx, u, cam);
+    for (const u of units) this.drawUnit(ctx, u, dt);
     const holder = artifact?.carrier && units.find((u) => u.id === artifact.carrier && !u.dead);
-    if (holder) this.drawArtifact(ctx, holder.x - cam, holder.y - 32);
+    if (holder) this.drawArtifact(ctx, this.spot(holder).x, this.spot(holder).y - 35);
 
     // Ordens ativas: mira no alvo do foco e brilho azul na defesa
     if (this.eng.focusT > 0) {
       const f = this.eng.focusTarget();
       if (f) {
-        const fx = Math.round(f.x - cam);
-        const fy = Math.round(f.y - tall(f) - 6);
+        const fx = Math.round(this.spot(f).x);
+        const fy = Math.round(this.spot(f).y - tall(f) - 6);
         const pulse = Math.floor(this.t * 6) % 2;
         ctx.fillStyle = '#f97316';
         ctx.fillRect(fx - 4 - pulse, fy, 3, 1);
@@ -335,13 +376,14 @@ export class DungeonRenderer {
     }
     if (this.eng.defendT > 0) {
       ctx.fillStyle = `rgba(96,165,250,${0.12 + 0.06 * Math.sin(this.t * 8)})`;
-      for (const h of this.eng.heroes) if (!h.dead) ctx.fillRect(Math.round(h.x - cam) - 11, Math.round(h.y) - 33, 22, 34);
+      for (const h of this.eng.heroes) if (!h.dead) ctx.fillRect(Math.round(this.spot(h).x) - 12, Math.round(this.spot(h).y) - 36, 24, 37);
     }
 
     // projéteis
     for (const p of this.eng.projectiles) {
-      const x = Math.round(p.x - cam);
-      const y = Math.round(p.y);
+      const at = this.flight(p);
+      const x = Math.round(at.x);
+      const y = Math.round(at.y);
       ctx.fillStyle = p.color;
       if (p.magic) {
         ctx.fillRect(x - 1, y - 1, 3, 3);
@@ -352,8 +394,8 @@ export class DungeonRenderer {
         this.trails.set(p, flown % 14);
         if (flown >= 14) {
           const el = elementOf(p.color);
-          if (el) this.emitElement(el, p.x, p.y, 1);
-          else this.particles.emit(p.x, p.y, 1, p.color, { speed: 8, life: 0.25 });
+          if (el) this.emitElement(el, at.x + cam, at.y, 1);
+          else this.particles.emit(at.x + cam, at.y, 1, p.color, { speed: 8, life: 0.25 });
         }
       } else {
         ctx.fillRect(x - 4, y, 5, 1);
@@ -362,6 +404,7 @@ export class DungeonRenderer {
       }
     }
 
+    this.slashes.draw(ctx, cam);
     this.particles.draw(ctx, cam, 0);
     this.scenery.drawFront(ctx, cam, this.t);
     this.scenery.drawAmbient(ctx);
@@ -385,7 +428,7 @@ export class DungeonRenderer {
     }
 
     // daqui em diante é HUD: nada escurece
-    for (const u of units) this.drawUnitBar(ctx, u, cam);
+    for (const u of units) this.drawUnitBar(ctx, u);
 
     // números flutuantes
     ctx.textAlign = 'center';
@@ -408,7 +451,7 @@ export class DungeonRenderer {
       ctx.globalAlpha = Math.max(0, 1 - c.t / 0.9);
       ctx.font = '6px monospace';
       ctx.fillStyle = c.color;
-      ctx.fillText(c.name, Math.round(c.unit.x - cam), Math.round(c.unit.y - tall(c.unit) - 6 - c.t * 6));
+      ctx.fillText(c.name, Math.round(this.spot(c.unit).x), Math.round(this.spot(c.unit).y - tall(c.unit) - 6 - c.t * 6));
     }
     ctx.globalAlpha = 1;
     this.casts = this.casts.filter((c) => c.t < 0.9);
@@ -419,10 +462,13 @@ export class DungeonRenderer {
     ctx.restore();
   }
 
-  private drawUnit(ctx: CanvasRenderingContext2D, u: Unit, cam: number) {
-    const sx = Math.round(u.x - cam);
+  private drawUnit(ctx: CanvasRenderingContext2D, u: Unit, dt: number) {
+    const at = this.spot(u);
+    const sx = Math.round(at.x);
     if (sx < -60 || sx > ARENA_W + 60) return;
-    const sy = Math.round(u.y);
+    const sy = Math.round(at.y);
+    const age = (this.seen.get(u.id) ?? 0) + dt;
+    this.seen.set(u.id, age);
 
     if (u.dead) {
       if (u.side === 'enemy') {
@@ -435,9 +481,9 @@ export class DungeonRenderer {
     }
 
     // profundidade: sombra menor e tom mais escuro ao fundo; o sprite fica em escala inteira para não borrar
-    const scale = u.boss ? 1 : HEROIC_SCALE;
+    const scale = u.boss ? 1 : this.unitScale;
     const depth = depthScale(u.y);
-    this.drawShadow(ctx, sx, sy, Math.round((u.boss ? 38 : 20) * snapScale(depth)));
+    this.drawShadow(ctx, sx, sy, Math.round((u.boss ? 38 : 21) * snapScale(depth)));
     if (u.elite && !u.dead) this.drawEliteRing(ctx, sx, sy);
 
     let spr: HTMLCanvasElement;
@@ -462,6 +508,10 @@ export class DungeonRenderer {
     const w = spr.width;
     const h = spr.height;
 
+    if (!u.dead) {
+      const flip = (u.side === 'enemy') !== u.fleeing;
+      for (const c of castsFor(sx, sy, this.scenery.lights, this.spec.shadows)) drawCast(ctx, spr, sx, sy, c, scale, flip, u.boss ? 1 : FOOT);
+    }
     if (u.hero && !u.dead) drawAura(ctx, u.hero.rarity, sx, sy, this.t, 26);
     // aura de conjuração
     if (u.castT > 0 && !u.dead) {
@@ -489,6 +539,7 @@ export class DungeonRenderer {
     }
 
     ctx.save();
+    if (u.side === 'enemy' && !u.dead && age < 0.35) ctx.globalAlpha = age / 0.35;
     const lunge = u.attackT > 0 ? (u.side === 'hero' ? 4 : -3) : 0;
     ctx.translate(sx + lunge, sy);
     if (u.dead && u.side === 'hero') {
@@ -502,6 +553,7 @@ export class DungeonRenderer {
     if (u.hero && u.hurtT > 0) ctx.globalAlpha = 0.75;
     if (u.fleeing) ctx.scale(-1, 1);
     ctx.scale(scale, scale);
+    if (!u.dead) this.swing(u, sx, sy);
     if (u.attackT > 0 && !u.dead && (u.hero || u.echo)) this.drawTrail(ctx, u);
     const top = -h + (u.boss ? 1 : FOOT);
     ctx.drawImage(spr, -w / 2, top, w, h);
@@ -532,12 +584,13 @@ export class DungeonRenderer {
   }
 
   /** Barra de vida, desenhada depois da iluminação. */
-  private drawUnitBar(ctx: CanvasRenderingContext2D, u: Unit, cam: number) {
+  private drawUnitBar(ctx: CanvasRenderingContext2D, u: Unit) {
     if (u.dead || u.boss) return;
-    const sx = Math.round(u.x - cam);
+    const at = this.spot(u);
+    const sx = Math.round(at.x);
     if (sx < -60 || sx > ARENA_W + 60) return;
     const bw = u.hero || u.ally ? 18 : 16;
-    const by = Math.round(u.y - tall(u) - 4);
+    const by = Math.round(at.y - tall(u) - 4);
     ctx.fillStyle = '#0b0b12';
     ctx.fillRect(sx - bw / 2 - 1, by - 1, bw + 2, 4);
     ctx.fillStyle = '#3f1d1d';
@@ -548,6 +601,15 @@ export class DungeonRenderer {
     if (u.shield > 1) {
       ctx.fillStyle = '#bfdbfe';
       ctx.fillRect(sx - bw / 2, by - 1, Math.min(bw, Math.ceil(bw * (u.shield / u.maxHp))), 1);
+    }
+    // em Pânico: gotas de suor e um tremor roxo acima da cabeça
+    if (u.panic) {
+      const k = Math.floor(this.t * 8) % 2;
+      ctx.fillStyle = '#c084fc';
+      ctx.fillRect(sx - bw / 2 - 5 + k, by - 2, 2, 4);
+      ctx.fillRect(sx - bw / 2 - 5 + k, by + 3, 2, 1);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillRect(sx + bw / 2 + 2, by + 4 + k * 2, 1, 2);
     }
     // recuando em pânico: balão com três pontos
     if (u.hero && u.fleeing) {
@@ -561,6 +623,35 @@ export class DungeonRenderer {
       ctx.fillStyle = '#84cc16';
       ctx.fillRect(sx + bw / 2 + 2, by, 2, 2);
     }
+  }
+
+  /** Projétil na altura das mãos, na tela. */
+  private flight(p: { x: number; y: number }) {
+    const at = project(p.x, p.y + 6, this.eng.camX);
+    return { x: at.x, y: at.y - 14 };
+  }
+
+  /** Poeira nos pés de quem anda e brasas das tochas. */
+  private footDust(dt: number) {
+    const cam = this.eng.camX;
+    this.scenery.embers(dt, (x, y) => this.particles.emit(x + cam, y, 1, ['#fdba74', '#f97316'], { speed: 14, life: 1.1, angle: -Math.PI / 2, spread: 0.8 }));
+    if ((this.stepT += dt) < 0.16) return;
+    this.stepT = 0;
+    for (const u of this.eng.units) {
+      if (u.dead || u.walkT === (this.lastWalk.get(u.id) ?? 0)) continue;
+      const at = this.spot(u);
+      this.particles.emit(at.x + cam - (u.side === 'hero' ? 5 : -5), at.y, 2, ['#a8a29e', '#78716c'], { speed: 10, life: 0.5, angle: -Math.PI / 2, spread: 2 });
+    }
+  }
+
+  /** O arco nasce uma vez, no quadro em que a arma chega no alvo. */
+  private swing(u: Unit, sx: number, sy: number) {
+    const before = this.swings.get(u.id) ?? 0;
+    this.swings.set(u.id, u.attackT);
+    const cls = u.hero?.heroClass ?? u.echo?.heroClass;
+    if (!cls || cls === 'arqueiro' || cls === 'mago' || !(before > 0.19 || before === 0) || u.attackT <= 0 || u.attackT > 0.19) return;
+    const color = trailColor(cls, u.hero && gearOf(u.hero));
+    this.slashes.add(sx + this.eng.camX + (u.side === 'hero' ? 4 : -4), sy - 15, u.side === 'hero' ? 1 : -1, 20, color);
   }
 
   /** Sombra em elipse achatada, projetada para o lado oposto à luz de cenário mais próxima. */
@@ -596,31 +687,14 @@ export class DungeonRenderer {
   /** Rastro do golpe, já no espaço da unidade (x para a frente). Some conforme `attackT` acaba. */
   private drawTrail(ctx: CanvasRenderingContext2D, u: Unit) {
     const cls = u.hero?.heroClass ?? u.echo!.heroClass;
+    if (cls !== 'arqueiro' && cls !== 'mago') return;
     const k = Math.min(1, 1 - u.attackT / 0.25);
     const base = ctx.globalAlpha;
     ctx.fillStyle = trailColor(cls, u.hero && gearOf(u.hero));
-    if (cls === 'arqueiro' || cls === 'mago') {
-      // arco e cajado não cortam: risco do disparo saindo da ponta
-      for (let i = 0; i < 12; i++) {
-        ctx.globalAlpha = base * (1 - k) * (i / 12) * 0.8;
-        ctx.fillRect(TIP[cls][0] + i * 1.5, TIP[cls][1], 1.5, 1.5);
-      }
-    } else {
-      // arco de trás da cabeça até a ponta da arma no frame do golpe, e dali segue com o acompanhamento
-      const [tx, ty] = TIP[cls];
-      const [cx, cy, rx, ry] = [-3, ty - 1, tx + 3, 20];
-      const sweep = -2.3 + Math.min(1, k * 1.7) * 3.1;
-      const steps = 34;
-      for (let i = 0; i < steps; i++) {
-        const back = i / steps;
-        const a = sweep - back * 1.9;
-        if (a < -2.3) break;
-        const width = Math.max(1, Math.round(5 * (1 - back)));
-        for (let r = 0; r < width; r++) {
-          ctx.globalAlpha = base * (1 - back) * (1 - k * 0.5) * (r === 0 ? 1 : 0.7);
-          ctx.fillRect(Math.round(cx + Math.cos(a) * (rx - r)), Math.round(cy + Math.sin(a) * (ry - r)), 2, 2);
-        }
-      }
+    // arco e cajado não cortam: risco do disparo saindo da ponta (o corte dos outros é dos `Slashes`)
+    for (let i = 0; i < 12; i++) {
+      ctx.globalAlpha = base * (1 - k) * (i / 12) * 0.8;
+      ctx.fillRect(TIP[cls][0] + i * 1.5, TIP[cls][1], 1.5, 1.5);
     }
     ctx.globalAlpha = base;
   }

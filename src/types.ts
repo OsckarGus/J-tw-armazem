@@ -623,7 +623,7 @@ export interface GameState {
   forge: { job: ForgeJob | null; crafted: number };
   /** Afinidade entre pares de heróis (chave "idA|idB" ordenada), em minutos juntos. */
   bonds: Record<string, number>;
-  settings: { difficulty: Difficulty; graphics: 'alto' | 'baixo' };
+  settings: { difficulty: Difficulty; graphics: 'ultra' | 'alto' | 'baixo' };
   /** Último uso de cada poder do Mestre (para a recarga). */
   powers: { lastUsed: Partial<Record<PowerId, number>> };
   /** Última grade usada, para repetir (V7.0). */

@@ -1,3 +1,4 @@
+import { QUALITY } from '../hd2d/quality';
 import type { BuildingId, GameState, Hero, PowerId } from '../../types';
 import { RARITY_INFO } from '../../data/heroData';
 import { FOOT, HEROIC_SCALE, drawWeaponQuality, gearOf, heroSprite, type Anim } from '../heroSprite';
@@ -169,7 +170,7 @@ export class IslandScene {
 
   update(dt: number, state: GameState) {
     this.t += dt;
-    this.particles.density = state.settings.graphics === 'alto' ? 1 : 0.5;
+    this.particles.density = QUALITY[state.settings.graphics].particles;
     this.rainT += dt;
     // virou o dia com a ilha aberta: o clima acompanha
     if ((this.weatherT += dt) > 60) {
@@ -177,7 +178,7 @@ export class IslandScene {
       this.weather = weatherFor(dayKey());
       this.boat = boatIsIn(dayKey());
     }
-    this.fx.low = state.settings.graphics !== 'alto';
+    this.fx.low = state.settings.graphics === 'baixo';
     this.fx.update(dt, this.weather, nightLevel(this.hour()));
     for (const b of this.blessings) b.t += dt;
     this.blessings = this.blessings.filter((b) => b.t < 1.4);
@@ -250,7 +251,7 @@ export class IslandScene {
   }
 
   draw(ctx: CanvasRenderingContext2D, state: GameState) {
-    const rich = state.settings.graphics === 'alto';
+    const rich = state.settings.graphics !== 'baixo';
     const lv = state.island.buildings;
     const busy = (b: BuildingId) => state.heroes.some((h) => h.alive && h.task?.building === b);
     const night = nightLevel(this.hour());
@@ -503,7 +504,7 @@ export class IslandScene {
 
   /** Noite: escurece a ilha e acende lampiões, janelas, fogueira, portal e fornalha. */
   private drawNight(ctx: CanvasRenderingContext2D, state: GameState, night: number, busy: (b: BuildingId) => boolean) {
-    if (state.settings.graphics !== 'alto') {
+    if (state.settings.graphics === 'baixo') {
       ctx.fillStyle = `rgba(10,14,46,${night * 0.38})`;
       ctx.fillRect(0, 0, W, H);
       return;
