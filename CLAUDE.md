@@ -170,6 +170,7 @@ src/
 
 ## Documentação
 Especificações de cada versão em `docs/spec/`. **Tarefa atual: V10.0, em `docs/spec/v10.0-prompt-claude-code.md`** (branch
-`v10.0-lobby-de-verdade`). A V9.0 está em `docs/spec/v9.0.md` e a V8.0 em `docs/spec/v8.0.md`.
+`v10.0-lobby-de-verdade`). **Depois dela**, a V11.0 em `docs/spec/v11.0-prompt-claude-code.md` (só comece com a V10 na `main`).
+A V9.0 está em `docs/spec/v9.0.md` e a V8.0 em `docs/spec/v8.0.md`.
 A V7 está em `docs/spec/v7.0.md`, a V6 em `docs/spec/v6.0.md`, a V5 em `docs/spec/v5.0.md` e a V4 em
 `docs/spec/v4.0.md` (os pedidos originais são os `*-prompt-claude-code.md`, na mesma pasta).
