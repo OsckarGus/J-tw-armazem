@@ -7,7 +7,16 @@ import { planeKey } from './hd2d/planes';
 import { QUALITY } from './hd2d/quality';
 import { PLANE_SPEED, VANISH, project, scaleAt, tiles } from './hd2d/scene';
 import { cardKey } from './hd2d/summon';
-import type { Rarity } from '../types';
+import type { HeroClass, Rarity, ScarKind } from '../types';
+import { generateHero } from '../game/heroes';
+import { mulberry32 } from '../game/rng';
+import { WEAPONS } from '../data/heroData';
+import { expressionOf, type Expression } from './face/expression';
+import { faceOf } from './face/traits';
+import { startTier } from './face/weapons';
+import { gearKey, gearOf } from './heroSprite';
+import { buildHeroGrid } from './sprites/heroGrid';
+import { buildPortraitGrid } from './sprites/portraitGrid';
 
 describe('V9.0 D: câmera 2.5D', () => {
   it('quanto mais fundo, menor, mais alto e mais perto do centro', () => {
@@ -87,5 +96,75 @@ describe('V9.0 D: efeitos e cache', () => {
     expect(new Set(keys).size).toBe(keys.length);
     const cards = ([1, 2, 3, 4, 5, 6, 7] as Rarity[]).flatMap((r) => [cardKey('frente', r), cardKey('verso', r)]);
     expect(new Set(cards).size).toBe(14);
+  });
+});
+
+describe('V9.0 E: rostos sem clones', () => {
+  const look = { skin: 1, hairStyle: 0, hairColor: 2, outfit: 3, accent: 4 };
+  const text = (g: string[][]) => g.map((r) => r.join('')).join('\n');
+  const CLASSES = Object.keys(WEAPONS) as HeroClass[];
+  const EXPR: Expression[] = ['normal', 'ferido', 'panico', 'determinado'];
+
+  it('em 2.000 ids com a mesma aparência, no máximo 0,5% dos retratos se repete', () => {
+    const count = new Map<string, number>();
+    for (let i = 0; i < 2000; i++) {
+      const id = `heroi-${i}`;
+      const f = faceOf(id);
+      const key = `${text(buildPortraitGrid(look, 'guerreiro', { id }, 0))}|${f.iris}|${f.iris2}`;
+      count.set(key, (count.get(key) ?? 0) + 1);
+    }
+    const clones = [...count.values()].filter((n) => n > 1).reduce((a, b) => a + b, 0);
+    expect(clones).toBeLessThanOrEqual(10);
+  });
+  it('doze heróis do mesmo save têm retratos e corpos diferentes', () => {
+    const rng = mulberry32(90);
+    const heroes = Array.from({ length: 12 }, () => generateHero(rng, 3, new Set(), 0));
+    expect(new Set(heroes.map((h) => text(buildPortraitGrid(h.appearance, h.heroClass, gearOf(h), 0)))).size).toBe(12);
+  });
+  it('as 4 expressões mudam o retrato e o corpo de todas as classes', () => {
+    for (const cls of CLASSES) for (const id of ['a', 'b', 'c', 'd', 'e', 'f']) {
+      if (faceOf(id).wear === 'tapa_olho') continue;
+      expect(new Set(EXPR.map((expr) => text(buildPortraitGrid(look, cls, { id, expr }, 0)))).size, `${cls} ${id}`).toBe(4);
+      expect(new Set(EXPR.map((expr) => text(buildHeroGrid(look, cls, { size: 'heroic', anim: 'idle', frame: 0, gear: { id, expr } })))).size, `${cls} ${id}`).toBe(4);
+    }
+  });
+  it('a cicatriz de olho aparece na região do olho', () => {
+    const eye = (scars: ScarKind[]) => buildPortraitGrid(look, 'guerreiro', { id: 'a' }, 0, scars).slice(18, 24).map((r) => r.slice(14, 34).join('')).join();
+    expect((eye(['olho']).match(/q/g) ?? []).length).toBeGreaterThan((eye([]).match(/q/g) ?? []).length + 15);
+  });
+  it('o rosto só depende do id, e a heterocromia fica perto de 3%', () => {
+    const a = generateHero(mulberry32(1), 1, new Set(), 0);
+    const b = { ...generateHero(mulberry32(2), 7, new Set(), 0), id: a.id };
+    expect(faceOf(a.id)).toEqual(faceOf(b.id));
+    const n = Array.from({ length: 4000 }, (_, i) => faceOf(`x${i}`)).filter((f) => f.iris2 !== null);
+    expect(n.length / 4000).toBeGreaterThan(0.015);
+    expect(n.length / 4000).toBeLessThan(0.045);
+    expect(n.every((f) => f.iris2 !== f.iris)).toBe(true);
+  });
+  it('Pânico vence a dor, que vence a determinação', () => {
+    const h = { ...generateHero(mulberry32(3), 3, new Set(), 0), marks: [] };
+    expect(expressionOf(h)).toBe('normal');
+    expect(expressionOf(h, { resolve: true })).toBe('determinado');
+    expect(expressionOf(h, { resolve: true, hp: 0.2 })).toBe('ferido');
+    expect(expressionOf(h, { resolve: true, hp: 0.2, panic: true })).toBe('panico');
+    expect(expressionOf({ ...h, marks: [{ kind: 'ferida', until: 100, from: 'x', at: 0 }] }, { now: 50 })).toBe('ferido');
+  });
+  it('cada arma inicial tem desenho próprio e a classe muda a silhueta', () => {
+    for (const cls of CLASSES) {
+      const tiers = WEAPONS[cls].map((_, tier) => text(buildHeroGrid(look, cls, { size: 'heroic', anim: 'idle', frame: 0, gear: { id: 'a', tier } })));
+      expect(new Set(tiers).size, cls).toBe(7);
+    }
+    const shapes = CLASSES.map((cls) => text(buildHeroGrid(look, cls, { size: 'heroic', anim: 'idle', frame: 0, gear: { id: 'a', tier: 1 } })).replace(/[^.\n]/g, '#'));
+    expect(new Set(shapes).size).toBe(5);
+  });
+  it('a arma inicial é reconhecida pelo nome, a forjada não', () => {
+    const h = generateHero(mulberry32(4), 1, new Set(), 0);
+    expect(startTier(h)).toBe(0);
+    expect(startTier({ ...h, equipment: { ...h.equipment, weapon: { name: 'Espada de Aço', bonus: {}, style: 'aco' } } })).toBeUndefined();
+  });
+  it('a chave de cache leva id, expressão, arma, armadura, qualidade e cicatrizes', () => {
+    const base = { id: 'a', expr: 'normal' as const, tier: 1 };
+    const keys = [base, { ...base, id: 'b' }, { ...base, expr: 'ferido' as const }, { ...base, tier: 2 }, { ...base, weapon: 'aco' as const }, { ...base, armor: 'placas' as const }, { ...base, quality: 'lendaria' as const }, { ...base, scars: 'olho' }].map(gearKey);
+    expect(new Set(keys).size).toBe(8);
   });
 });

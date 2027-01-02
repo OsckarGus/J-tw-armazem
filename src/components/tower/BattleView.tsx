@@ -73,6 +73,7 @@ export function BattleView() {
     const eng = engineRef.current!;
     const ctx = canvasRef.current!.getContext('2d')!;
     const renderer = new DungeonRenderer(eng, stateRef.current.settings.graphics, exp.redPortal ? 'PORTAL VERMELHO: NÃO HÁ SAÍDA' : exp.ambush ? `ANDAR ${exp.floor}: EMBOSCADA` : battleTitle(exp), !!exp.trial, !!exp.redPortal);
+    renderer.captainId = stateRef.current.lobby.captain.heroId;
     let raf = 0;
     let last = performance.now();
     let endT = 0;

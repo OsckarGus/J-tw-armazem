@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { Hero } from '../../types';
 import { auraColor } from '../../render/aura';
-import { attackFrame, drawWeaponQuality, gearOf, heroSprite, type Anim } from '../../render/heroSprite';
+import { attackFrame, drawWeaponQuality, gearKey, gearOf, heroSprite, type Anim } from '../../render/heroSprite';
 import { prefersReducedMotion } from '../../render/lighting';
 import { backdrop, lastBiome } from './HeroPortrait';
 
@@ -56,7 +56,7 @@ export function HeroBody({ hero }: { hero: Hero }) {
     redraw.current = draw;
     draw(performance.now());
     return () => cancelAnimationFrame(raf);
-  }, [appearance, heroClass, alive, rarity, biome, gear.weapon, gear.armor, gear.quality, gear.scars]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [appearance, heroClass, alive, rarity, biome, gearKey(gear)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const strike = () => {
     if (!alive || swing.current > 0) return;

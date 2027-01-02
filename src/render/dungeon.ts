@@ -1,3 +1,4 @@
+import { expressionOf } from './face/expression';
 import { BETS } from '../data/bets';
 import { drawIcon, type IconName } from './icons';
 import type { HeroClass } from '../types';
@@ -63,6 +64,8 @@ function makeVignette(edge: number): HTMLCanvasElement {
 
 /** Desenha a arena e transforma eventos do motor em efeitos visuais. */
 export class DungeonRenderer {
+  /** Capitão de Campo, se estiver no grupo: luta com o rosto fechado. */
+  captainId?: string | null;
   private scenery: HdScenery;
   private spec: QualitySpec;
   /** Escala lógica dos sprites 32×48: o pixel do sprite cai sempre em pixels reais inteiros. */
@@ -492,7 +495,7 @@ export class DungeonRenderer {
     const { anim, frame } = this.animOf(u, walking);
     if (u.hero) {
       const blink = !u.dead && (this.t + u.formX) % 3.7 < 0.12;
-      spr = heroSprite(u.hero.appearance, u.hero.heroClass, { size: 'heroic', anim, frame, blink, gray: u.dead && u.deathT > 0.15, gear: gearOf(u.hero) });
+      spr = heroSprite(u.hero.appearance, u.hero.heroClass, { size: 'heroic', anim, frame, blink, gray: u.dead && u.deathT > 0.15, gear: gearOf(u.hero, this.mood(u)) });
     } else if (u.ally) {
       const left = u.hp / u.maxHp;
       spr = this.eng.siege ? barricadeSprite(left > 0.66 ? 0 : left > 0.33 ? 1 : 2) : survivorSprite(walking ? Math.floor(u.walkT / 0.16) : 0);
@@ -623,6 +626,11 @@ export class DungeonRenderer {
       ctx.fillStyle = '#84cc16';
       ctx.fillRect(sx + bw / 2 + 2, by, 2, 2);
     }
+  }
+
+  private mood(u: Unit) {
+    const resolve = (u.timers.limit ?? 0) > this.eng.time || (!!this.captainId && this.captainId === u.hero!.id && this.eng.phase === 'fight');
+    return expressionOf(u.hero!, { hp: u.hp / u.maxHp, panic: !!u.panic, resolve });
   }
 
   /** Projétil na altura das mãos, na tela. */

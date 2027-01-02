@@ -1,4 +1,8 @@
-import type { Appearance, Hero, HeroClass, ItemQuality, ScarKind, WeaponStyle } from '../types';
+import type { Appearance, Hero, HeroClass, HomeWorldId, ItemQuality, ScarKind, WeaponStyle } from '../types';
+import { HOME_WORLDS } from '../data/memories';
+import { expressionOf, type Expression } from './face/expression';
+import { IRISES, faceOf } from './face/traits';
+import { armColors, startTier } from './face/weapons';
 import { prefersReducedMotion } from './lighting';
 import { HAIRS, OUTFITS, SKINS, gray, mix, shade } from './palette';
 import { outline, paint } from './pixel';
@@ -14,6 +18,12 @@ export interface Gear {
   quality?: ItemQuality;
   /** Cicatrizes do herói (tipos separados por vírgula). */
   scars?: string;
+  /** Dono do rosto. Sem ele, sai o boneco genérico (ecos e testes antigos). */
+  id?: string;
+  home?: HomeWorldId;
+  expr?: Expression;
+  /** Estrelas da arma inicial (0 a 6). */
+  tier?: number;
 }
 
 export interface SpriteOpts {
@@ -25,13 +35,21 @@ export interface SpriteOpts {
   gear?: Gear;
 }
 
-/** Visual do equipamento atual do herói (itens forjados). */
-export const gearOf = (h: Pick<Hero, 'equipment' | 'scars'>): Gear => ({
+type Look = Pick<Hero, 'id' | 'homeWorld' | 'heroClass' | 'marks' | 'alive' | 'equipment' | 'scars'>;
+/** Visual atual do herói: rosto, expressão, equipamento e cicatrizes. */
+export const gearOf = (h: Look, expr: Expression = expressionOf(h)): Gear => ({
+  id: h.id,
+  home: h.homeWorld,
+  expr,
+  tier: startTier(h),
   weapon: h.equipment.weapon.style,
   armor: h.equipment.armor.style,
   quality: h.equipment.weapon.quality,
   scars: h.scars.map((s) => s.kind).join(),
 });
+
+/** Tudo que muda o desenho, para as chaves de cache e os efeitos do React. */
+export const gearKey = (g: Gear = {}) => [g.id, g.expr, g.tier, g.weapon, g.armor, g.quality, g.scars].map((v) => v ?? '').join('|');
 
 const STYLE_COLORS: Partial<Record<WeaponStyle, { w: string; g: string; k: string }>> = {
   aco: { w: '#bfdbfe', g: '#475569', k: '#3f2a1d' },
@@ -54,7 +72,7 @@ export function trailColor(cls: HeroClass, gear?: Gear): string {
   return cls === 'mago' ? '#d8b4fe' : '#e2e8f0';
 }
 
-function colorsFor(a: Appearance, isGray: boolean, gear?: Gear): Record<string, string> {
+function colorsFor(a: Appearance, cls: HeroClass, isGray: boolean, gear?: Gear): Record<string, string> {
   const skin = SKINS[a.skin % SKINS.length];
   const hair = HAIRS[a.hairColor % HAIRS.length];
   let outfit = OUTFITS[a.outfit % OUTFITS.length];
@@ -74,6 +92,11 @@ function colorsFor(a: Appearance, isGray: boolean, gear?: Gear): Record<string, 
     // pele clara, cabelo escuro, íris (só no retrato) e boca
     i: shade(skin, 0.2), j: shade(hair, -0.35), I: mix(accent, '#1e293b', 0.3), m: mix(skin, '#7f1d1d', 0.5),
   };
+  if (gear?.id) {
+    const f = faceOf(gear.id);
+    Object.assign(map, { I: IRISES[f.iris], 1: IRISES[f.iris2 ?? f.iris], 2: gear.home ? HOME_WORLDS[gear.home].color : accent, 3: '#7dd3fc', 4: '#b91c1c' });
+  }
+  if (gear?.tier !== undefined) Object.assign(map, armColors(cls, gear.tier));
   const st = gear?.weapon && STYLE_COLORS[gear.weapon];
   if (st) {
     // Lendária: lâmina banhada em ouro. Mítica: lâmina de luz lilás
@@ -92,11 +115,11 @@ export const castFrame = (castT: number) => (castT > 0.34 ? 0 : castT > 0.2 ? 1 
 const portraits = new Map<string, HTMLCanvasElement>();
 /** Busto 48×48 em cache; `frame` vem de `portraitFrame`. */
 export function heroPortrait(a: Appearance, cls: HeroClass, gear: Gear, frame: number, isGray = false): HTMLCanvasElement {
-  const key = [a.skin, a.hairStyle, a.hairColor, a.outfit, a.accent, cls, frame, isGray ? 1 : 0, gear.weapon ?? '', gear.armor ?? '', gear.quality ?? '', gear.scars ?? ''].join('|');
+  const key = [a.skin, a.hairStyle, a.hairColor, a.outfit, a.accent, cls, frame, isGray ? 1 : 0, gearKey(gear)].join('|');
   let c = portraits.get(key);
   if (!c) {
     const scars = (gear.scars ? gear.scars.split(',') : []) as ScarKind[];
-    c = paint(outline(buildPortraitGrid(a, cls, gear, frame, scars)), colorsFor(a, isGray, gear));
+    c = paint(outline(buildPortraitGrid(a, cls, gear, frame, scars)), colorsFor(a, cls, isGray, gear));
     portraits.set(key, c);
   }
   return c;
@@ -115,12 +138,12 @@ export function heroSprite(a: Appearance, cls: HeroClass, o: SpriteOpts): HTMLCa
   const calm = prefersReducedMotion();
   const key = [
     a.skin, a.hairStyle, a.hairColor, a.outfit, a.accent, cls, o.size, anim, frame, o.blink ? 1 : 0, o.gray ? 1 : 0,
-    o.gear?.weapon ?? '', o.gear?.armor ?? '', o.gear?.quality ?? '', o.gear?.scars ?? '', calm ? 1 : 0,
+    gearKey(o.gear), calm ? 1 : 0,
   ].join('|');
   let c = cache.get(key);
   if (!c) {
     const grid = buildHeroGrid(a, cls, { size: o.size, anim, frame, blink: o.blink, gear: o.gear, calm });
-    c = paint(outline(grid), colorsFor(a, !!o.gray, o.gear));
+    c = paint(outline(grid), colorsFor(a, cls, !!o.gray, o.gear));
     if (o.gear?.quality === 'obra_prima' || o.gear?.quality === 'lendaria' || o.gear?.quality === 'mitica') {
       blades.set(c, grid.flatMap((row, y) => row.flatMap((ch, x) => (ch === 'w' ? [{ x, y }] : []))));
     }

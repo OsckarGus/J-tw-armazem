@@ -1,4 +1,6 @@
 import type { Appearance, HeroClass, ScarKind } from '../../types';
+import { bustExtras, bustHairBack, bustHairFront, bustHead } from '../face/bust';
+import { faceOf } from '../face/traits';
 import type { Gear } from '../heroSprite';
 import { set, type Grid } from '../pixel';
 import { HERO_LETTERS, isForgedLook } from './heroGrid';
@@ -285,18 +287,26 @@ export function buildPortraitGrid(a: Appearance, cls: HeroClass, gear: Gear | un
   const up = frame & 1;
   const sway = frame & 2 ? 1 : 0;
   const style = ((a.hairStyle % 6) + 6) % 6;
-  weapon(g, cls, isForgedLook(cls, gear?.weapon));
+  const own = gear?.id ? faceOf(gear.id) : null;
+  const ex = gear?.expr ?? 'normal';
+  const tier = gear?.tier ?? -1;
+  const drawHead = () => (own ? bustHead(g, own, ex, !!(frame & 4)) : head(g, !!(frame & 4)));
+  weapon(g, cls, isForgedLook(cls, gear?.weapon) || tier >= 0);
+  if (tier === 0 && cls === 'guerreiro') for (const [x, y] of [[43, 9], [42, 15], [41, 16], [42, 22]]) set(g, x, y, '.');
   hairBack(g, style, sway);
+  if (own) bustHairBack(g, own, sway);
   body(g, cls, gear, up);
   if (cls === 'assassino') {
     // a cabeça fica entre o pescoço e o cachecol
     const scarf = g.map((r) => r.slice());
-    head(g, !!(frame & 4));
+    drawHead();
     each(g, (x, y) => (y >= 29 - up && 'AD'.includes(scarf[y][x]) ? scarf[y][x] : null));
-  } else head(g, !!(frame & 4));
+  } else drawHead();
   if (cls === 'arqueiro') each(g, (_x, y, c) => (SKIN.includes(c) && (y === 13 || y === 14) ? (y === 13 ? 'A' : 'D') : null));
   hairFront(g, style, sway);
+  if (own) bustHairFront(g, own, sway);
   if (cls === 'arqueiro' && style === 4) for (let x = 14; x < 34; x++) set(g, x, 13, 'A');
+  if (own) bustExtras(g, own, ex, cls);
   drawScars(g, scars, up);
   return g;
 }

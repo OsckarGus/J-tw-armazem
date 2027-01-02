@@ -1,6 +1,6 @@
 import type { Hero, Rarity } from '../../types';
 import { CLASS_INFO, RARITY_INFO } from '../../data/heroData';
-import { heroSprite } from '../heroSprite';
+import { gearOf, heroSprite } from '../heroSprite';
 import { drawIcon } from '../icons';
 import { prefersReducedMotion, type GraphicsQuality } from '../lighting';
 import { mix, rgba, shade } from '../palette';
@@ -261,7 +261,7 @@ export class SummonScene {
     const h = this.hero;
     const t = this.revealT;
     const anim = t < 1.1 ? 'cast' : 'idle';
-    const spr = heroSprite(h.appearance, h.heroClass, { size: 'heroic', anim, frame: anim === 'cast' ? Math.min(1, Math.floor(t / 0.3)) : Math.floor(t * 3), blink: t % 3 < 0.12 });
+    const spr = heroSprite(h.appearance, h.heroClass, { size: 'heroic', anim, frame: anim === 'cast' ? Math.min(1, Math.floor(t / 0.3)) : Math.floor(t * 3), blink: t % 3 < 0.12, gear: gearOf(h) });
     const s = 5 / SUMMON_SCALE;
     ctx.save();
     ctx.translate(x, y);
