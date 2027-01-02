@@ -43,6 +43,8 @@ npm run build      # tsc -b (inclui os testes) + vite build: deve terminar sem e
    - na Torre, quem cai morre para sempre. Única exceção: a primeira subida do tutorial ao Andar 1 (`Expedition.guided`).
      Masmorras Diárias, Portal Vermelho e Operações seguem suas regras porque não são a Torre;
    - heróis chegam como a invocação os trouxe: não tire nem troque o equipamento inicial.
+   - **Gemas só vêm do mundo real** (missões do Jarvis, hábitos, mês de Disciplina, diagnóstico). Torre, Masmorras, Apostas
+     e Operações pagam Ouro, materiais e itens. O corte é em `towerPayout`; `floorRewards`/`betRewards` não mudam.
 5. **7★ não Desperto trava no Nv.80.** Só a História Pessoal (Despertar) leva o teto a 100.
 6. Aparência nova sai de `hashString(hero.id)`. Nunca mude `generateHero` nem acrescente `TraitId`.
 
