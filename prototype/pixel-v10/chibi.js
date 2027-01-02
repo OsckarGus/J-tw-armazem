@@ -46,10 +46,16 @@ export function chibi(o) {
   s.box(fem ? 13 : 12, 17 + bob, fem ? 4 : 6, 3, o.skin, { round: 0, bias: -0.25 });
 
   // ---------- cabeça ----------
-  s.ball(hx, hy, 8.6, 8.2, o.skin, { flat: 0.45 });
-  // queixo: masculino mais quadrado, feminino fino
-  if (!fem) { s.box(hx - 4, hy + 5, 9, 3, o.skin, { round: 1, bias: 0.05 }); }
-  else { s.ball(hx + 0.5, hy + 5.5, 4, 2.6, o.skin, { flat: 0.55 }); }
+  s.ball(hx, hy, fem ? 8.2 : 8.9, fem ? 8 : 8.2, o.skin, { flat: 0.45 });
+  // queixo: cada tipo muda o contorno de baixo do rosto
+  const jaw = o.jaw ?? (fem ? 'oval' : 'quadrado');
+  if (jaw === 'quadrado') s.box(hx - 5, hy + 4, 11, 4, o.skin, { round: 1, bias: 0.05 });
+  if (jaw === 'largo') s.box(hx - 6, hy + 3, 13, 5, o.skin, { round: 2, bias: 0.05 });
+  if (jaw === 'angular') { s.box(hx - 4, hy + 5, 9, 2, o.skin, { round: 0 }); s.box(hx - 2, hy + 7, 5, 1, o.skin, { round: 0 }); }
+  if (jaw === 'oval') s.ball(hx + 0.5, hy + 5.5, 4, 2.6, o.skin, { flat: 0.55 });
+  if (jaw === 'fino') s.ball(hx + 0.5, hy + 6, 2.6, 2.4, o.skin, { flat: 0.55 });
+  if (jaw === 'redondo') s.ball(hx + 0.3, hy + 4.5, 6, 3.6, o.skin, { flat: 0.55 });
+  if (jaw === 'coracao') { s.ball(hx + 0.5, hy + 6.2, 2.2, 2, o.skin, { flat: 0.55 }); }
   // orelha
   s.ball(hx - 7.3, hy + 1.5, 1.6, 2.1, o.skin, { bias: -0.15 });
 
@@ -83,7 +89,10 @@ export function chibi(o) {
   if (!fem && o.beard) {
     const b = o.beard;
     if (b === 'full') for (let x = hx - 6; x <= hx + 6; x++) for (let y = ey + 3; y <= hy + 8; y++) { const dx = x - hx, dy = y - (ey + 3); if (dx * dx / 40 + (dy - 5) * (dy - 5) / 30 < 1 && !(y === ey + 5 && Math.abs(dx - 0.5) < 2)) s.pix(x, y, o.hair, 0.5 - dy * 0.05); }
-    if (b === 'stubble') for (let x = hx - 5; x <= hx + 5; x++) for (let y = ey + 4; y <= hy + 7; y++) if ((x + y) % 2 === 0 && Math.abs(x - hx) + (y - ey) > 4) s.pix(x, y, o.skin, 0, 1);
+    if (b === 'stubble') for (let x = hx - 6; x <= hx + 6; x++) for (let y = ey + 4; y <= hy + 9; y++) {
+      if (s.at(x, y) !== o.skin || (y === ey + 5 && x >= hx - 1 && x <= hx + 2)) continue;
+      const n = ((x * 73856093) ^ (y * 19349663)) >>> 0; s.pix(x, y, o.skin, 0, n % 7 === 0 ? 1 : 2);
+    }
     if (b === 'goatee') for (const [dx, dy] of [[0, 6], [1, 6], [0, 7], [1, 7], [-1, 5], [2, 5]]) s.pix(hx + dx, ey + dy, o.hair, 0.4);
   }
 

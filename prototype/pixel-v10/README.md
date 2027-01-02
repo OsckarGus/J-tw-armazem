@@ -16,12 +16,22 @@ Abrir: `cd prototype/pixel-v10 && python3 -m http.server 8765` e acessar `index.
 - `scene.js`: Restaurante do Lobby à noite, com lareira animada, vapor, prateleiras, ervas, janela com lua, tochas,
   estandarte, mesa, bancos, sombras de contato e balões de humor desenhados em pixel (Zzz, gota, nota, coração).
 
+- `portrait.js`: retrato 64×64 com 8 formatos de rosto (masculinos: quadrado, largo, angular, marcado; femininos: oval,
+  coração, fino, redondo), olhos (normal, grande, estreito, cansado), sobrancelha (fina, grossa, franzida), nariz (curto,
+  longo), barba cheia, cavanhaque e **barba por fazer como sombra contínua** (sem xadrez), cicatriz, pescoço/pomo de adão
+  no masculino, cílios, boca e bochecha no feminino. Abrir `gallery.html`.
+- `normal.js`: herói em tamanho normal (48×68): ombros, cintura e quadril diferentes por sexo, mulheres um pouco mais
+  baixas, portes (esguio, normal, pesado), armadura com placas e reflexo, capa, espada, cajado, escudo.
+
 ## O que o dono aprovou / pediu
+- Gostou do estilo do Restaurante e dos mini. Pediu mais dimorfismo e variação de queixo/rosto (feito) e **romance só
+  entre homem e mulher** (já na spec da V11).
 Referências dele (pixel art detalhada): chibis em fileira por estrela, cavaleiros com armadura sombreada à mão, retrato
 64×64 estilo "Snake", personagens de corpo inteiro ~64–96 px e cenários ricos com luz e névoa.
 
 ## Defeitos conhecidos do protótipo (corrigir)
-- Barba por fazer vira xadrez no rosto; o herói dormindo parece um borrão.
+- Herói dormindo ainda parece um borrão. Cavanhaque grisalho vira um bloco cinza.
+- Rosto do herói normal ainda é pequeno demais para expressão; usar o retrato 64×64 nas fichas.
 - Sombreamento automático demais: peças importantes (armadura, rosto, cabelo) precisam de pixels definidos à mão
   (grades/moldes) por cima da forma gerada.
 - Mini de 30×38 é pequeno para o nível das referências; o herói normal (missões/ficha) deve ter ~64 px de altura.

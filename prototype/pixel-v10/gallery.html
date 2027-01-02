@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Protótipo V10 — retratos e tamanho normal</title>
+<style>html,body{margin:0;background:#2a2d36}canvas{display:block;width:1280px;height:960px;image-rendering:pixelated}</style></head>
+<body><canvas id="c" width="320" height="240"></canvas>
+<script type="module">
+import { Layer, render } from './engine.js';
+import { portrait } from './portrait.js';
+import { normal } from './normal.js';
+import { chibi } from './chibi.js';
+const L = new Layer(320, 240);
+for (let y = 0; y < 240; y++) for (let x = 0; x < 320; x++) L.set(x, y, 'stone', y < 70 ? 2 : y < 150 ? 3 : 2, 1);
+// fundo dos retratos
+const P = [
+  { sex: 'm', skin: 'skinT', hair: 'hairBlk', style: 'curto', jaw: 'quadrado', beard: 'por_fazer', iris: 'iron', top: 'leather', scar: true, brow: 'franzida', eyes: 'estreito' },
+  { sex: 'm', skin: 'skin', hair: 'hairBro', style: 'espetado', jaw: 'angular', beard: 'cheia', iris: 'green', top: 'red', armor: true },
+  { sex: 'm', skin: 'skinD', hair: 'hairSil', style: 'raspado', jaw: 'largo', beard: 'cavanhaque', iris: 'gold', top: 'blue', eyes: 'cansado' },
+  { sex: 'f', skin: 'skin', hair: 'hairRed', style: 'long', jaw: 'oval', iris: 'green', top: 'green' },
+  { sex: 'f', skin: 'skinT', hair: 'hairBlk', style: 'bob', jaw: 'coracao', iris: 'purple', top: 'purple' },
+];
+P.forEach((p, i) => {
+  for (let y = 2; y < 66; y++) for (let x = 2 + i * 63; x < 62 + i * 63; x++) L.set(x, y, ['night', 'green2', 'red', 'purple', 'blue'][i], y < 20 ? 2 : 3, 1);
+  L.blit(portrait(p), 1 + i * 63, 2);
+});
+// tamanho normal
+const N = [
+  { sex: 'm', skin: 'skin', hair: 'hairBro', style: 'curto', top: 'red', legs: 'leather', armor: true, beard: 'cheia', prop: 'sword', cape: 'red', build: 'pesado' },
+  { sex: 'f', skin: 'skin', hair: 'hairBlo', style: 'long', jaw: 'oval', top: 'blue', legs: 'blue', armor: true, prop: 'sword' },
+  { sex: 'm', skin: 'skinD', hair: 'hairBlk', style: 'espetado', jaw: 'angular', top: 'green', legs: 'leather', beard: 'por_fazer', iris: 'gold' },
+  { sex: 'f', skin: 'skinT', hair: 'hairBlk', style: 'bob', jaw: 'coracao', top: 'purple', legs: 'purple', prop: 'staff', gem: 'purple', iris: 'purple' },
+  { sex: 'm', skin: 'skinT', hair: 'hairSil', style: 'curto', jaw: 'largo', top: 'cloth', legs: 'leather', beard: 'cavanhaque', prop: 'shield', build: 'pesado' },
+  { sex: 'f', skin: 'skin', hair: 'hairRed', style: 'pony', jaw: 'fino', top: 'green', legs: 'leather', prop: 'sword', build: 'esguio' },
+];
+N.forEach((n, i) => L.blit(normal(n), 4 + i * 52, 72));
+// mini com queixos variados
+const C = [
+  ['m', 'quadrado', 'hairBro', 'full'], ['m', 'largo', 'hairBlk', 'stubble'], ['m', 'angular', 'hairSil', 'goatee'], ['m', 'quadrado', 'hairRed', null],
+  ['f', 'oval', 'hairBlo', null], ['f', 'fino', 'hairRed', null], ['f', 'redondo', 'hairBlk', null], ['f', 'coracao', 'hairSil', null],
+];
+C.forEach(([sex, jaw, hair, beard], i) => L.blit(chibi({ sex, jaw, hair, beard, skin: i % 3 === 0 ? 'skin' : i % 3 === 1 ? 'skinT' : 'skinD', style: sex === 'm' ? (i % 2 ? 'spiky' : 'short') : ['long', 'bob', 'pony', 'bun'][i - 4], top: ['red', 'blue', 'green', 'purple'][i % 4], legs: 'leather', pose: 'stand', eye: ['blue', 'green', 'gold', 'purple'][i % 4] }), 8 + i * 39, 196));
+render(document.getElementById('c').getContext('2d'), L, [{ x: 40, y: 0, sx: 500, sy: 400, power: 0.55, warm: 1 }], 0.78, [0, 0, 0]);
+</script></body></html>
