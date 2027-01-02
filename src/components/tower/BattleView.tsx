@@ -218,7 +218,7 @@ export function BattleView() {
             if (!h) return null;
             const pct = (u.hp / u.max) * 100;
             const rebel = rebels.current.includes(u.id);
-            const note = u.dead ? (exp.dungeon ? 'Caiu' : 'Morto') : u.panic ? 'Pânico' : brawl?.from === u.name ? 'Traiu' : rebel ? 'Desobedece' : u.arm === null ? 'Sem arma' : '';
+            const note = u.dead ? (exp.dungeon ? 'Caiu' : 'Morto') : u.panic ? 'Pânico' : brawl?.from === u.name ? 'Traiu' : rebel ? 'Desobedece' : u.arm === null ? 'S/ arma' : '';
             return (
               <li key={u.id}>
                 <button disabled={!choosing || u.dead || done} onClick={() => giveOrder('protect', u.id)} aria-label={`${u.name}: HP ${Math.ceil(u.hp)} de ${Math.round(u.max)}, Energia ${Math.floor(h.energy)}${u.dead ? '' : u.arm === null ? ', desarmado' : `, arma ${Math.ceil(u.arm * 100)}%`}${note ? `, ${note}` : ''}`}

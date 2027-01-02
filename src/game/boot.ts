@@ -57,6 +57,10 @@ export function bootState(raw: Partial<GameState> | null, now = Date.now()): Gam
     s = addLog(s, 'Atualização 8.0 instalada: a Torre vai até o Andar 100 e depois não tem fim, com andares de Investigação e Cerco e Apostas dos Administradores a partir do 51. Na Ilha o tempo passa 3× mais rápido, os prédios mudam de cara a cada estágio, e a Patente libera Marcenaria, Mansão e Labirinto. Heróis agora têm Lealdade: quem tem pouca pode trair e ir a Julgamento, e quem tem muita pode salvar o próprio Mundo Natal. Na Câmara de Síntese há Pedras de Alma. A Isel pode rever o tutorial com você na Ilha.', 'system', now);
   }
 
+  if (raw && (raw.version ?? 1) < 10) {
+    s = addLog(s, 'Atualização 9.0 instalada: 7★ param no Nv.80 até concluir a História Pessoal, que leva ao 100. Heróis despreparados entram em Pânico, e o Sistema pode puxar alguém para uma Missão Forçada. A Ilha agora é personalizável, a luta ganhou tela nova, e há 3 esquadrões com Operação Dividida. Armas têm durabilidade e quebram na luta; rivais podem se atacar. O Mestre tem Proficiência de Ofício, e cada herói, uma Habilidade Pessoal. Gemas agora só vêm das suas missões reais.', 'system', now);
+  }
+
   if (raw && (raw.version ?? 1) < 10 && raw.heroes?.some((h) => h.alive && h.rarity === 7 && !h.awakened)) {
     s = addLog(s, 'A Torre selou o Nv.80 dos 7★. A História Pessoal abre o caminho até o 100.', 'warn', now);
   }

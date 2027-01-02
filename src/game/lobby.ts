@@ -31,7 +31,7 @@ export const initialLobby = (): LobbyState => ({
   requests: [], requestsDay: null,
   fairy: { day: '', hintsUsed: [] },
   merchant: { day: '', bought: [] },
-  squad: [],
+  squad: [], squad2: [], squad3: [],
   judgments: [],
 });
 
