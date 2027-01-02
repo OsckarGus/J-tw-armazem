@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Protótipo V10 — heróis</title>
+<style>html,body{margin:0;background:#3a3f4a}canvas{display:block;width:1280px;height:480px;image-rendering:pixelated}</style></head>
+<body><canvas id="c" width="320" height="120"></canvas>
+<script type="module">
+import { Layer, render } from './engine.js';
+import { chibi } from './chibi.js';
+const L = new Layer(320, 120);
+for (let y = 0; y < 120; y++) for (let x = 0; x < 320; x++) L.set(x, y, 'stone', y > 80 ? 3 : 4, 1);
+const heroes = [
+  { sex: 'm', skin: 'skin', hair: 'hairBro', style: 'short', top: 'red', legs: 'leather', armor: true, beard: 'full', prop: 'sword', eye: 'iron' },
+  { sex: 'f', skin: 'skin', hair: 'hairRed', style: 'pony', top: 'green', legs: 'leather', eye: 'green', prop: 'sword' },
+  { sex: 'm', skin: 'skinD', hair: 'hairBlk', style: 'spiky', top: 'blue', legs: 'leather', beard: 'goatee', eye: 'gold' },
+  { sex: 'f', skin: 'skinT', hair: 'hairBlk', style: 'bob', top: 'purple', legs: 'purple', eye: 'purple', prop: 'staff', gem: 'purple', belt: false },
+  { sex: 'm', skin: 'skinT', hair: 'hairSil', style: 'short', top: 'cloth', legs: 'leather', beard: 'stubble', eye: 'blue', cape: 'red' },
+  { sex: 'f', skin: 'skin', hair: 'hairBlo', style: 'long', top: 'blue', legs: 'blue', armor: true, eye: 'blue', prop: 'sword' },
+  { sex: 'm', skin: 'skin', hair: 'hairRed', style: 'spiky', top: 'green', legs: 'leather', eye: 'green', bandana: 'red' },
+  { sex: 'f', skin: 'skinD', hair: 'hairSil', style: 'bun', top: 'red', legs: 'leather', eye: 'red', cape: 'purple' },
+];
+heroes.forEach((h, i) => L.blit(chibi({ ...h, pose: 'stand', frame: 0 }), 6 + i * 39, 44));
+render(document.getElementById('c').getContext('2d'), L, [{ x: 60, y: 10, sx: 400, sy: 300, power: 0.6, warm: 1 }], 0.75, [0, 0, 0]);
+</script></body></html>
