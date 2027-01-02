@@ -148,7 +148,7 @@ export function figureFoe(id: FigureId, f: Figure, color: string, skin = f.skin 
     hair: { cut: 'curto', color: '#000000', bangs: 0, side: 1 },
     face: { shape: 'fino', eyes: 'frio', iris: '#000000', iris2: null, lashes: false, brow: 1, arch: 0, tilt: 0, nose: 0, mouth: 0, facial: null, wear: null, earring: null, freckles: false, mark: null, markColor: '#000000' },
     outfit: { main: bone ? skin : color, accent: f.trim, cloak: f.cape ?? color, metal: color, armor: f.plated ? 'placas' : null, collar: f.cls === 'mago' ? 2 : 0, pauldron: f.plated ? 1 : 0, belt: 1, boots: 2, trim: 3, cape: !!f.cape },
-    weapon: { style: null, quality: null, tier: 1, bare: true }, scars: [], blink: 4,
+    weapon: { style: null, quality: null, tier: 1, bare: true }, scars: [], hurt: false, blink: 4,
   };
   const key = `${id}:${color}`;
   const T = 158 * f.height;

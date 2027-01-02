@@ -42,15 +42,17 @@ export class Fx {
     const k = Math.max(0.25, this.stage.quality.particles);
     for (let i = 0; i < n * k; i++) { const a = Math.random() * Math.PI * 2; this.spawn(x, y, tint, 0.07, { vx: Math.cos(a) * 40, vy: Math.sin(a) * 40 - 20, g: 40, life: 0.9, grow: 0, a: 1 }); }
   }
-  update(dt: number, emitters: Emitter[]) {
+  /** `birth`: tempo de nascimento, quando a chamada só quer emitir. */
+  update(dt: number, emitters: Emitter[], birth = dt) {
     const k = this.stage.calm ? 0 : this.stage.quality.particles;
     for (const e of emitters) {
       const l = LOOK[e.kind];
-      if (Math.random() > dt * l.rate * k) continue;
+      if (Math.random() > birth * l.rate * k) continue;
       const side = Math.random() - 0.5;
       const n = e.kind === 'faisca' ? 4 : 1;
       for (let i = 0; i < n; i++) this.spawn(e.x + (Math.random() - 0.5) * 18, e.y, l.tint, l.size, { vx: (i ? Math.random() - 0.5 : side) * 2 * l.v[0], vy: l.v[1] * (0.6 + Math.random() * 0.6), g: l.g, life: l.life, grow: l.grow, a: l.a });
     }
+    if (!dt) return;
     this.live = this.live.filter((m) => {
       m.t += dt;
       if (m.t >= m.life) { m.s.visible = false; this.view.removeChild(m.s); this.idle.push(m.s); return false; }

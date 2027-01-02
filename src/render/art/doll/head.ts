@@ -133,6 +133,14 @@ export function drawFace(ctx: Ctx, l: Look, mood: Mood, eyes: Eyes, size: BodySi
   if (f.freckles) for (const [x, y] of [[-22, -25], [-16, -22], [-26, -20], [31, -24], [36, -21], [27, -20]]) flat(ctx, oval(x, y, 1.3), rgba(shade(l.skin, -0.5), 0.55));
   if (f.mark !== null) drawMark(ctx, f.mark, f.markColor);
   drawScars(ctx, l);
+  if (l.hurt) drawBandage(ctx);
+}
+
+/** Faixa na testa e esparadrapo no rosto de quem voltou com Ferida Grave. */
+function drawBandage(ctx: Ctx) {
+  cel(ctx, shape([-46, -66], [0, -56, 48, -64], [48, -53], [0, -45, -46, -55]), '#f4efe4', { ink: 1.7, shade: 3, rim: 1 });
+  flat(ctx, oval(22, -56, 5.5, 3.6), 'rgba(190,40,50,.75)');
+  for (const r of [0.7, -0.8]) { ctx.save(); ctx.translate(-27, -20); ctx.rotate(r); cel(ctx, shape([-8, -2.6], [8, -2.6], [8, 2.6], [-8, 2.6]), '#f4efe4', { ink: 1.2, shade: 1.4, rim: 0 }); ctx.restore(); }
 }
 
 function drawMouth(ctx: Ctx, l: Look, mood: Mood, asleep: boolean) {

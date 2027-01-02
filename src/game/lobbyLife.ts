@@ -71,16 +71,16 @@ class Floorplan {
   }
 }
 
-const cache = new WeakMap<Hero[], { key: string; lives: Map<string, Life> }>();
+/** Só o último Lobby: tudo de que ele depende entra na comparação. */
+let last: { deps: unknown[]; lives: Map<string, Life> } | null = null;
 
 /** Todos os que estão em casa, de uma vez: cada ponto de uma sala serve a uma pessoa. */
 export function livesOf(state: GameState, t: number): Map<string, Life> {
   const minute = Math.floor(t / 60_000);
-  const key = `${minute}|${state.lobbyHall.floors}|${state.lobby.squad.join()}|${state.lobby.captain.heroId}|${state.expedition?.phase ?? ''}`;
-  const had = cache.get(state.heroes);
-  if (had?.key === key) return had.lives;
+  const deps = [minute, state.heroes, state.lobbyHall, state.lobby, state.island.buildings, state.bonds, state.rivalries, state.expedition, state.operations.active];
+  if (last && last.deps.every((d, i) => d === deps[i])) return last.lives;
   const lives = build(state, t, minute);
-  cache.set(state.heroes, { key, lives });
+  last = { deps, lives };
   return lives;
 }
 
@@ -169,3 +169,38 @@ function build(state: GameState, t: number, minute: number): Map<string, Life> {
   return out;
 }
 const slot = (state: GameState, p: Place) => (p === 'patio' ? -1 : state.lobbyHall.rooms[p]?.slot ?? ROOMS[p].slot);
+
+// ---------------------------------------------------------------- balões de humor
+
+/** O que o balão mostra. O desenho de cada um está em `render/art/moods.ts`. */
+export type Balloon = 'zzz' | 'suor' | 'nota' | 'raiva' | 'nuvem' | 'alerta' | 'coracao' | 'prato' | 'reticencias' | 'estrela';
+/** Por quanto tempo uma vitória anima e um susto do Sistema assusta. */
+const GLOW_MS = 3 * 3600_000;
+const ALARM_MS = 10 * 60_000;
+
+/** O Sistema acabou de puxar alguém: quem ficou ainda está assustado. */
+export const alarmed = (state: GameState, t: number) => state.forced.lastAt !== null && t - state.forced.lastAt < ALARM_MS && state.operations.active.some((o) => o.forced);
+
+/** Um balão por vez, o mais importante primeiro. `rose`: acabou de subir de nível ou de técnica (a cena é quem viu). */
+export function balloonOf(h: Hero, life: Life, state: GameState, t: number, rose = false): Balloon | null {
+  if (life.pose === 'deitar_cama' || life.doing === 'dormindo') return 'zzz';
+  if (life.doing === 'panico' || alarmed(state, t)) return 'alerta';
+  if (rose) return 'estrela';
+  if (life.doing === 'tarefa') return 'suor';
+  if (life.doing === 'comendo') return 'prato';
+  if (life.doing === 'luto') return 'nuvem';
+  if (life.doing === 'encarando' || (h.laborUntil ?? 0) > t) return 'raiva';
+  if (life.doing === 'conversa') return 'coracao';
+  if (h.sanity < 50) return 'nuvem';
+  if (h.satiety < 45) return 'prato';
+  if (h.energy < 30) return 'suor';
+  const last = h.floorsSurvived[h.floorsSurvived.length - 1];
+  if (life.doing === 'banho' || (loyaltyOf(h) >= 70 && h.satiety >= 60) || (last?.victory && t - last.at < GLOW_MS)) return 'nota';
+  return life.doing === 'ocioso' ? 'reticencias' : null;
+}
+
+/** Quem voltou da Torre há pouco deixa pegadas de lama. De 1 (agora) a 0 (secaram). */
+export function mudTrail(state: GameState, t: number): number {
+  const last = Math.max(0, ...state.heroes.filter((h) => h.alive).map((h) => h.floorsSurvived[h.floorsSurvived.length - 1]?.at ?? 0));
+  return Math.max(0, 1 - (t - last) / (40 * 60_000));
+}

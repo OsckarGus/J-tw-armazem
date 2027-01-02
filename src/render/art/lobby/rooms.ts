@@ -64,7 +64,7 @@ const ROOM: Record<RoomId, { back: Painter; front?: Painter; lights: (r: { room:
       block(c, r.w * 0.72, -84, 52, 4, t.woodDark);
       for (let i = 0; i < Math.min(5, 2 + r.level); i++) sword(c, r.w * 0.72 + 6 + i * 10, -62, 34, t);
       shield(c, r.w * 0.34, -78, 9, t.cloth, t);
-      if (r.trophies) skull(c, r.w * 0.5, -110 + 2, 8, 1);
+      for (let i = 0; i < Math.min(5, r.trophies); i++) skull(c, r.w * 0.32 + i * 19, -111, 6.4, i + 1);
       rug(c, r.w * 0.5, -1, r.w * 0.86, shade(t.floor, -0.25));
     },
     lights: (r) => [{ x: r.w * 0.61, y: -84, r: 62, color: 'flame', fire: true }, { x: r.w * 0.05 + 6, y: -84, r: 56, color: 'flame', fire: true }],

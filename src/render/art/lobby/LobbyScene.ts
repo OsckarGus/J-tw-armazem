@@ -1,20 +1,22 @@
-import { dice } from './props';
+import { block, dice } from './props';
 import { Container, Graphics, Sprite, Text, Texture, TilingSprite } from 'pixi.js';
 import { YARD, type Place } from '../../../data/lobbyHall';
 import { dayKey } from '../../../game/missions';
 import { boatIsIn } from '../../../game/merchant';
 import { PLAN, floorName, floorY, hallOf, hallPlan, roomAt, roomClosed, roomFloor, type Box, type HallPlan } from '../../../game/lobbyHall';
 import { decorKind, statueOf, styleOf } from '../../../game/islandLayout';
-import { livesOf, placeFloor, type Life } from '../../../game/lobbyLife';
+import { balloonOf, livesOf, mudTrail, placeFloor, type Life } from '../../../game/lobbyLife';
 import { awayReason, expeditionIds } from '../../../game/availability';
 import { buildingLevel } from '../../../game/simulation';
 import { BANNER_TODAY } from '../../../data/decor';
 import { RARITY_INFO } from '../../../data/heroData';
-import { ROOMS } from '../../../data/lobbyHall';
+import { ROOMS, SPOTS } from '../../../data/lobbyHall';
 import type { GameState, Hero, RoomId } from '../../../types';
 import { clockHour, nightLevel } from '../../island/nature';
+import { techniqueStep } from '../../../game/technique';
 import { weatherFor, type Weather } from '../../weather';
-import { oval, flat, type Ctx } from '../brush';
+import { cel, oval, flat, line, outline, shape, type Ctx } from '../brush';
+import { Bubble } from '../moods';
 import { dollOf, drawDoll } from '../doll/doll';
 import { poseOf, type PoseId } from '../doll/poses';
 import type { Mood } from '../doll/head';
@@ -36,6 +38,8 @@ export interface LobbyHooks {
 /** Tamanho do boneco: unidades da planta por unidade do corpo (o mini tem uns 236 de altura). */
 const SIZE = 0.262;
 const STAIRS_X = 48;
+const SITTING: PoseId[] = ['sentar_banco', 'sentar_chao', 'comer', 'beber', 'estudar', 'dormir_sentado', 'ajoelhar'];
+const techSum = techniqueStep;
 /** Um chefe a cada cinco andares. */
 const BOSSES_EVERY = 5;
 const num = (hex: string) => parseInt(hex.slice(1), 16);
@@ -54,6 +58,10 @@ interface Walker {
   order: 'marcha' | 'duelo' | null;
   face: 1 | -1;
   speed: number;
+  bubble: Bubble;
+  shadow: Sprite | null;
+  /** Acabou de subir de nível ou de técnica: segundos de estrela que faltam. */
+  star: number;
 }
 
 interface RoomView { room: RoomId; box: Box; look: RoomLook; emitters: Emitter[]; dark: Graphics }
@@ -91,6 +99,8 @@ export class LobbyScene implements Scene {
   private weather: Weather = 'limpo';
   private t = 0;
   private think = 0;
+  private dummies: { s: Sprite; at: number; swing: number; hit: boolean }[] = [];
+  private mud = new Graphics();
   private duelAt: number | null = null;
   private duel: { a: string; b: string; winner: string; t: number } | null = null;
   private march = '';
@@ -142,7 +152,7 @@ export class LobbyScene implements Scene {
     const { world, building } = this.plan;
     const wide = this.stage.width > 640;
     const z = wide ? this.stage.width / (world.w * 0.66) : Math.max(1, this.stage.height / 400);
-    this.view = this.clampView(wide ? { x: building.x + building.w * 0.33, y: floorY(1) - PLAN.roomH * 0.4, z } : { x: 190, y: floorY(0) - PLAN.roomH * 0.9, z });
+    this.view = this.clampView(wide ? { x: building.x + building.w * 0.33, y: floorY(1) - PLAN.roomH * 0.4, z } : { x: 215, y: floorY(0) - PLAN.roomH * 0.9, z });
     this.goal = null;
   }
   resize() {
@@ -265,6 +275,7 @@ export class LobbyScene implements Scene {
     this.tags.clear();
     this.lamps = [];
     this.rooms = [];
+    this.dummies = [];
     const res = Math.min(2, this.stage.quality.resolution + 0.5);
     const add = (to: Container, tex: Texture, x: number, y: number) => { const q = new Sprite(tex); q.position.set(x, y); to.addChild(q); return q; };
 
@@ -287,6 +298,7 @@ export class LobbyScene implements Scene {
         trophies: wins, candles: s.memorial.length, messy: s.island.mealsServed > 0,
       };
       add(this.back, this.tex(`sala:${r.room}`, r.w, r.h, res, (c) => paintRoom(c, look)), r.x, r.y);
+      if (r.room === 'training' && !look.closed) this.buildDummies(r);
       const f = frontOf(look);
       if (f) add(this.front, this.tex(`frente:${r.room}`, r.w, r.h, res, f), r.x, r.y);
       const dark = new Graphics().rect(r.x, r.y, r.w, r.h).fill(0x0b0f2e);
@@ -297,7 +309,7 @@ export class LobbyScene implements Scene {
       this.labels.addChild(text);
       this.plates.push({ text, x: r.x + 10, y: r.y + 12, floor: r.floor });
     });
-    this.gloom = new Graphics().rect(0, plan.building.y, PLAN.stairs, plan.building.h).rect(plan.yard.x - 60, -140, plan.yard.w + 60, 140).fill(0x0b0f2e);
+    this.gloom = new Graphics().rect(0, plan.building.y, PLAN.stairs, plan.building.h).rect(plan.yard.x, -46, plan.yard.w, 46).fill(0x0b0f2e);
     this.front.addChild(this.gloom);
     for (let f = -1; f <= plan.floors; f++) this.lamp(PLAN.stairs - 16, floorY(f) - 88, 46, t.flame, true);
 
@@ -316,6 +328,9 @@ export class LobbyScene implements Scene {
       if (kind === 'lanterna' || kind === 'braseiro') this.lamp(q.x, q.y - (kind === 'lanterna' ? 40 : 32), 52, t.flame, kind === 'braseiro');
       if (kind === 'runa') this.lamp(q.x, q.y - 22, 34, '#7dd3fc', false);
     }
+
+    this.mud = new Graphics();
+    this.back.addChild(this.mud);
 
     // fogueira e portão iluminam o pátio
     const y = plan.yard;
@@ -368,6 +383,27 @@ export class LobbyScene implements Scene {
     for (let i = 0; i < img.data.length; i += 4) { const g = img.data[i] * 0.3 + img.data[i + 1] * 0.55 + img.data[i + 2] * 0.15; img.data[i] = 62 + g * 0.58; img.data[i + 1] = 62 + g * 0.58; img.data[i + 2] = 74 + g * 0.58; }
     o.putImageData(img, 0, 0);
     c.drawImage(off, -110 * 0.27, -11 - 250 * 0.27, 220 * 0.27, 260 * 0.27);
+  }
+
+  /** Um boneco de treino na frente de cada posto: balança ao apanhar. */
+  private buildDummies(r: Box) {
+    const tex = this.tex('boneco', 44, 74, 2, (c) => {
+      c.translate(22, 72);
+      block(c, -10, -4, 20, 4, '#5f3f28');
+      block(c, -2, -30, 4, 27, '#6b4a33');
+      block(c, -17, -47, 34, 5, '#6b4a33');
+      cel(c, shape([-9, -52], [-12, -38, -8, -26], [8, -26], [12, -38, 9, -52]), '#c9a468', { ink: 1.4, shade: 3, rim: 1 });
+      cel(c, oval(0, -60, 8.4, 8.8), '#d8b87c', { ink: 1.4, shade: 2.6, rim: 1 });
+      for (const y of [-46, -38, -31]) outline(c, line([-9, y], [0, y + 2, 9, y]), '#8a6a3c', 1.3);
+      for (const x of [-3, 3]) { outline(c, line([x - 1.6, -62], [x + 1.6, -59]), '#5f3f28', 1.3); outline(c, line([x + 1.6, -62], [x - 1.6, -59]), '#5f3f28', 1.3); }
+    });
+    for (const s of SPOTS.training.filter((q) => q.kind === 'work')) {
+      const d = new Sprite(tex);
+      d.anchor.set(0.5, 72 / 74);
+      d.position.set(r.x + s.at * r.w + 31, r.y + r.h - 5);
+      this.back.addChild(d);
+      this.dummies.push({ s: d, at: s.at, swing: 0, hit: false });
+    }
   }
 
   private buildPortal(plan: HallPlan) {
@@ -456,8 +492,9 @@ export class LobbyScene implements Scene {
     if (life.place === 'patio') return { x: this.plan.yard.x + life.at * this.plan.yard.w + life.dx, y: -4 };
     const r = this.plan.rooms.find((q) => q.room === life.place);
     if (!r) return { x: this.plan.yard.x + this.plan.yard.w * 0.5, y: -4 };
-    const lift = life.pose === 'deitar_cama' ? -20 : life.doing === 'banho' ? -7 : life.place === 'mansion' ? -2 : -4;
-    return { x: r.x + Math.max(16, Math.min(r.w - 16, life.at * r.w + life.dx)), y: floorY(placeFloor(s, life.place)) + lift };
+    const bed = life.pose === 'deitar_cama' ? 13 : 0;
+    const lift = bed ? -17 : life.pose === 'deitar_chao' ? -9 : life.doing === 'banho' ? -7 : life.place === 'mansion' ? -2 : -4;
+    return { x: r.x + Math.max(16, Math.min(r.w - 16, life.at * r.w + life.dx + bed)), y: floorY(placeFloor(s, life.place)) + lift };
   }
 
   private syncPeople(s: GameState, first: boolean) {
@@ -468,7 +505,7 @@ export class LobbyScene implements Scene {
     if (key !== this.march) { this.march = key; this.marchT = 0; this.marchSent = false; }
     const shown = s.heroes.filter((h) => h.alive && (lives.has(h.id) || (party.includes(h.id) && awayReason(s, h.id) === 'torre')));
     const ids = new Set(shown.map((h) => h.id));
-    for (const [id, w] of this.walkers) if (!ids.has(id)) { w.view.destroy({ children: true }); w.aura?.destroy(); this.walkers.delete(id); }
+    for (const [id, w] of this.walkers) if (!ids.has(id)) { w.view.destroy({ children: true }); w.aura?.destroy(); w.shadow?.destroy(); w.bubble.destroy({ children: true }); this.walkers.delete(id); }
     for (const h of shown) {
       let w = this.walkers.get(h.id);
       if (!w) { w = this.arrive(h); this.walkers.set(h.id, w); } else if (w.hero !== h) this.refresh(w, h);
@@ -504,9 +541,21 @@ export class LobbyScene implements Scene {
     const view = new HeroView(this.book, dollOf(look, 'mini'), this.stage.quality, this.stage.calm);
     view.scale.set(SIZE);
     this.people.addChild(view);
-    const w: Walker = { id: h.id, hero: h, key: lookKey(look), view, aura: null, x: 0, y: 0, path: [], life: null, order: null, face: 1, speed: 64 };
+    const bubble = new Bubble(this.stage.textures, look.blink * 9, this.stage.calm);
+    this.front.parent!.addChildAt(bubble, this.front.parent!.getChildIndex(this.fx.view));
+    const w: Walker = { id: h.id, hero: h, key: lookKey(look), view, aura: null, x: 0, y: 0, path: [], life: null, order: null, face: 1, speed: 64, bubble, shadow: this.shade(), star: 0 };
     this.addAura(w);
     return w;
+  }
+  /** Sombra macia sob os pés. */
+  private shade(): Sprite | null {
+    if (!this.stage.quality.shadows) return null;
+    const s = new Sprite(this.glowTex());
+    s.anchor.set(0.5);
+    s.scale.set(0.42, 0.1);
+    s.tint = 0x0a0714;
+    this.people.addChild(s);
+    return s;
   }
   /** Brilho no chão de quem tem 5★ ou mais. */
   private addAura(w: Walker) {
@@ -524,6 +573,7 @@ export class LobbyScene implements Scene {
   private refresh(w: Walker, h: Hero) {
     const had = w.hero;
     w.hero = h;
+    if (h.level > had.level || techSum(h) > techSum(had)) w.star = 7;
     if (had.equipment === h.equipment && had.scars === h.scars && had.rarity === h.rarity && had.heroClass === h.heroClass && had.marks === h.marks) return;
     const look = lookOf(h);
     const key = lookKey(look);
@@ -573,6 +623,7 @@ export class LobbyScene implements Scene {
       const bout = s.lobby.duelsToday.last;
       if (bout && bout.at !== this.duelAt && (this.duelAt !== null || Date.now() - bout.at < 3000)) this.startDuel(s, bout.a, bout.b, bout.winner);
       this.duelAt = bout?.at ?? 0;
+      this.drawMud(mudTrail(s, Date.now()));
       for (const r of this.rooms) r.dark.alpha = this.night * 0.5 + 0.06;
       this.gloom.alpha = this.night * 0.42;
     }
@@ -610,6 +661,15 @@ export class LobbyScene implements Scene {
     this.fairy.position.set(y.x + YARD.fairy * y.w + (this.stage.calm ? 0 : Math.sin(this.t * 0.9) * 7), -52 + (this.stage.calm ? 0 : Math.sin(this.t * 2.1) * 5));
     const beat = this.stage.calm ? 0 : Math.floor(this.t * 11) % 2;
     this.wings.forEach((w, i) => (w.visible = i === beat));
+    // o golpe do treino cai a cada 1,1 s: o boneco da vez leva o tranco
+    for (const d of this.dummies) {
+      const hitter = [...this.walkers.values()].some((w) => w.life?.place === 'training' && w.life.doing === 'tarefa' && w.life.at === d.at && !w.path.length);
+      const beat = (this.t % 1.1) / 1.1 > 0.5;
+      if (hitter && beat && !d.hit && !this.stage.calm) d.swing = 1;
+      d.hit = beat;
+      d.swing = Math.max(0, d.swing - dt * 1.5);
+      d.s.rotation = Math.sin(d.swing * 15) * d.swing * 0.16;
+    }
     this.shower = Math.max(0, this.shower - dt);
     const wet = this.weather === 'chuva' || this.shower > 0;
     for (const r of [this.rainFar, this.rainNear]) {
@@ -619,6 +679,7 @@ export class LobbyScene implements Scene {
       if (wet && !this.stage.calm) { r.tilePosition.y += dt * 620; r.tilePosition.x -= dt * 150; }
     }
     if (this.rainFar) this.rainFar.tileScale.set(this.view.z);
+    if (this.onScreen({ x: 0, y: this.plan.building.y - 120, w: PLAN.width, h: 100 })) this.fx.update(0, [{ kind: 'fumaca', x: PLAN.width * 0.5 + 40, y: this.plan.building.y - 60, busy: false }], dt);
     const busy = new Set([...this.walkers.values()].filter((w) => w.life?.doing === 'tarefa' && !w.path.length).map((w) => w.life!.place));
     this.fx.update(dt, this.rooms.filter((r) => this.onScreen(r.box)).flatMap((r) => r.emitters.filter((e) => !e.busy || busy.has(r.room))));
   }
@@ -629,6 +690,7 @@ export class LobbyScene implements Scene {
   }
 
   private movePeople(dt: number, s: GameState) {
+    const now = Date.now();
     let waiting = false;
     const duel = this.duel;
     if (duel && [duel.a, duel.b].every((id) => !this.walkers.get(id)?.path.length)) duel.t += dt;
@@ -669,7 +731,13 @@ export class LobbyScene implements Scene {
       const x = patrol ? w.x + Math.sin(this.t * 0.9 + w.life!.at * 20) * 46 : w.x;
       w.view.visible = alpha > 0 && this.onScreen({ x: x - 40, y: w.y - 70, w: 80, h: 80 });
       if (w.aura) { w.aura.visible = w.view.visible; w.aura.position.set(x, w.y); w.aura.zIndex = w.y * 10 - 1; w.aura.alpha = 0.75; }
-      if (!w.view.visible) continue;
+      if (w.shadow) { w.shadow.visible = w.view.visible && pose !== 'deitar_cama' && w.life?.doing !== 'banho' && this.held?.id !== w.id; w.shadow.position.set(x, w.y); w.shadow.zIndex = w.y * 10 - 2; }
+      w.star = Math.max(0, w.star - dt);
+      if (!w.view.visible) { w.bubble.visible = false; continue; }
+      w.bubble.show(w.order || w.path.length || this.held?.id === w.id || !w.life ? (w.star ? 'estrela' : null) : balloonOf(w.hero, w.life, s, now, w.star > 0));
+      w.bubble.position.set(x + (pose === 'deitar_cama' || pose === 'deitar_chao' ? -20 * w.face : 12 * w.face), w.y - (pose === 'deitar_cama' || pose === 'deitar_chao' ? 20 : SITTING.includes(pose) ? 56 : 66));
+      w.bubble.scale.set(Math.max(0.8, Math.min(1.5, 0.95 / this.view.z)));
+      w.bubble.update(dt);
       w.view.position.set(x, w.y);
       w.view.zIndex = this.held?.id === w.id ? 1e6 : w.y * 10 + (w.life?.dx ?? 0) * 0.01;
       w.view.scale.set(SIZE * w.face, SIZE);
@@ -683,6 +751,14 @@ export class LobbyScene implements Scene {
       this.marchT += dt;
       if (!this.marchSent && ((!waiting && this.marchT > 0.6) || this.marchT > 8)) { this.marchSent = true; this.hooks.onMarchDone(); }
     }
+  }
+
+  /** Pegadas do Portão até a escada, que secam em 40 minutos. */
+  private drawMud(k: number) {
+    this.mud.clear();
+    if (k <= 0) return;
+    const from = this.plan.yard.x + YARD.gate * this.plan.yard.w + 20;
+    for (let i = 0; from + i * 13 < STAIRS_X; i++) this.mud.ellipse(from + i * 13, i % 2 ? -4 : -8, 3.4, 1.5).fill({ color: 0x3a281c, alpha: 0.55 * k * (0.5 + (i % 3) * 0.25) });
   }
 
   private drawMarks(s: GameState) {

@@ -49,6 +49,8 @@ export interface Look {
   };
   weapon: { style: WeaponStyle | null; quality: ItemQuality | null; /** Estrelas da arma inicial (0 a 6). */ tier: number; bare: boolean };
   scars: ScarKind[];
+  /** Com Ferida Grave: curativo na testa e no rosto. */
+  hurt: boolean;
   /** Intervalo entre piscadas, em segundos. */
   blink: number;
 }
@@ -70,7 +72,7 @@ export const CUTS: Record<Sex, [HairCut, number][]> = {
   feminino: [['longo', 5], ['tranca', 4], ['franja', 4], ['chanel', 3], ['rabo', 3], ['meio_preso', 3], ['coque', 2], ['ondulado', 2], ['curto', 1]],
 };
 
-type Source = Pick<Hero, 'id' | 'sex' | 'heroClass' | 'rarity' | 'appearance' | 'homeWorld' | 'equipment' | 'scars'>;
+type Source = Pick<Hero, 'id' | 'sex' | 'heroClass' | 'rarity' | 'appearance' | 'homeWorld' | 'equipment' | 'scars'> & Partial<Pick<Hero, 'marks'>>;
 
 const METAL: Partial<Record<WeaponStyle, string>> = { placas: '#9aa7b8', escamas: '#6f9a86', manto: '#7fd6e6' };
 
@@ -114,7 +116,7 @@ export function lookOf(h: Source): Look {
       collar: int(3), pauldron: int(3), belt: int(3), boots: int(3), trim: int(4), cape: h.rarity >= 4 || r() < 0.3,
     },
     weapon: { style: arm.style ?? null, quality: arm.quality ?? null, tier: start < 0 ? 1 : start, bare: isBroken(arm) },
-    scars: h.scars.map((s) => s.kind),
+    scars: h.scars.map((s) => s.kind), hurt: !!h.marks?.some((m) => m.kind === 'ferida'),
     blink: 2.4 + r() * 2.8,
   };
 }
