@@ -210,9 +210,9 @@ export function BattleView() {
         </div>
       </header>
 
-      <div className="relative flex min-h-0 flex-1">
-        {/* coluna do grupo */}
-        <ul className="z-10 flex w-[60px] shrink-0 flex-col gap-1.5 overflow-y-auto border-r border-slate-800 bg-[#07090f] p-1.5 sm:w-52 sm:gap-2 sm:p-2" aria-label="Grupo">
+      <div className="relative flex min-h-0 flex-1 flex-col sm:flex-row">
+        {/* grupo: fileira em cima no celular, coluna à esquerda no desktop */}
+        <ul className="z-10 flex w-full shrink-0 flex-row justify-center gap-1.5 overflow-x-auto border-b border-slate-800 bg-[#07090f] p-1.5 sm:w-52 sm:flex-col sm:justify-start sm:gap-2 sm:overflow-x-visible sm:overflow-y-auto sm:border-r sm:border-b-0 sm:p-2" aria-label="Grupo">
           {hud.map((u) => {
             const h = heroes.get(u.id);
             if (!h) return null;
@@ -220,7 +220,7 @@ export function BattleView() {
             const rebel = rebels.current.includes(u.id);
             const note = u.dead ? (exp.dungeon ? 'Caiu' : 'Morto') : u.panic ? 'Pânico' : brawl?.from === u.name ? 'Traiu' : rebel ? 'Desobedece' : u.arm === null ? 'S/ arma' : '';
             return (
-              <li key={u.id}>
+              <li key={u.id} className="w-[60px] shrink-0 sm:w-auto">
                 <button disabled={!choosing || u.dead || done} onClick={() => giveOrder('protect', u.id)} aria-label={`${u.name}: HP ${Math.ceil(u.hp)} de ${Math.round(u.max)}, Energia ${Math.floor(h.energy)}${u.dead ? '' : u.arm === null ? ', desarmado' : `, arma ${Math.ceil(u.arm * 100)}%`}${note ? `, ${note}` : ''}`}
                   title={rebel ? 'Não aceita este Capitão: ignora doutrina e ordens nesta batalha' : undefined}
                   className={`flex w-full flex-col items-center gap-1 text-left sm:flex-row sm:gap-2 ${choosing && !u.dead ? 'outline-2 outline-offset-1 outline-cyan-300' : ''}`}>
