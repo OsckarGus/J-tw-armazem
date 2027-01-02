@@ -75,10 +75,10 @@ export function IslandView() {
                   </span>
                 </div>
                 <div className="text-xs text-slate-400">
-                  {BUILDING_INFO[b].desc} {lvl ? `Bônus ${powerLabel(state, b)}.` : ''}
+                  {BUILDING_INFO[b].desc} {lvl && powerLabel(state, b) !== '+0%' ? `Bônus ${powerLabel(state, b)}.` : ''}
                 </div>
                 <div className="mt-1 text-xs text-slate-300">
-                  {!lvl ? <span className="text-amber-300/90">{evolveError(state, b) ?? 'Pronto para construir.'}</span> : workers.length ? workers.map((w) => w.name).join(', ') : <span className="text-slate-500">Ninguém aqui.</span>}
+                  {!lvl ? <span className="text-amber-300/90">{evolveError(state, b) ?? 'Pronto para construir.'}</span> : workers.map((w) => w.name).join(', ')}
                 </div>
                 {brew && (
                   <div className="mt-1.5 h-1 overflow-hidden rounded bg-ink-950" title="Progresso do preparo">

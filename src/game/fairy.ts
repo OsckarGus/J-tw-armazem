@@ -1,4 +1,5 @@
-import type { GameState } from '../types';
+import type { GameState, Hero } from '../types';
+import { heroPower } from './heroes';
 import { MONSTERS } from '../data/monsters';
 import { floorMode, type FloorMode } from '../data/floorModes';
 import { spend } from './inventory';
@@ -29,6 +30,11 @@ const HARD = { normal: 1, pesadelo: 1.2, inferno: 1.4 };
 /** Calibrado rodando o motor com grupos de 5: ponto em que passam a vencer quase sempre. */
 export const recommendedPower = (floor: number, difficulty: GameState['settings']['difficulty']) =>
   Math.round((330 * Math.pow(floorScale(floor), 0.83) * (isBossFloor(floor) ? (floor <= 25 ? 1.4 : 1.08) : 1) * HARD[difficulty]) / 10) * 10;
+
+/** Abaixo desta fração do recomendado, a Torre avisa e os novatos entram em Pânico. */
+export const WEAK_PARTY = 0.5;
+export const isWeakParty = (party: Hero[], floor: number, difficulty: GameState['settings']['difficulty']) =>
+  party.length > 0 && party.reduce((n, h) => n + heroPower(h), 0) < recommendedPower(floor, difficulty) * WEAK_PARTY;
 
 /** Tudo que a Fada conta sobre um andar. Pura. */
 export function fairyHint(state: GameState, floor: number): FairyHint {

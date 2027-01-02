@@ -3,6 +3,7 @@ import { infiniteOpen } from '../../game/infinite';
 import { BET_FLOOR } from '../../data/bets';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGame } from '../../store/GameProvider';
+import { isWeakParty } from '../../game/fairy';
 import { guidedClimb } from '../../game/tutorial';
 import { KIND_INFO, floorKind, floorMode, type FloorKind } from '../../data/floorModes';
 import { INTEL, intelText } from '../../game/tactics/investigation';
@@ -129,7 +130,7 @@ export function TowerView() {
               {floor >= BET_FLOOR && <p className="mt-1 max-w-xl text-xs text-emerald-300"><Icon name="crown" size={11} /> <b>Aposta dos Administradores</b> {isBossFloor(floor) ? 'certa' : mode === 'investigacao' ? 'possível, só se houver emboscada' : 'possível (40%)'}: uma regra revelada no início da luta. Vencer paga Ouro ×1,5, Gemas e Pedras de Alma.{dread < 0 && ` Encarar o chefe custa ${-dread} de Sanidade a cada herói.`}</p>}
               {isBossFloor(floor) && <p className="mt-1 text-xs text-red-300"><Icon name="skull" size={11} /> {chapterOf(floor).bossDesc}</p>}
             </div>
-            <div className="text-right font-mono text-xs">
+            <div className="font-mono text-xs sm:text-right">
               <div className="text-slate-400">Força do andar <span className="text-red-300">×{floorScale(floor).toFixed(2)}</span></div>
               {forecast ? (
                 <div className="text-slate-400" title="O Jarvis simula 10 batalhas com o grupo atual">
@@ -155,6 +156,11 @@ export function TowerView() {
           ) : (
             <p className="mt-3 rounded-md border border-red-900/60 bg-red-950/30 px-3 py-2 text-xs text-red-300">
               <Icon name="cross" size={10} /> Morte permanente: quem chega a 0 de HP não volta. Pouca energia, menos HP na entrada.
+            </p>
+          )}
+          {!guidedClimb(state, floor) && isWeakParty(partyHeroes, floor, state.settings.difficulty) && (
+            <p role="alert" className="mt-2 rounded-md border border-red-500 bg-red-950/60 px-3 py-2 text-sm font-semibold text-red-200">
+              <Icon name="warn" size={12} /> Grupo muito abaixo do andar: risco alto de morte
             </p>
           )}
         </div>

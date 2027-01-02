@@ -135,7 +135,7 @@ export function OperationsPanel() {
                 <span className="min-w-0 flex-1 truncate">{h.name}</span>
                 <Stars rarity={h.rarity} size={8} />
                 <span className="font-mono text-slate-400">Nv.{h.level}</span>
-                <span className="font-mono text-yellow-300">{Math.floor(h.energy)}</span>
+                <span className="font-mono text-yellow-300">EN {Math.floor(h.energy)}</span>
               </button>
             );
           })}
