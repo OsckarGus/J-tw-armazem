@@ -120,10 +120,10 @@ src/
 - O reducer só chama funções de `game/`. Funções retornam um **novo** estado (imutável).
 - Canvas lê o estado por `stateRef` (sem re-render do React a cada quadro). Sprites são desenhados uma
   vez e guardados em cache: **a chave de cache precisa incluir tudo que muda o visual**.
-- Arte: **pixel art** (`imageSmoothingEnabled = false`, classe `pixel`, escalas inteiras). A partir da V10, o motor novo em
-  `src/render/px/` (rampas com mudança de tom, contorno colorido, luz em degraus, moldes à mão, cache com chave completa),
-  baseado no protótipo aprovado da branch `prototipo-v10-pixel`. A arte vetorial foi rejeitada: não use. Nenhum arquivo de
-  imagem no projeto.
+- Arte dos personagens na V10: **restauração exata da V8** (`backup-v8`, commit `2ee9b91`). Corpo, rosto, retrato,
+  paleta e animações vêm da V8; mecânicas, HUD, cenários, luz, partículas, shake e efeitos ficam da V9.
+  Não use arte vetorial, Pixi nem a branch `prototipo-v10-pixel`. Pixel art: `imageSmoothingEnabled = false`, classe
+  `pixel`, escalas inteiras.
 - Ícones: use `components/ui/Icon.tsx` (SVG pixel). Emojis/símbolos Unicode não renderizam em todo aparelho.
 
 ## Como mudar o formato do save (passo a passo)
@@ -171,7 +171,8 @@ src/
 
 ## Documentação
 Especificações de cada versão em `docs/spec/`. **Tarefa atual: V10.0, em `docs/spec/v10.0-prompt-claude-code.md`** (branch
-`v10.0-pixel`; a `v10.0-lobby-de-verdade` foi rejeitada e não deve ser usada). **Depois dela**, a V11.0 em `docs/spec/v11.0-prompt-claude-code.md` (só comece com a V10 na `main`).
+`v10.0-restauracao-visual`; `v10.0-lobby-de-verdade` e `prototipo-v10-pixel` foram rejeitadas e não devem ser usadas).
+A V11.0 fica **em espera** até a restauração visual ser aprovada; não execute sua spec ainda.
 A V9.0 está em `docs/spec/v9.0.md` e a V8.0 em `docs/spec/v8.0.md`.
 A V7 está em `docs/spec/v7.0.md`, a V6 em `docs/spec/v6.0.md`, a V5 em `docs/spec/v5.0.md` e a V4 em
 `docs/spec/v4.0.md` (os pedidos originais são os `*-prompt-claude-code.md`, na mesma pasta).
